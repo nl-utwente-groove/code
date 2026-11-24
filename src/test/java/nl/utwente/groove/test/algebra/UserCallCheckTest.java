@@ -17,11 +17,16 @@
 package nl.utwente.groove.test.algebra;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 import java.util.stream.Stream;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
@@ -31,11 +36,15 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import nl.utwente.groove.algebra.AlgebraFamily;
+import nl.utwente.groove.algebra.Operator;
 import nl.utwente.groove.algebra.Sort;
 import nl.utwente.groove.algebra.UserSignature;
+import nl.utwente.groove.algebra.UserSignature.TypeSet;
 import nl.utwente.groove.algebra.syntax.Expression;
 import nl.utwente.groove.algebra.syntax.SortMap;
 import nl.utwente.groove.test.algebra.user.UserContainer;
+import nl.utwente.groove.test.algebra.user.UserNamed;
+import nl.utwente.groove.test.algebra.user.UserTypeCounter;
 import nl.utwente.groove.test.algebra.user.UserTypePoly;
 import nl.utwente.groove.test.algebra.user.UserTypeQueue;
 import nl.utwente.groove.test.algebra.user.UserTypeStack;
@@ -163,14 +172,14 @@ public class UserCallCheckTest {
     @Test
     @AIGenerated("Claude Opus 5.5, 2026-11")
     public void testInferredClass() throws FormatException {
-        assertSame(UserTypeStack.class, getUserClass("UserTypeStack(\"s\",1)"));
-        assertSame(UserTypeStack.class, getUserClass("UserTypeStack(n,1)"));
-        assertSame(UserTypeStack.class, getUserClass("push(UserTypeStack(\"s\"),1)"));
-        assertSame(UserTypeQueue.class, getUserClass("push(push(UserTypeQueue(\"q\"),1),2)"));
-        assertSame(UserTypePoly.class, getUserClass("append(x,1)"));
-        assertSame(UserContainer.class, getUserClass("push(x,1)"));
-        assertNull(getUserClass("x"));
-        assertNull(getUserClass("next(UserTypeStack(\"s\",1))"));
+        assertEquals(TypeSet.of(UserTypeStack.class), getTypeSet("UserTypeStack(\"s\",1)"));
+        assertEquals(TypeSet.of(UserTypeStack.class), getTypeSet("UserTypeStack(n,1)"));
+        assertEquals(TypeSet.of(UserTypeStack.class), getTypeSet("push(UserTypeStack(\"s\"),1)"));
+        assertEquals(TypeSet.of(UserTypeQueue.class), getTypeSet("push(push(UserTypeQueue(\"q\"),1),2)"));
+        assertEquals(TypeSet.of(UserTypePoly.class), getTypeSet("append(x,1)"));
+        assertEquals(TypeSet.of(UserContainer.class), getTypeSet("push(x,1)"));
+        assertEquals(TypeSet.all(), getTypeSet("x"));
+        assertNull(getTypeSet("next(UserTypeStack(\"s\",1))"));
 
         assertEquals(2, eval("next(push(UserTypeStack(\"s\",1),2))"));
         assertEquals(1, eval("next(push(UserTypeQueue(\"q\",1),2))"));
@@ -223,15 +232,125 @@ public class UserCallCheckTest {
         parse("sameItems(push(x,1),UserTypeQueue(\"q\"))");
     }
 
+    /** Sets of user types: their operations, labels and descriptions (gh #944). */
+    @Test
+    @AIGenerated("Claude Opus 5.5, 2026-11")
+    public void testTypeSets() throws FormatException {
+        var stack = TypeSet.of(UserTypeStack.class);
+        var queue = TypeSet.of(UserTypeQueue.class);
+        var container = TypeSet.of(UserContainer.class);
+        var named = TypeSet.of(UserNamed.class);
+        assertEquals(List.of(UserTypeStack.class, UserTypeQueue.class), container.getTypes());
+        assertEquals(List.of(UserTypeStack.class, UserTypeQueue.class, UserTypeCounter.class,
+                             UserTypePoly.class),
+                     named.getTypes());
+        assertEquals(named, TypeSet.all());
+        assertEquals("any user type", TypeSet.all().getName());
+        assertEquals("UserNamed", named.getName());
+        assertEquals(CONTAINER, container.describe());
+        // a union that equals no operand has no label
+        var join = stack.join(queue);
+        assertEquals(container, join);
+        assertNull(join.getLabel());
+        assertEquals("UserTypeStack or UserTypeQueue", join.getName());
+        assertEquals("UserTypeStack or UserTypeQueue", join.describe());
+        // an intersection that equals an operand has its label
+        assertSame(UserContainer.class, named.meet(container).getLabel());
+        assertSame(UserContainer.class, container.join(stack).getLabel());
+        assertTrue(stack.meet(queue).isEmpty());
+        assertTrue(named.includes(container));
+        assertFalse(container.includes(named));
+        assertTrue(container.meets(stack));
+        assertFalse(stack.meets(queue));
+        // the outcome of push on an unknown container is named after the interface
+        var push = getTypeSet("push(x,1)");
+        assertNotNull(push);
+        assertEquals(List.of(UserTypeStack.class, UserTypeQueue.class), push.getTypes());
+        assertEquals("UserContainer", push.getName());
+    }
+
+    /** The profiles of an operator, and the check of a call against them,
+     * also of its target (gh #944).
+     */
+    @Test
+    @AIGenerated("Claude Opus 5.5, 2026-11")
+    public void testProfiles() {
+        var stack = TypeSet.of(UserTypeStack.class);
+        var queue = TypeSet.of(UserTypeQueue.class);
+        var counter = TypeSet.of(UserTypeCounter.class);
+        // an operation of a user interface has a profile per implementing type
+        var next = getOperator("next");
+        var profiles = UserSignature.getProfiles(next, 1);
+        assertEquals(2, profiles.size());
+        assertEquals(Collections.singletonList(stack), profiles.get(0).args());
+        assertEquals(Collections.singletonList(queue), profiles.get(1).args());
+        assertNull(profiles.get(0).result());
+        // a generated accessor only has a user-sorted receiver
+        profiles = UserSignature.getProfiles(getOperator("itemsAt"), 2);
+        assertEquals(2, profiles.size());
+        assertEquals(sets(stack, null), profiles.get(0).args());
+        assertNull(profiles.get(0).result());
+        // the refined implementation yields the receiver's own type
+        var push = getOperator("push");
+        profiles = UserSignature.getProfiles(push, 2);
+        assertEquals(sets(queue, null), profiles.get(1).args());
+        assertEquals(queue, profiles.get(1).result());
+        // a constructor has one profile
+        profiles = UserSignature.getProfiles(getOperator("UserTypeCounter"), 2);
+        assertEquals(1, profiles.size());
+        assertEquals(sets(null, null), profiles.get(0).args());
+        assertEquals(counter, profiles.get(0).result());
+        // a later argument narrows the profiles of an unknown receiver
+        var check = UserSignature
+            .checkTypes(getOperator("sameItems"), sets(TypeSet.all(), queue), null);
+        assertTrue(check.isOk());
+        assertEquals(1, check.profiles().size());
+        assertEquals(UserTypeQueue.class, check.profiles().get(0).impl().receiver());
+        // so does the target
+        check = UserSignature.checkTypes(push, sets(TypeSet.all(), null), stack);
+        assertTrue(check.isOk());
+        assertEquals(stack, check.getResult(push));
+        check = UserSignature.checkTypes(push, sets(TypeSet.all(), null), counter);
+        assertFalse(check.isOk());
+        assertEquals(2, check.faulty());
+        assertEquals("User operation 'push' yields a value of type " + CONTAINER
+            + ", but its target has type UserTypeCounter", check.message());
+        // a faulty argument
+        check = UserSignature.checkTypes(next, sets(counter), null);
+        assertEquals(0, check.faulty());
+        assertEquals("User operation 'next' is not implemented for a value of type UserTypeCounter, "
+            + "only for " + CONTAINER, check.message());
+        // an operator that is not a user operation has no profiles and is never faulty
+        var add = Sort.INT.getOperator("add");
+        assertNotNull(add);
+        assertTrue(UserSignature.checkTypes(add, sets(null, null), null).isOk());
+    }
+
+    /** Returns a list of sets of user types, some of which may be {@code null}. */
+    private List<@Nullable TypeSet> sets(@Nullable TypeSet... sets) {
+        List<@Nullable TypeSet> result = new ArrayList<>();
+        for (var set : sets) {
+            result.add(set);
+        }
+        return result;
+    }
+
+    /** Returns the user operator with a given name. */
+    private Operator getOperator(String name) {
+        var result = UserSignature.getOperators().get(name);
+        assertNotNull(result, name);
+        return result;
+    }
+
     /** Tests that a given expression is rejected with a given message. */
     private void assertRejected(String text, String message) {
         var exc = assertThrows(FormatException.class, () -> parse(text), text);
         assertEquals(message, exc.getMessage());
     }
 
-    /** Returns the statically known class of the values of a given expression, if any. */
-    private @Nullable Class<?> getUserClass(String text) throws FormatException {
-        return UserSignature.getUserClass(parse(text));
+    /** Returns the user types of the values of a given expression, if it is user-sorted. */
+    private @Nullable TypeSet getTypeSet(String text) throws FormatException {
+        return UserSignature.getTypeSet(parse(text));
     }
 
     /** Parses and evaluates a closed expression in the default algebra family. */
