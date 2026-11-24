@@ -1,8 +1,10 @@
 # Typing of user values by their Java class (gh #944)
 
-Design note of 2026-11-15, for decision. Revised on 2026-11-16 for the outcome of
+Design note of 2026-11-15. Revised on 2026-11-16 for the outcome of
 gh #933, which is on `release-7`: user types share operations through user interfaces.
-Analysis only, nothing implemented.
+Decided on 2026-11-24 (section 6): all four slices, every recommendation accepted.
+Section 8, on overloading of user operations as a later extension, was added the same
+day; it changes how slice 1 is to be written. Nothing implemented yet.
 
 What the revision changed, for a reader of the earlier version:
 
@@ -385,8 +387,9 @@ The sets do not outlive compilation.
 Each leaves the tool consistent and can be released on its own; all are cut from the
 release line.
 
-1. **Rule inference.** `UserSignature.getUserClasses` and the narrowing step of 3.1, next
-   to `getUserClass` and `checkCall`, which can then be put on sets as well; a new stage
+1. **Rule inference.** `UserSignature.getUserClasses` and the narrowing step of 3.1,
+   written over the profiles of an operator (section 8.3); `getUserClass` and `checkCall`
+   are put on sets in this slice, not left on one bound; a new stage
    in `grammar/model`; fixtures with hand-drawn product nodes, a variable with
    conflicting uses, and the quantifier and embargo cases of 3.2. A new `junit/rules`
    grammar needs a `RuleCompilationTest` golden.
@@ -408,6 +411,13 @@ unchecked, and the write obligation of slice 3 has to be defined on bounds inste
 sets, which is the same thing less precisely.
 
 ## 6. Decisions for Arend
+
+**Taken on 2026-11-24.** 1: all four slices. 2 to 7: as recommended, so inferred
+failures are errors, declarations are strict, the label syntax is `user=Stack:`, the
+control syntax is `user<Stack> s`, the grammar version becomes 3.13 with the first
+syntax slice, and the display shows the type name in place of `user`. Asked for in
+addition: that the slices keep overloading of user operations possible (section 8).
+The list below is kept for the alternatives.
 
 1. **Go-ahead and extent.** All four slices, or inference only (1), or declarations
    only (2 to 4), or stop after declarations in rules and type graphs (no control).
@@ -447,3 +457,103 @@ Nothing was compiled or run for this note.
   `TypeFactory`, `SystemStore` and `LabelValue` were not.
 - The narrowing step of 3.1 and the directed compatibility of control arguments in 4.3
   are reasoning; no code was written to try them.
+
+## 8. Later: overloading of user operations
+
+Asked by Arend on 2026-11-24: can operation names be overloaded beyond what user
+interfaces allow, once the inference is in place, and which choices in slices 1 to 4
+keep that possible. Advice only; the work itself comes after slice 4.
+
+### 8.1 What there is
+
+- A user operator is identified by the sort `user` and its name (`Operator.equals`,
+  `hashCode`); `UserSignature.implementations` maps it to one `Impl`. A second
+  operation of the same name is "Duplicate user operation" (`addOperator`), or "has the
+  name of operation ... but does not implement it" (`implementsInterfaceOp`).
+- The one exception is a user interface: one `Impl`, the interface method, and Java
+  selects the method of the user type of the first argument (`UserOperation.invoke`).
+- gh #933 first let user types share a name freely, with dispatch on the first
+  argument by hand (its slices 1 and 2). That was withdrawn for lack of discipline:
+  nothing said which calls were meaningful.
+
+### 8.2 Three kinds of overloading
+
+| Kind | Example | Told apart by | Needs |
+|---|---|---|---|
+| A. Same sorts, other user types | `size(Stack)`, `size(Queue)`; `add(Poly,Poly)`, `add(Matrix,Matrix)` | the types of the `user` arguments | the inference of slice 1 |
+| B. Other sorts or arity | `scale(Poly,int)`, `scale(Poly,real)`; `top(s)`, `top(s,n)` | sorts, as for `int:add` and `real:add` | a wider operator identity |
+| C. Result only | `parse(string)` yielding a stack or a queue | the expected type | not proposed |
+
+**Kind A is what the inference makes sound, and it fits what is there.** The model:
+
+- one operator per name, as now, with a list of implementations in place of one;
+- the implementations have the same sorts and are **pairwise disjoint**: no tuple of
+  loaded user types fits two of them. This is checked when the classes are loaded, with
+  the test that `isCompatible` already is. No "most specific wins";
+- the implementation applied is the one that fits the user types of the argument
+  values; if none does, the outcome is the error value, as for a wrong receiver now;
+- the inference and the declarations supply the discipline that was missing in
+  gh #933: a call that no implementation can take is an error, and under strict
+  declarations what a call yields is known wherever it matters.
+
+A user interface is then the special case in which the implementations are the
+methods of the implementors and Java does the selecting.
+
+Disjointness is what keeps a choice open that would otherwise have to be made now.
+Selecting by the values (dispatch) and selecting by the inferred types (resolution
+during compilation) can only differ when two implementations fit the same value. With
+disjoint ones they agree wherever the second succeeds, so resolution is an
+optimisation of dispatch and not another semantics. Overlapping implementations
+(`f(Container)` next to `f(Stack)`) would force the choice, and would make the meaning
+of a call depend on how much the rule declares.
+
+**Kind B does not depend on the inference** and is not helped by it: sorts are known
+without it. It needs the parameter sorts in the identity of `Operator`, which reaches
+`Operator.getOp(Sort,String)`, the operator edges of product nodes drawn by hand
+(`user:scale` no longer names one operator) and the compiled `OperatorNode`. Arity
+overloading also meets the variable argument tails of gh #931: `f(p,1,2)` as a tail
+call or as the three-parameter `f`. A separate issue if wanted; nothing in slices 1 to
+4 stands in its way or prepares it.
+
+### 8.3 Choices for slices 1 to 4
+
+1. **Narrowing over profiles.** Section 3.1 states the narrowing step in terms of the
+   feasible receiver types of the one implementation. Write it instead over a list of
+   *profiles* per operator: a profile is a set of user types per `user`-sorted argument
+   position and one for the result. Today the list has one profile per user type in
+   `S(receiver)`, from `Impl.refine`, or a single one for an operation without receiver.
+   A profile is feasible if every argument set meets its set for that position; an
+   argument is cut down to the union over the feasible profiles, and so is the result;
+   no feasible profile is the error. This gives the same sets as 3.1 and no position
+   has a special role. Overloading then adds profiles and changes nothing else in the
+   stage.
+2. **Sets in the expression check, in slice 1.** The result of an overloaded call has
+   no single bound: a stack or a counter has no common class. `getUserClass` yields one
+   class, so it cannot stay; section 3.1 left this optional.
+3. **A declared type is resolved to its set `S(D)` at once**, and the checks work on
+   sets only, never on "the declared class". A union of types then needs syntax alone,
+   should it be wanted (see 8.4).
+4. **One access point.** Slices 1 to 4 obtain profiles from `UserSignature` and do not
+   read the map of implementations, so that it can become a map to lists.
+5. **Messages name the types accepted**, as "only for UserTypeCounter" does, not "the
+   implementation".
+6. Left alone: the identity of `Operator`, the map of implementations, the duplicate
+   errors, `UserOperation.invoke`. These change with the overloading itself.
+
+The cost of 1 to 5 within slice 1 is small: the profile list is what the receiver
+loop of 3.1 computes anyway, under another name.
+
+### 8.4 Limits
+
+- **A set of types has no name.** A rule that handles stacks and queues alike through
+  an overloaded `size` cannot declare its node, since a declaration names one user type
+  or user interface. Overloading serves call sites where the type is known or inferred;
+  a value that is meant to be of several types still wants a user interface.
+- **Results are unions.** The result set of a call with an undetermined argument is the
+  union over the feasible implementations, and under strict declarations such a result
+  cannot be written to a declared attribute until the argument is declared.
+- **Selection at run time** costs a lookup by the classes of the arguments for an
+  operator with several implementations; one with a single implementation runs as now.
+  The lookup must not iterate over a collection keyed by `Class`.
+- Not examined: generated accessors of equally named sequence-valued fields, which
+  gh #933 routed through a user interface, and indeterminate operations.

@@ -160,14 +160,16 @@ was for gh #931) keeps master releasable while only some of the sorts exist.
 
 ## 7. Decisions for Arend
 
-Blocking phase A: the seven open decisions in section 6 of
-[user-value-typing.md](user-value-typing.md) (extent, severity of inferred errors,
-strict or lenient, label syntax, control syntax, grammar version, display). The
-recommendations there stand.
+**Taken on 2026-11-24:** phase A comes first (decision 1 below), and the seven decisions
+in section 6 of [user-value-typing.md](user-value-typing.md) are taken as recommended,
+with all four slices. Slices A1 to A4 are to keep overloading of user operations
+possible; section 8 of that note says how, and it changes the way A1 is written.
+Decisions 2 to 8 below are open; none is needed before phase B, except that 2 has to
+agree with grammar version 3.13 coming in with A2.
 
 New with this plan:
 
-1. **Order.** A, B, C (recommended), or B first.
+1. **Order.** A, B, C (recommended, taken), or B first.
 2. **Release.** One release with both and grammar version 3.13 (recommended), or A as
    8.1.0 with 3.13 and sequences later with 3.14.
 3. **Operator names.** `size`, `at`, `append`, `replace`, `concat` (recommended; they
