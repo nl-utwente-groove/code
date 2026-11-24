@@ -17,8 +17,10 @@
 
 package nl.utwente.groove.grammar.model;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -45,6 +47,7 @@ import nl.utwente.groove.grammar.model.RuleModel.Index;
 import nl.utwente.groove.grammar.model.RuleModel.RuleModelMap;
 import nl.utwente.groove.grammar.rule.MatchChecker;
 import nl.utwente.groove.grammar.rule.MethodName;
+import nl.utwente.groove.grammar.rule.OperatorNode;
 import nl.utwente.groove.grammar.rule.RuleEdge;
 import nl.utwente.groove.grammar.rule.RuleFactory;
 import nl.utwente.groove.grammar.rule.RuleGraphMorphism;
@@ -53,6 +56,7 @@ import nl.utwente.groove.grammar.type.TypeEdge;
 import nl.utwente.groove.grammar.type.TypeGraph;
 import nl.utwente.groove.graph.Edge;
 import nl.utwente.groove.graph.Node;
+import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.QualName;
 import nl.utwente.groove.util.parse.FormatError;
 import nl.utwente.groove.util.parse.FormatErrorSet;
@@ -70,6 +74,7 @@ import nl.utwente.groove.util.parse.Severity;
  * distributed over the levels ({@link LevelDistribution}), converted to
  * untyped per-level patterns split into LHS/RHS/NACs ({@link PatternBuilder}),
  * typed ({@link PatternTyper}, producing the typed {@link LevelPattern}s),
+ * checked for the user types of their user-sorted values ({@link UserTypeChecker}),
  * and assembled into a tree of {@link Condition}s and rules
  * ({@link ConditionAssembler}); the parameter signature is extracted
  * separately ({@link SignatureExtractor}).
@@ -136,6 +141,7 @@ class RuleCompiler {
                 var edgeType = (@NonNull TypeEdge) edgeEntry.getValue().getType();
                 typeMap.putEdge(edgeEntry.getKey(), edgeType);
             }
+            new UserTypeChecker(this).check(patternMap);
             var result = computeRule(patternMap);
             pullback(this.warnings);
             return result;
@@ -357,6 +363,44 @@ class RuleCompiler {
 
     /** Mapping from normalised source model to source model. */
     private @Nullable Map<AspectElement,AspectElement> normalToSourceMap;
+
+    /**
+     * Returns the operator edge of the normalised source graph from which a given
+     * operation node stems, if any: the edge with the operator of the operation node
+     * whose source is the product node with its number. A product node can have several
+     * operator edges, each of which gives rise to an operation node with that number.
+     * Unlike the other rule nodes, an operation node has no counterpart in the model maps,
+     * so this is how an error on it is traced back to the source graph.
+     */
+    @AIGenerated("Claude Opus 5.5, 2026-11")
+    @Nullable
+    AspectEdge getOperatorEdge(OperatorNode node) {
+        var result = this.operatorEdges;
+        if (result == null) {
+            result = this.operatorEdges = new HashMap<>();
+            for (var edge : getNormalSource().edgeSet()) {
+                if (edge.isOperator()) {
+                    var edges
+                        = result.computeIfAbsent(edge.source().getNumber(), n -> new ArrayList<>());
+                    assert edges != null;
+                    edges.add(edge);
+                }
+            }
+        }
+        var edges = result.get(node.getNumber());
+        if (edges != null) {
+            for (var edge : edges) {
+                if (node.getOperator().equals(edge.getOperator())) {
+                    return edge;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** The operator edges of the normalised source graph, by the number of their source;
+     * {@code null} until they are first asked for. Only looked up. */
+    private @Nullable Map<Integer,List<AspectEdge>> operatorEdges;
 
     /** Pulls the errors of any compilation phase back to the source graph
      * vocabulary: typed and untyped rule elements are traced back through

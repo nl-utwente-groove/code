@@ -4,7 +4,8 @@ Design note of 2026-11-15. Revised on 2026-11-16 for the outcome of
 gh #933, which is on `release-7`: user types share operations through user interfaces.
 Decided on 2026-11-24 (section 6): all four slices, every recommendation accepted.
 Section 8, on overloading of user operations as a later extension, was added the same
-day; it changes how slice 1 is to be written. Nothing implemented yet.
+day; it changes how slice 1 is to be written. Section 9 records the slices as they
+are built: slice 1 is on branch `user-type-inference`.
 
 What the revision changed, for a reader of the earlier version:
 
@@ -557,3 +558,41 @@ loop of 3.1 computes anyway, under another name.
   The lookup must not iterate over a collection keyed by `Class`.
 - Not examined: generated accessors of equally named sequence-valued fields, which
   gh #933 routed through a user interface, and indeterminate operations.
+
+## 9. Slice record
+
+### Slice 1, rule inference (branch `user-type-inference`, 2026-11-24)
+
+What was built, where it differs from sections 3 and 5:
+
+- **`UserSignature`**: `TypeSet` (a set of loaded user types, kept as positions in the
+  list of user types, with the class it was made from as an optional label for
+  messages), `Profile`, `getProfiles(op, argCount)`, `checkTypes(op, args, target)` and
+  `getTypeSet(expr)`. `getUserClass` and `isCompatible` are gone; `checkCall` runs on
+  `checkTypes`. The messages of gh #933 are unchanged, since a set that equals what a
+  class stands for is named after that class.
+- **`UserTypeChecker`**, a stage of `RuleCompiler` between the typing and
+  `ConditionAssembler`. A scope per level and per embargo; a node is narrowed in the
+  scope that binds it and only read further in.
+- **"No user type fits all uses" does not arise from an empty set.** Narrowing keeps a
+  set non-empty, as it meets the set with profiles that were feasible for it. The
+  conflict shows up at the next operation, which finds no feasible profile; it is
+  reported under that heading if the faulty node is bound in the scope, was narrowed
+  before, and has nothing in common with what the operation takes there. Otherwise the
+  message is that of the operation.
+- **The target is a position like the arguments**, checked last. An operation whose
+  result cannot be what its target is known to be is an error: "User operation 'push'
+  yields a value of type ..., but its target has type ...". Such a rule does not write
+  an error value, it never matches on that level; it is reported all the same.
+- **Operation nodes are not in the model maps**, so an error names the operator edge of
+  the normalised graph as well (`RuleCompiler.getOperatorEdge`), which is pulled back
+  to the source graph.
+- **An operation of a user interface that no loaded user type implements** has no
+  profiles, so every call of it is an error now, also on a variable; before, only a
+  call on an argument of known class was. No fixture has such an interface; untested.
+- Not done: profiles are recomputed at every check, with the reflection of
+  `Impl.refine` per user type. That is model compilation and label parsing only; a
+  cache per operator, cleared with the user classes, is the remedy if it shows.
+- Tests: `UserCallCheckTest` (sets and profiles), `UserTypeInferenceTest` (the cases of
+  3.2, on rules built in the test over the grammar `junit/rules/userOps`; no new
+  fixture grammar, so no golden).
