@@ -30,6 +30,7 @@ import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.SortedMap;
 import java.util.TreeMap;
@@ -39,6 +40,8 @@ import java.util.function.Supplier;
 import org.eclipse.jdt.annotation.NonNull;
 import org.eclipse.jdt.annotation.Nullable;
 
+import nl.utwente.groove.algebra.Sort;
+import nl.utwente.groove.algebra.UserSignature;
 import nl.utwente.groove.algebra.syntax.SortMap;
 import nl.utwente.groove.grammar.host.HostEdge;
 import nl.utwente.groove.grammar.host.HostFactory;
@@ -64,6 +67,7 @@ import nl.utwente.groove.graph.GraphRole;
 import nl.utwente.groove.graph.Label;
 import nl.utwente.groove.graph.Node;
 import nl.utwente.groove.graph.NodeSetEdgeSetGraph;
+import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.Exceptions;
 import nl.utwente.groove.util.QualName;
 import nl.utwente.groove.util.Strings;
@@ -116,6 +120,7 @@ public class TypeGraph extends NodeSetEdgeSetGraph<@NonNull TypeNode,@NonNull Ty
         Set<TypeNode> newNodes = new HashSet<>();
         Set<TypeEdge> newEdges = new HashSet<>();
         Map<TypeNode,TypeNode> otherToThis = new HashMap<>();
+        var userTypeErrors = new FormatErrorSet();
         for (var source : other.nodeSet()) {
             TypeNode oldImage = getNode(source.label());
             TypeNode image = addNode(source.label());
@@ -138,7 +143,15 @@ public class TypeGraph extends NodeSetEdgeSetGraph<@NonNull TypeNode,@NonNull Ty
             var imageSource = otherToThis.get(otherEdge.source());
             var imageTarget = otherToThis.get(otherEdge.target());
             assert imageSource != null && imageTarget != null; // all nodes of other were mapped above
+            // an attribute that this graph has already must not differ in its declared user type
+            TypeEdge old = getTypeEdge(imageSource, otherEdge.label(), imageTarget, true);
+            if (old != null && !Objects.equals(old.getUserType(), otherEdge.getUserType())) {
+                userTypeErrors
+                    .add("Attribute '%s' of '%s' is declared with and without user type or with distinct user types",
+                         otherEdge.text(), imageSource.label().text(), old);
+            }
             TypeEdge image = addEdge(imageSource, otherEdge.label(), imageTarget);
+            image.setUserType(otherEdge.getUserType());
             image.setInMult(otherEdge.getInMult());
             image.setOutMult(otherEdge.getOutMult());
             image.setAbstract(otherEdge.isAbstract());
@@ -151,6 +164,7 @@ public class TypeGraph extends NodeSetEdgeSetGraph<@NonNull TypeNode,@NonNull Ty
             }
         }
         this.componentMap.put(other.getName(), new Sub(other.getName(), newNodes, newEdges));
+        userTypeErrors.throwException();
         return otherToThis;
     }
 
@@ -1011,11 +1025,45 @@ public class TypeGraph extends NodeSetEdgeSetGraph<@NonNull TypeNode,@NonNull Ty
             } else if (typeEdge.isAbstract()) {
                 errors.add(abstractEdgeTypeText(sourceType, edge), edge.source());
             } else {
+                var userTypeError = checkUserType(typeEdge, targetImage);
+                if (userTypeError != null) {
+                    errors.add(userTypeError, edge, edge.target());
+                }
                 morphism.putEdge(edge, hostFactory.createEdge(sourceImage, edgeType, targetImage));
             }
         }
         errors.throwException();
         return morphism;
+    }
+
+    /**
+     * Tests a host graph value against the declared user type of the attribute
+     * that holds it (gh #944): the value has to be of the declared user type,
+     * or of one that implements the declared user interface.
+     * This is what makes the declared type hold in a start graph; the rules are
+     * checked to preserve it when they are compiled.
+     * @param typeEdge the type of the attribute
+     * @param target the node that holds the value
+     * @return the error message, with format specifiers escaped, or {@code null}
+     * if the value fits, the attribute has no declared user type, the declared type
+     * is not a loaded one (which the type graph reports) or the value is not
+     * of a loaded user type
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-11")
+    private @Nullable String checkUserType(TypeEdge typeEdge, HostNode target) {
+        var userType = typeEdge.getUserType();
+        if (userType == null || !(target instanceof ValueNode valueNode)) {
+            return null;
+        }
+        var declared = UserSignature.getDeclaredSet(userType);
+        var actual = UserSignature.getValueSet(valueNode.getValue());
+        if (declared == null || actual == null || declared.includes(actual)) {
+            return null;
+        }
+        return String
+            .format("Value %s of '%s' should have type %s", valueNode.getSymbol(), typeEdge.text(),
+                    declared.getName())
+            .replace("%", "%%");
     }
 
     /**
@@ -1557,6 +1605,10 @@ public class TypeGraph extends NodeSetEdgeSetGraph<@NonNull TypeNode,@NonNull Ty
                         var sort = e.target().getSort();
                         assert sort != null;
                         sortMap.add(name, sort);
+                        var userType = e.getUserType();
+                        if (userType != null && sort == Sort.USER) {
+                            sortMap.setUserType(name, userType);
+                        }
                     }
                 }
             }

@@ -34,6 +34,7 @@ import nl.utwente.groove.algebra.syntax.SortMap;
 import nl.utwente.groove.grammar.aspect.AspectContent.ConstContent;
 import nl.utwente.groove.grammar.aspect.AspectContent.ContentKind;
 import nl.utwente.groove.grammar.aspect.AspectContent.ExprContent;
+import nl.utwente.groove.grammar.aspect.AspectContent.IdContent;
 import nl.utwente.groove.grammar.aspect.AspectContent.MultiplicityContent;
 import nl.utwente.groove.grammar.aspect.AspectContent.NullContent;
 import nl.utwente.groove.grammar.aspect.AspectKind.Category;
@@ -229,9 +230,10 @@ public class Aspect {
         assert allowedKinds != null; // all graph roles are pre-populated
         boolean result = allowedKinds.contains(getKind());
         if (result && getKind().hasSort()) {
-            // a declared user type is for nodes only
-            result = !hasUserType()
-                && !(getContent() instanceof ConstContent || getContent() instanceof ExprContent);
+            // a user type is declared on an edge only for an attribute of a type graph
+            result = hasUserType()
+                ? role == GraphRole.TYPE && getContent() instanceof IdContent
+                : !(getContent() instanceof ConstContent || getContent() instanceof ExprContent);
         }
         return result;
     }
@@ -242,8 +244,8 @@ public class Aspect {
         assert allowedKinds != null; // all graph roles are pre-populated
         boolean result = allowedKinds.contains(getKind());
         if (result && getKind().hasSort()) {
-            // a user type can only be declared in a rule:
-            // a constant in a host graph has its type by itself
+            // a user type is declared on a node only in a rule: a constant in a
+            // host graph has its type by itself, and a type graph declares it per attribute
             result = switch (role) {
             case TYPE -> !hasContent() && !hasUserType();
             case RULE -> !hasContent() || (getContent() instanceof ExprContent);

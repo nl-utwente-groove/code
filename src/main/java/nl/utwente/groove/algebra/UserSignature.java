@@ -52,6 +52,7 @@ import org.eclipse.jdt.annotation.Nullable;
 import nl.utwente.groove.algebra.Operator.SeqAccessor;
 import nl.utwente.groove.algebra.syntax.CallExpr;
 import nl.utwente.groove.algebra.syntax.Expression;
+import nl.utwente.groove.algebra.syntax.FieldExpr;
 import nl.utwente.groove.algebra.syntax.SortMap;
 import nl.utwente.groove.algebra.syntax.Variable;
 import nl.utwente.groove.annotation.Seq;
@@ -65,6 +66,7 @@ import nl.utwente.groove.util.Callback;
 import nl.utwente.groove.util.Exceptions;
 import nl.utwente.groove.util.Factory;
 import nl.utwente.groove.util.FileType;
+import nl.utwente.groove.util.Keywords;
 import nl.utwente.groove.util.ModuleName;
 import nl.utwente.groove.util.QualName;
 import nl.utwente.groove.util.UserClassPath;
@@ -1391,8 +1393,8 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
      * For a user type constant, a constructor call or a call of another user operator,
      * these are the types that the profiles of the operator yield which are feasible for
      * the arguments (see {@link #checkTypes}), determined recursively; for a variable
-     * with a declared user type, the types that the declared type stands for
-     * (see {@link #getDeclaredSet}); for anything else, such as another variable or a field,
+     * or a field with a declared user type, the types that the declared type stands for
+     * (see {@link #getDeclaredSet}); for anything else, such as another variable or field,
      * they are all user types.
      * <p>
      * The types are derived from the currently loaded user classes whenever they are asked for,
@@ -1419,6 +1421,19 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
         } else if (expr instanceof Variable v) {
             // a declared type of an unknown name is reported where it is declared
             var typeName = sortMap.getUserType(v.getName());
+            var declared = typeName.isPresent()
+                ? getDeclaredSet(typeName.get())
+                : null;
+            if (declared != null) {
+                return declared;
+            }
+        } else if (expr instanceof FieldExpr f) {
+            // the field of a node, or of the node on which the expression stands
+            var target = f.getTarget();
+            var name = new QualName(target == null
+                ? Keywords.SELF
+                : target, f.getField());
+            var typeName = sortMap.getUserType(name.toString());
             var declared = typeName.isPresent()
                 ? getDeclaredSet(typeName.get())
                 : null;
@@ -1802,6 +1817,20 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
         return claz == null
             ? null
             : TypeSet.of(claz);
+    }
+
+    /**
+     * Returns the set that consists of the user type of a given value (gh #944).
+     * @param value a value of the user algebra
+     * @return the singleton set of the class of {@code value}, labelled with that class,
+     * or {@code null} if that is not a currently loaded user type, as for an error value
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-11")
+    public static @Nullable TypeSet getValueSet(Object value) {
+        var claz = value.getClass();
+        return userTypes.contains(claz)
+            ? TypeSet.of(claz)
+            : null;
     }
 
     /** The currently loaded user types and user interfaces, by their simple names.

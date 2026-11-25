@@ -36,6 +36,7 @@ import nl.utwente.groove.grammar.aspect.AspectNode;
 import nl.utwente.groove.grammar.aspect.NormalAspectGraph;
 import nl.utwente.groove.grammar.model.RuleModel.Index;
 import nl.utwente.groove.grammar.rule.OperatorNode;
+import nl.utwente.groove.grammar.rule.RuleEdge;
 import nl.utwente.groove.grammar.rule.RuleGraph;
 import nl.utwente.groove.grammar.rule.RuleNode;
 import nl.utwente.groove.grammar.rule.VariableNode;
@@ -119,6 +120,10 @@ class UserTypeChecker {
             }
         }
         checkAssertions(errors);
+        Set<RuleEdge> checked = new HashSet<>();
+        for (var pattern : patternMap.values()) {
+            checkWrites(pattern, checked, errors);
+        }
         errors.throwException();
     }
 
@@ -245,31 +250,39 @@ class UserTypeChecker {
     }
 
     /**
-     * Returns the user types that the value of a node is known to have: the declared
-     * type of the node, the type of its constant, or what the operations that yield the
-     * node on the level that binds it are known to yield (see {@link #getYield}), each of
-     * which the value equals; all user types for a node that has none of these.
+     * Returns the user types that the value of a node is known to have: the type of
+     * its constant; or else what its declared type, the declared types of the attributes
+     * it is read from and, for a node without declared type, what the operations that
+     * yield it on the level that binds it are known to yield (see {@link #getYield})
+     * have in common, as the value is each of these; all user types for a node
+     * that has none of them.
      * @return the user types, or {@code null} if they depend on an operation that is in error
      */
     @AIGenerated("Claude Fable 5.2, 2026-11")
     private @Nullable TypeSet getKnown(VariableNode node) {
-        var declared = this.declared.get(node);
-        if (declared != null) {
-            return declared;
-        }
         if (node.hasConstant()) {
             var set = UserSignature.getTypeSet(node.getConstant());
             return set == null
                 ? TypeSet.all()
                 : set;
         }
+        var declared = this.declared.get(node);
+        var result = declared == null
+            ? TypeSet.all()
+            : declared;
+        for (var read : getReads(node)) {
+            var attribute = read.declared();
+            if (attribute != null) {
+                result = result.meet(attribute);
+            }
+        }
         var ops = this.sources.get(node);
-        if (ops == null || !this.visiting.add(node)) {
-            // nothing is known of a value that depends on itself
-            return TypeSet.all();
+        if (declared != null || ops == null || !this.visiting.add(node)) {
+            // the operations that yield a declared node are checked by themselves;
+            // nothing more is known of a value that depends on itself
+            return result;
         }
         try {
-            var result = TypeSet.all();
             for (var op : ops) {
                 var yield = getYield(op);
                 if (yield == null) {
@@ -337,13 +350,14 @@ class UserTypeChecker {
         // the nodes in the order of their numbers, for deterministic messages
         var nodes = new ArrayList<>(graph.nodeSet());
         nodes.sort(Comparator.comparingInt(RuleNode::getNumber));
+        addReads(graph, outerNodes);
         var ops = new ArrayList<OperatorNode>();
         for (var node : nodes) {
             if (outerNodes.contains(node)) {
                 continue;
             }
             if (node instanceof VariableNode var && var.getSort() == Sort.USER) {
-                scope.bind(var, this.declared.get(var));
+                bind(scope, var, errors);
             } else if (node instanceof OperatorNode op && !op.isSetOperator()
                 && UserSignature.isUserOperator(op.getOperator())) {
                 ops.add(op);
@@ -368,6 +382,161 @@ class UserTypeChecker {
             }
         } while (changed);
         checkYields(scope, ops, errors);
+    }
+
+    /**
+     * Records the attribute edges of a graph that end in a user-sorted variable node
+     * which the graph binds: in a match, the node has the value of the attribute.
+     * @param graph the left hand side of a level, or an embargo
+     * @param outerNodes the nodes of the scopes further out
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-11")
+    private void addReads(RuleGraph graph, Set<RuleNode> outerNodes) {
+        // the edges in the order of their labels and numbers, for deterministic messages
+        var edges = new ArrayList<>(graph.edgeSet());
+        edges
+            .sort(Comparator
+                .comparing((RuleEdge e) -> e.label().text())
+                .thenComparingInt(RuleEdge::getNumber));
+        for (var edge : edges) {
+            if (!(edge.target() instanceof VariableNode var) || var.getSort() != Sort.USER
+                || outerNodes.contains(var) || edge.source() instanceof OperatorNode) {
+                continue;
+            }
+            // an edge without type, or with one that is not loaded, counts as undeclared
+            var type = edge.getType();
+            var userType = type == null
+                ? null
+                : type.getUserType();
+            var declared = userType == null
+                ? null
+                : UserSignature.getDeclaredSet(userType);
+            var reads = this.reads.computeIfAbsent(var, n -> new ArrayList<>());
+            assert reads != null;
+            reads.add(new Read(edge, declared));
+        }
+    }
+
+    /**
+     * Binds a user-sorted variable node in a scope. Its set starts out as the type
+     * of its constant, or else as its declared type and the declared types of the
+     * attributes it is read from, taken together.
+     * A node with a declared type takes the value of an attribute only if the
+     * attribute is declared to hold nothing but that type.
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-11")
+    private void bind(Scope scope, VariableNode node, FormatErrorSet errors) {
+        var declared = this.declared.get(node);
+        TypeSet initial = declared;
+        List<String> origins = new ArrayList<>();
+        if (declared != null) {
+            origins.add("it is declared as " + declared.getName());
+        }
+        boolean reported = false;
+        List<Object> context = new ArrayList<>();
+        context.add(node);
+        for (var read : getReads(node)) {
+            context.add(read.edge());
+            var attribute = read.declared();
+            var name = read.edge().label().text();
+            if (attribute != null) {
+                initial = initial == null
+                    ? attribute
+                    : initial.meet(attribute);
+                origins.add("the value of '" + name + "' is declared as " + attribute.getName());
+            }
+            if (declared == null || node.hasConstant()) {
+                continue;
+            }
+            reported |= attribute == null || !declared.includes(attribute);
+            if (attribute == null) {
+                errors
+                    .add(escape(String
+                        .format("The value of '%s' has no declared user type, but is read into a node declared as %s",
+                                name, declared.getName())),
+                         node, read.edge());
+            } else if (!declared.includes(attribute)) {
+                errors
+                    .add(escape(String
+                        .format("The value of '%s' is declared as %s, but is read into a node declared as %s",
+                                name, attribute.getName(), declared.getName())),
+                         node, read.edge());
+            }
+        }
+        if (initial != null && initial.isEmpty() && !node.hasConstant()) {
+            // the level cannot match; the node is left undetermined, so that
+            // the operations on it do not fail as well
+            if (!reported) {
+                errors
+                    .add(escape("No user type fits all uses of this value: "
+                        + String.join(", ", origins)), context);
+            }
+            initial = null;
+        }
+        scope.bind(node, initial, origins);
+    }
+
+    /** Returns the attribute edges from which a node is read, in the graph that binds it. */
+    @AIGenerated("Claude Fable 5.2, 2026-11")
+    private List<Read> getReads(VariableNode node) {
+        var result = this.reads.get(node);
+        return result == null
+            ? List.of()
+            : result;
+    }
+
+    /**
+     * An attribute edge from which a node is read.
+     * @param edge the attribute edge
+     * @param declared the user types that the declared type of the attribute stands for;
+     * {@code null} if the attribute has no declared user type
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-11")
+    private record Read(@NonNull RuleEdge edge, @Nullable TypeSet declared) {
+        // no further members
+    }
+
+    /** The attribute edges from which a node is read, in the graph that binds it;
+     * only looked up. */
+    private final Map<VariableNode,List<Read>> reads = new HashMap<>();
+
+    /**
+     * Checks that the values which the creator edges of a level assign to attributes
+     * with a declared user type are known to be of that type (see {@link #getKnown}).
+     * This is what makes a rule preserve the declared type of an attribute.
+     * @param checked the creator edges checked so far, to which those of the level are added
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-11")
+    private void checkWrites(LevelPattern pattern, Set<RuleEdge> checked, FormatErrorSet errors) {
+        // the edges in the order of their numbers, for deterministic messages
+        var edges = new ArrayList<>(pattern.rhs.edgeSet());
+        edges.sort(Comparator.comparingInt(RuleEdge::getNumber));
+        for (var edge : edges) {
+            if (pattern.lhs.containsEdge(edge) || !(edge.target() instanceof VariableNode var)
+                || var.getSort() != Sort.USER || !checked.add(edge)) {
+                continue;
+            }
+            var type = edge.getType();
+            var userType = type == null
+                ? null
+                : type.getUserType();
+            var declared = userType == null
+                ? null
+                : UserSignature.getDeclaredSet(userType);
+            var known = getKnown(var);
+            if (declared == null || known == null || declared.includes(known)) {
+                continue;
+            }
+            var name = edge.label().text();
+            var message = known.meets(declared)
+                ? String
+                    .format("The value assigned to '%s' is not known to be of type %s, as declared: it can be %s",
+                            name, declared.getName(), known.getName())
+                : String
+                    .format("Value of type %s assigned to '%s', which is declared as %s",
+                            known.getName(), name, declared.getName());
+            errors.add(escape(message), edge, var);
+        }
     }
 
     /** Records the uses by a given operation of the nodes bound in a given scope. */
@@ -501,10 +670,11 @@ class UserTypeChecker {
         private final @Nullable Scope outer;
 
         /** Binds a node in this scope, with its initial set.
-         * @param declared the user types that the declared type of the node stands for,
-         * if it has one
+         * @param declared the user types that the node is declared to have, by itself
+         * or through the attributes it is read from; {@code null} if nothing is declared
+         * @param origins the descriptions of where {@code declared} stems from
          */
-        void bind(VariableNode node, @Nullable TypeSet declared) {
+        void bind(VariableNode node, @Nullable TypeSet declared, List<String> origins) {
             TypeSet set = node.hasConstant()
                 ? UserSignature.getTypeSet(node.getConstant())
                 : declared;
@@ -515,8 +685,8 @@ class UserTypeChecker {
             this.initial.put(node, set);
             if (node.hasConstant()) {
                 getUseList(node).add("the constant has type " + set.getName());
-            } else if (declared != null) {
-                getUseList(node).add("it is declared as " + set.getName());
+            } else {
+                getUseList(node).addAll(origins);
             }
         }
 

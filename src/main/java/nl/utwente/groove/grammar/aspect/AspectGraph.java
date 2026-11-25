@@ -651,6 +651,9 @@ public class AspectGraph extends NodeSetEdgeSetGraph<@NonNull AspectNode,@NonNul
                         for (var se : fieldSorts.entrySet()) {
                             var fieldName = new QualName(id, se.getKey());
                             result.add(fieldName, se.getValue());
+                            fieldSorts
+                                .getUserType(se.getKey())
+                                .ifPresent(t -> result.setUserType(fieldName.toString(), t));
                         }
                     }
                 }
@@ -672,10 +675,14 @@ public class AspectGraph extends NodeSetEdgeSetGraph<@NonNull AspectNode,@NonNul
             var fieldSorts = typeSortMap.get(self);
             assert fieldSorts != null; // key presence was just tested
             for (var se : fieldSorts.entrySet()) {
-                var fieldName = new QualName("", se.getKey());
-                result.add(fieldName, se.getValue());
-                fieldName = new QualName(Keywords.SELF, se.getKey());
-                result.add(fieldName, se.getValue());
+                var userType = fieldSorts.getUserType(se.getKey());
+                for (var owner : List.of("", Keywords.SELF)) {
+                    var fieldName = new QualName(owner, se.getKey());
+                    result.add(fieldName, se.getValue());
+                    if (userType.isPresent()) {
+                        result.setUserType(fieldName.toString(), userType.get());
+                    }
+                }
             }
         }
         return result;

@@ -16,6 +16,9 @@
  */
 package nl.utwente.groove.test.grammar;
 
+import static nl.utwente.groove.test.grammar.UserTypeFixture.CONTAINER;
+import static nl.utwente.groove.test.grammar.UserTypeFixture.COUNT_ON_STACK;
+import static nl.utwente.groove.test.grammar.UserTypeFixture.edge;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -24,11 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.stream.Stream;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
@@ -38,23 +37,14 @@ import org.junit.jupiter.api.Test;
 
 import nl.utwente.groove.algebra.UserSignature;
 import nl.utwente.groove.algebra.UserSignature.TypeSet;
-import nl.utwente.groove.grammar.aspect.AspectGraph;
 import nl.utwente.groove.grammar.aspect.AspectKind;
 import nl.utwente.groove.grammar.aspect.AspectLabel;
 import nl.utwente.groove.grammar.aspect.AspectParser;
 import nl.utwente.groove.grammar.model.GrammarModel;
-import nl.utwente.groove.grammar.model.RuleModel;
-import nl.utwente.groove.graph.Edge;
-import nl.utwente.groove.graph.Element;
 import nl.utwente.groove.graph.GraphRole;
-import nl.utwente.groove.graph.Node;
-import nl.utwente.groove.graph.plain.PlainGraph;
-import nl.utwente.groove.graph.plain.PlainNode;
-import nl.utwente.groove.io.Groove;
 import nl.utwente.groove.test.algebra.user.UserContainer;
 import nl.utwente.groove.test.algebra.user.UserTypeStack;
 import nl.utwente.groove.util.AIGenerated;
-import nl.utwente.groove.util.QualName;
 
 /**
  * Tests the declared user types of rule nodes (gh #944): the label
@@ -64,10 +54,10 @@ import nl.utwente.groove.util.QualName;
  * what enters a declared node, through its expression or through an operation
  * that yields it, has to be known to be of the declared type.
  * <p>
- * Every rule has a node {@code a} whose fields {@code p} and {@code q} are
- * the user values {@code x} and {@code y}, declared as the test says;
- * the user classes are the stack, queue, counter and polynomial fixtures of
- * {@code nl.utwente.groove.test.algebra.user}.
+ * Every rule has a node {@code a} of type {@code A} of the type graph of
+ * {@link UserTypeFixture}, and user values {@code x} and {@code y} that are declared
+ * as the test says and are read from the attribute of {@code a} that is declared likewise;
+ * a node with a declared user type cannot be read from another one.
  * @author Arend Rensink
  * @version $Revision$
  */
@@ -77,22 +67,13 @@ public class UserTypeDeclarationTest {
     /** Loads the grammar in whose context the rules are built, and the user classes. */
     @BeforeEach
     public void setUp() throws IOException {
-        var grammar = Groove.loadGrammar("junit/rules/userOps");
-        // the implicit type graph is built from the grammar's own rules,
-        // which need the grammar's own user classes
-        grammar.getTypeGraph();
-        this.grammar = grammar;
-        UserSignature
-            .setUserClass(Stream
-                .of("UserTypeStack", "UserTypeQueue", "UserTypeCounter", "UserTypePoly")
-                .map(PACKAGE_NAME::extend)
-                .toList());
+        this.grammar = UserTypeFixture.newGrammar();
     }
 
     /** Unloads the user classes, so that other tests start without them. */
     @AfterEach
     public void tearDown() {
-        UserSignature.setUserClass(Collections.emptyList());
+        UserTypeFixture.unloadUserClasses();
     }
 
     /** The label syntax: where a declared user type is allowed, and that it is printed
@@ -127,8 +108,9 @@ public class UserTypeDeclarationTest {
         // not in a host graph, where a value has its type by itself
         assertError("not allowed in host graph", "user=UserTypeStack:UserTypeStack(\"s\")",
                     GraphRole.HOST);
-        // nor in a type graph, as yet
-        assertError("not allowed in type graph", "user=UserTypeStack:stack", GraphRole.TYPE);
+        // in a type graph it is for an attribute, and needs its name
+        assertFalse(parse("user=UserTypeStack:stack", GraphRole.TYPE).hasErrors());
+        assertError("not allowed in type graph", "user=UserTypeStack:", GraphRole.TYPE);
     }
 
     /** A node has one declaration. */
@@ -160,7 +142,7 @@ public class UserTypeDeclarationTest {
     /** Without user classes every declared type is unknown. */
     @Test
     public void testNoUserClasses() {
-        UserSignature.setUserClass(Collections.emptyList());
+        UserTypeFixture.unloadUserClasses();
         assertErrors("user=UserTypeStack:", "user:", List.of("Unknown user type 'UserTypeStack'"));
     }
 
@@ -226,9 +208,9 @@ public class UserTypeDeclarationTest {
                      edge("t", "user=UserTypeStack:x", "t"), edge("c", "int:count(x)", "c"));
         // a field
         assertErrors("user:", "user:", List.of(NOT_KNOWN_STACK + "any user type"),
-                     edge("t", "user=UserTypeStack:a.p", "t"), edge("a", "id:a", "a"));
+                     edge("t", "user=UserTypeStack:a.u", "t"), edge("a", "id:a", "a"));
         assertErrors("user=UserTypeStack:", "user:", List.of(),
-                     edge("t", "user=UserTypeStack:a.p", "t"), edge("a", "id:a", "a"));
+                     edge("t", "user=UserTypeStack:a.s", "t"), edge("a", "id:a", "a"));
         // the declared type of an expression node is what its identifier stands for
         assertErrors("user=UserTypeStack:", "user:", List.of(),
                      edge("t", "user=UserTypeStack:push(x,1)", "t"), edge("t", "id:t", "t"),
@@ -278,7 +260,7 @@ public class UserTypeDeclarationTest {
                      edge("t", "user=UserTypeStack:", "t"));
         // an operation in an embargo only tests the declared value
         assertErrors("user=UserTypeStack:", "user:", List.of(),
-                     edge("z", "user:", "z"), edge("z", "not:", "z"), edge("a", "not:p", "z"),
+                     edge("z", "user:", "z"), edge("z", "not:", "z"), edge("a", "not:u", "z"),
                      push("z", "x", "r", "not:"));
     }
 
@@ -324,91 +306,33 @@ public class UserTypeDeclarationTest {
      * @param xLabel the sort label of {@code x}
      * @param yLabel the sort label of {@code y}
      * @param expected the expected error messages
-     * @param edges the edges of the rule, on top of those of {@link #ruleGraph}
+     * @param edges the edges of the rule, on top of those that make {@code x} and
+     * {@code y} values of {@code a}
      */
     private void assertErrors(String xLabel, String yLabel, List<String> expected,
                               String[][]... edges) {
-        var model = new RuleModel(getGrammar(), ruleGraph(xLabel, yLabel, edges));
-        var source = model.getSource();
-        var actual = new ArrayList<String>();
-        for (var error : model.getErrors()) {
-            actual.add(error.toString());
-            var context = error
-                .getContext(Element.class)
-                .stream()
-                .filter(e -> e instanceof Node n
-                    ? source.containsNode(n)
-                    : source.containsEdge((Edge) e))
-                .toList();
-            assertFalse(context.isEmpty(), () -> "Error '" + error
-                + "' carries no source element, only " + error.getContext(Element.class));
-        }
-        assertEquals(expected, actual);
+        var grammar = this.grammar;
+        assert grammar != null;
+        var all = new ArrayList<String[][]>();
+        all.add(value("x", xLabel));
+        all.add(value("y", yLabel));
+        all.addAll(List.of(edges));
+        var rule = UserTypeFixture.graph(grammar, GraphRole.RULE, all.toArray(new String[0][][]));
+        assertEquals(expected, UserTypeFixture.ruleErrors(grammar, rule));
     }
 
-    /** Returns an edge of a rule, as its source node name, label and target node name;
-     * an empty label stands for no edge.
+    /** Returns the edges that make a node of a given name a value of {@code a},
+     * with a given sort label, read from the attribute that is declared likewise.
      */
-    private String[][] edge(String source, String label, String target) {
-        return new String[][] {{source, label, target}};
-    }
-
-    /**
-     * Builds a rule graph with a node {@code a} whose fields {@code p} and
-     * {@code q} are user values named {@code x} and {@code y}, and given further
-     * edges, between nodes that are created as they are named.
-     * @param xLabel the sort label of {@code x}
-     * @param yLabel the sort label of {@code y}
-     */
-    private AspectGraph ruleGraph(String xLabel, String yLabel, String[][][] edges) {
-        var plain = new PlainGraph("rule", GraphRole.RULE, true);
-        Map<String,PlainNode> nodes = new LinkedHashMap<>();
-        var a = plain.addNode();
-        nodes.put("a", a);
-        for (var name : List.of("x", "y")) {
-            boolean isX = name.equals("x");
-            var value = plain.addNode();
-            nodes.put(name, value);
-            plain.addEdge(value, isX
-                ? xLabel
-                : yLabel, value);
-            plain.addEdge(value, "id:" + name, value);
-            plain.addEdge(a, isX
-                ? "p"
-                : "q", value);
-        }
-        for (var group : edges) {
-            for (var edge : group) {
-                var source = nodes.computeIfAbsent(edge[0], k -> plain.addNode());
-                var target = nodes.computeIfAbsent(edge[2], k -> plain.addNode());
-                if (!edge[1].isEmpty()) {
-                    plain.addEdge(source, edge[1], target);
-                }
-            }
-        }
-        plain.setFixed();
-        return AspectGraph.newInstance(plain);
-    }
-
-    /** Returns the grammar in whose context the rules are built. */
-    private GrammarModel getGrammar() {
-        var result = this.grammar;
-        assert result != null;
-        return result;
+    private String[][] value(String name, String sortLabel) {
+        return new String[][] {edge(name, sortLabel, name)[0], edge(name, "id:" + name, name)[0],
+            edge("a", UserTypeFixture.attribute(sortLabel), name)[0]};
     }
 
     /** The grammar in whose context the rules are built, once loaded. */
     private @Nullable GrammarModel grammar;
 
-    /** Description of the user interface {@code UserContainer} in messages. */
-    static private final String CONTAINER
-        = "UserContainer (implemented by UserTypeStack, UserTypeQueue)";
-    /** The error on count applied to a stack. */
-    static private final String COUNT_ON_STACK
-        = "User operation 'count' is not implemented for a value of type UserTypeStack, only for UserTypeCounter";
     /** The start of the error on a value that is declared as a stack but not known to be one. */
     static private final String NOT_KNOWN_STACK
         = "The value is not known to be of type UserTypeStack, as declared: it can be ";
-
-    static private final QualName PACKAGE_NAME = QualName.name("nl.utwente.groove.test.algebra.user");
 }

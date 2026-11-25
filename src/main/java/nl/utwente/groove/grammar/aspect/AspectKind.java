@@ -430,6 +430,11 @@ public enum AspectKind {
         if (role == GraphRole.RULE) {
             nodeKinds.add(TEST);
         }
+        if (role == GraphRole.TYPE) {
+            // attribute fields are declared on nodes, also those of sort user,
+            // though a type graph has no user nodes
+            nodeKinds.add(USER);
+        }
         for (AspectKind kind : nodeKinds) {
             for (var helpKind : HelpType.values()) {
                 if (helpKind.forNode()) {
@@ -1046,7 +1051,16 @@ public enum AspectKind {
 
         case USER:
             // the forms shared with the other sorts are documented under BOOL
-            if (type == HelpType.N0 && role == GraphRole.RULE) {
+            if (type == HelpType.N0 && role == GraphRole.TYPE) {
+                s = "%s.EQUALS.type.COLON.field";
+                h = "Attribute field of a declared user type";
+                b
+                    .and("Declares %2$s to be an attribute field of sort USER,")
+                    .and("whose values are of user type %1$s.")
+                    .and("A host graph value and a value assigned by a rule")
+                    .and("must be known to be of that type.");
+                p.and("simple name of a user type or user interface").and("attribute field name");
+            } else if (type == HelpType.N0 && role == GraphRole.RULE) {
                 s = "%s.EQUALS.type.COLON.[expr]";
                 h = "Variable or value node of a declared user type";
                 b

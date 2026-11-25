@@ -26,6 +26,7 @@ import org.eclipse.jdt.annotation.Nullable;
 import nl.utwente.groove.grammar.AnchorKind;
 import nl.utwente.groove.graph.AEdge;
 import nl.utwente.groove.graph.Label;
+import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.line.Line;
 
 /**
@@ -114,6 +115,27 @@ public final class TypeEdge extends AEdge<TypeNode,TypeLabel> implements TypeEle
 
     /** Out multiplicity of the edge type, if any. */
     private @Nullable Multiplicity outMult;
+
+    /** Sets the declared user type of this edge type (see {@link #getUserType()}). */
+    @AIGenerated("Claude Fable 5.2, 2026-11")
+    public void setUserType(@Nullable String userType) {
+        this.userType = userType;
+    }
+
+    /**
+     * Returns the declared user type of this edge type, if any (gh #944): the simple
+     * name of a user type or user interface that the values of this attribute are
+     * declared to have, as in {@code user=Name:field}. Only an attribute of sort
+     * {@code user} can have one. Like the multiplicities, it is not part of the
+     * identity of the edge type.
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-11")
+    public @Nullable String getUserType() {
+        return this.userType;
+    }
+
+    /** The declared user type of the values of this attribute, if any. */
+    private @Nullable String userType;
 
     /**
      * Tests if another type edge is either equal to this one or,

@@ -385,9 +385,11 @@ public class Version {
      * the simple name of a user type or user interface, which is checked against
      * the user operations applied to the value and against what the value is
      * known to be. On a rule node this is written {@code user=Name:} in place
-     * of {@code user:}.
+     * of {@code user:}, and for an attribute in a type graph {@code user=Name:field}
+     * in place of {@code user:field}; the values of a declared attribute are of
+     * the declared type in every state.
      * Grammars from before this version declare nothing and behave as they did.
-     * Older Groove versions reject the new label as a {@code user} prefix
+     * Older Groove versions reject the new labels as a {@code user} prefix
      * that is not followed by a colon.
      */
     public static final String GRAMMAR_VERSION_3_13 = "3.13";
