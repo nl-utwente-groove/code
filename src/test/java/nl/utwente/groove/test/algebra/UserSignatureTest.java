@@ -509,19 +509,25 @@ public class UserSignatureTest {
     }
 
     /** Tests that the simple name of a user type or user interface has to start with
-     * a letter, so that it can be written in a control program (gh #944).
+     * a letter and may not have a currency symbol in it, so that it can be written
+     * in a control program (gh #944).
      */
     @Test
     @AIGenerated("Claude Fable 5.2, 2026-11")
-    public void testTypeNameStartErrors() {
+    public void testTypeNameCharErrors() {
         var underscore = PACKAGE_NAME.extend("_UserTypeUnderscore");
         checkMessages(List.of(underscore),
                       "The simple name of user type '%s' does not start with a letter"
                           .formatted(underscore));
+        // a currency symbol is reported as such, also at the start
         var dollar = PACKAGE_NAME.extend("$UserDollar");
         checkMessages(List.of(dollar),
-                      "The simple name of user interface '%s' does not start with a letter"
+                      "The simple name of user interface '%s' contains the currency symbol '$'"
                           .formatted(dollar));
+        var inside = PACKAGE_NAME.extend("UserTypeDollar$Sign");
+        checkMessages(List.of(inside),
+                      "The simple name of user type '%s' contains the currency symbol '$'"
+                          .formatted(inside));
     }
 
     /** Tests the operators with a variable argument tail, which stem from a sequence type

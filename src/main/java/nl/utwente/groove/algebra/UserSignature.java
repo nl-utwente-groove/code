@@ -201,10 +201,11 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
     /** Tests that no user interface has the simple name of another user interface
      * or of a user type, among a given set of user classes, and that the simple name
      * of every user type and user interface starts with a letter, rather than with
-     * an underscore or a dollar sign.
+     * an underscore, and has no currency symbol in it, such as a dollar sign.
      * User values are described by the simple names of their types, in messages
      * and wherever a type is to be named in a grammar (gh #944); a control program
-     * has no way to write a name that does not start with a letter.
+     * has no way to write a name that does not start with a letter or that has
+     * a currency symbol.
      * The simple names of user types are unique already, being those of their
      * constructor operations, so two user types are not reported here.
      */
@@ -218,8 +219,20 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
                 continue;
             }
             var name = claz.getSimpleName();
-            if (!name.isEmpty() && !Character.isLetter(name.charAt(0))) {
-                // such a name cannot be written as a declared type in a control program
+            // neither kind of name can be written as a declared type in a control program
+            int currency = name
+                .chars()
+                .filter(c -> Character.getType(c) == Character.CURRENCY_SYMBOL)
+                .findFirst()
+                .orElse(-1);
+            if (currency >= 0) {
+                result
+                    .addError("The simple name of user %s '%s' contains the currency symbol '%s'",
+                              isInterface
+                                  ? "interface"
+                                  : "type",
+                              claz.getCanonicalName(), (char) currency);
+            } else if (!name.isEmpty() && !Character.isLetter(name.charAt(0))) {
                 result
                     .addError("The simple name of user %s '%s' does not start with a letter",
                               isInterface
