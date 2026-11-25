@@ -499,7 +499,13 @@ var_type
 	  REAL
 	| //@S USER
 	  //@B User-defined type.
+	  //@S USER.LANGLE.id.RANGLE
+	  //@B User-defined type, declared to hold values of the user type or user interface %s only.
+	  //@P simple name of a user type or user interface
 	  USER
+	  ( LANGLE ID RANGLE -> ^(USER ID)
+	  | -> USER
+	  )
 	;
 
 // LEXER RULES

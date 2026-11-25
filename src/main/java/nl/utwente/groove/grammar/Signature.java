@@ -112,9 +112,7 @@ public class Signature<P extends UnitPar> implements Iterable<P> {
             if (result.length() > 1) {
                 result.append(',');
             }
-            result.append(par.getDirection()
-                .prefix(par.getType()
-                    .toString()));
+            result.append(par.getDirection().prefix(par.getTypeName()));
         }
         result.append(')');
         return result.toString();

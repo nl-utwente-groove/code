@@ -89,7 +89,8 @@ final class UserTypeFixture {
         File gps = new File(dir, "userTypes" + FileType.GRAMMAR.getExtension());
         var store = SystemStore.newStore(gps, true, true);
         store.putGraphs(ResourceKind.TYPE, List.of(types), false);
-        var result = new GrammarModel(store);
+        // the store's own model, which follows later changes to the store
+        var result = store.toGrammarModel();
         result
             .setLocalActiveNames(ResourceKind.TYPE, Stream
                 .of(types)
@@ -156,7 +157,17 @@ final class UserTypeFixture {
      * as the rules of the grammar have.
      */
     static AspectGraph graph(GrammarModel grammar, GraphRole role, String[][]... edges) {
-        var plain = new PlainGraph("graph", role, true);
+        return graph(grammar, "graph", role, edges);
+    }
+
+    /**
+     * Builds a graph of a given name, as {@link #graph(GrammarModel, GraphRole, String[][][])}
+     * does.
+     */
+    @AIGenerated("Claude Opus 5.5, 2026-11")
+    static AspectGraph graph(GrammarModel grammar, String name, GraphRole role,
+                             String[][]... edges) {
+        var plain = new PlainGraph(name, role, true);
         Map<String,PlainNode> nodes = new LinkedHashMap<>();
         var a = plain.addNode();
         nodes.put("a", a);
@@ -209,6 +220,40 @@ final class UserTypeFixture {
         }
         return result;
     }
+
+    /** Adds given rules to a grammar; they are enabled, as new rules are. */
+    @AIGenerated("Claude Opus 5.5, 2026-11")
+    static void putRules(GrammarModel grammar, AspectGraph... rules) throws IOException {
+        ((SystemStore) grammar.getStore()).putGraphs(ResourceKind.RULE, List.of(rules), false);
+    }
+
+    /**
+     * Adds a control program named {@link #CONTROL_NAME} to a grammar and makes it
+     * the active one.
+     */
+    @AIGenerated("Claude Opus 5.5, 2026-11")
+    static void putControl(GrammarModel grammar, String program) throws IOException {
+        ((SystemStore) grammar.getStore())
+            .putTexts(ResourceKind.CONTROL, Map.of(CONTROL_NAME, program));
+        grammar.setLocalActiveNames(ResourceKind.CONTROL, CONTROL_NAME);
+    }
+
+    /**
+     * Adds a control program to a grammar, as {@link #putControl} does, and returns
+     * its errors as strings, in order, without the {@code line L:C} prefix they carry.
+     */
+    @AIGenerated("Claude Opus 5.5, 2026-11")
+    static List<String> controlErrors(GrammarModel grammar, String program) throws IOException {
+        putControl(grammar, program);
+        var result = new ArrayList<String>();
+        for (var error : grammar.getControlModel(CONTROL_NAME).getErrors()) {
+            result.add(error.toString().replaceFirst("^line \\d+:\\d+ ", ""));
+        }
+        return result;
+    }
+
+    /** The name of the control program of {@link #putControl}. */
+    static final QualName CONTROL_NAME = QualName.name("control");
 
     /** Description of the user interface {@code UserContainer} in messages. */
     static final String CONTAINER = "UserContainer (implemented by UserTypeStack, UserTypeQueue)";

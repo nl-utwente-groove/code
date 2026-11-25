@@ -25,6 +25,7 @@ import java.util.Set;
 
 import nl.utwente.groove.algebra.syntax.SortMap;
 import nl.utwente.groove.control.CtrlType;
+import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.Factory;
 
 /**
@@ -61,13 +62,7 @@ public class SymbolTable {
      * @return true if the declaration succeeded, false if not
      */
     public boolean declareSymbol(String symbolName, CtrlType symbolType) {
-        if (!topScope().isDeclared(symbolName)) {
-            topScope().declare(symbolName, symbolType, false);
-            this.sortMap.reset();
-            return true;
-        } else {
-            return false;
-        }
+        return declareSymbol(symbolName, symbolType, null, false);
     }
 
     /**
@@ -77,8 +72,22 @@ public class SymbolTable {
      * @return true if the declaration succeeded, false if not
      */
     public boolean declareSymbol(String symbolName, CtrlType symbolType, boolean out) {
+        return declareSymbol(symbolName, symbolType, null, out);
+    }
+
+    /**
+     * Declares a symbol in the current scope, with an optional declared user type (gh #944),
+     * optionally declaring it to be an output parameter.
+     * @param symbolName the name of the symbol to be declared
+     * @param userType the simple name of the user type or user interface that the symbol
+     * is declared to have, or {@code null} if it has none
+     * @return true if the declaration succeeded, false if not
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-11")
+    public boolean declareSymbol(String symbolName, CtrlType symbolType, String userType,
+                                 boolean out) {
         if (!topScope().isDeclared(symbolName)) {
-            topScope().declare(symbolName, symbolType, out);
+            topScope().declare(symbolName, symbolType, userType, out);
             this.sortMap.reset();
             return true;
         } else {
@@ -129,6 +138,24 @@ public class SymbolTable {
         return type;
     }
 
+    /**
+     * Gets the declared user type of a given symbol (gh #944), from the scope
+     * that determines its type (see {@link #getType}).
+     * @param symbolName the name of the symbol to look up
+     * @return the simple name of the user type or user interface that the symbol is
+     * declared to have, or {@code null} if it has none or is not declared
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-11")
+    public String getUserType(String symbolName) {
+        String userType = null;
+        for (Scope s : this.scopes) {
+            if (s.isDeclared(symbolName)) {
+                userType = s.getUserType(symbolName);
+            }
+        }
+        return userType;
+    }
+
     private final ArrayDeque<Scope> scopes;
 
     /** Returns the sort map for the data variables that are currently in scope. */
@@ -145,6 +172,10 @@ public class SymbolTable {
             var sort = getType(symbol).getSort();
             if (sort != null) {
                 result.add(symbol, sort);
+                var userType = getUserType(symbol);
+                if (userType != null) {
+                    result.setUserType(symbol, userType);
+                }
             }
         }
         return result;
@@ -169,8 +200,11 @@ public class SymbolTable {
          * Declares a variable in this Scope
          * @param var the variable to declare
          */
-        public void declare(String var, CtrlType type, boolean out) {
+        public void declare(String var, CtrlType type, String userType, boolean out) {
             this.declared.put(var, type);
+            if (userType != null) {
+                this.userTypes.put(var, userType);
+            }
             if (out) {
                 this.outPars.add(var);
             }
@@ -199,12 +233,21 @@ public class SymbolTable {
             return this.declared.get(var);
         }
 
+        /** Returns the declared user type of a declared variable, or {@code null}
+         * if it has none.
+         */
+        public String getUserType(String var) {
+            return this.userTypes.get(var);
+        }
+
         /** Returns the output parameters in the top scope. */
         public Set<String> getOutPars() {
             return this.outPars;
         }
 
         private final Map<String,CtrlType> declared;
+        /** The declared user types of the variables that have one; only looked up. */
+        private final Map<String,String> userTypes = new HashMap<>();
         private final Set<String> outPars;
     }
 }

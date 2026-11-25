@@ -194,6 +194,7 @@ type
   | STRING -> STRING
   | INT -> INT
   | REAL -> REAL
+  | ^(USER ID) -> ^(USER ID)
   | USER -> USER
   ;
 

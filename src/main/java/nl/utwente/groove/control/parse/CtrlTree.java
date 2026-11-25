@@ -22,6 +22,7 @@ import nl.utwente.groove.grammar.Action;
 import nl.utwente.groove.grammar.Callable;
 import nl.utwente.groove.grammar.Callable.Kind;
 import nl.utwente.groove.grammar.CheckPolicy;
+import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.ModuleName;
 import nl.utwente.groove.util.QualName;
 import nl.utwente.groove.util.antlr.ParseTree;
@@ -63,6 +64,19 @@ public class CtrlTree extends ParseTree<CtrlTree,Namespace> {
         }
         assert result != null;
         return result;
+    }
+
+    /**
+     * Returns the declared user type of this tree node (gh #944), if it is the type
+     * {@code user<Name>}.
+     * @return the simple name of the user type or user interface, or {@code null}
+     * if this is a type without declared user type
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-11")
+    public String getUserType() {
+        return getType() == CtrlChecker.USER && getChildCount() == 1
+            ? getChild(0).getText()
+            : null;
     }
 
     /** Returns the qualified name stored in this tree node, if any. */
