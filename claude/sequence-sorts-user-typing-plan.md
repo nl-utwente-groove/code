@@ -1,6 +1,6 @@
 # Plan for sequences as sorts (gh #942) and typing of user values (gh #944)
 
-Plan of 2026-11-24, for decision. Nothing implemented. The design of gh #944 is in
+Plan of 2026-11-24, for decision. Phase A is built (section 3), nothing else. The design of gh #944 is in
 [user-value-typing.md](user-value-typing.md) and is not repeated here; the design of
 gh #942 is the issue text plus the compatibility rules in
 [archive/sequence-components.md](archive/sequence-components.md). This note says in what
@@ -64,6 +64,12 @@ after the typing, so the stage of A1 sits between `PatternTyper.type` and the ma
 composition.
 
 A1 needs decisions 1 and 2 of the note only and can start as soon as those are taken.
+
+**Built**, 2026-11-24 and 25, on branch `sequence-sorts`; section 9 of the note records
+each slice. Two things there bear on phases B and C. A4 left `CtrlVar` and `CtrlType`
+as they were: the declared type of a control variable is in `SymbolTable` and
+`UnitPar`, and the check of a call is `CtrlHelper.fits`, so `userseq<Stack> s` has to
+go the same way. And `CtrlArg.compatibleWith` turned out to have no caller.
 
 ## 4. Phase B: gh #942, sequences of system values
 

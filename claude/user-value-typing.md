@@ -5,7 +5,9 @@ gh #933, which is on `release-7`: user types share operations through user inter
 Decided on 2026-11-24 (section 6): all four slices, every recommendation accepted.
 Section 8, on overloading of user operations as a later extension, was added the same
 day; it changes how slice 1 is to be written. Section 9 records the slices as they
-are built: slices 1 to 3 are on branch `sequence-sorts`. Since slice 3 a declared node
+are built: all four are on branch `sequence-sorts`. Slice 4 keeps the declared type
+of a control variable in the symbol table and in `UnitPar`, not in `CtrlVar` as 4.2
+has it (section 9). Since slice 3 a declared node
 that is read from an attribute needs the attribute to be declared, which a grammar
 without type graph cannot do; decided on 2026-11-25. Slice 2 checks a declaration
 against what is known of a value, not against the inferred sets that section 4.3
@@ -754,6 +756,86 @@ On top of slice 2 (38db90f2d). What was built, where it differs from sections 4 
   gates only a `throws` clause of the test and the comment of the grammar version
   changed; the four user typing test classes and the null check of those two files
   were run again.
+
+### Slice 4, declared control variables (branch `sequence-sorts`, 2026-11-25)
+
+On top of slice 3 (4a4d7e85c). What was built, where it differs from sections 4 and 5:
+
+- **Syntax.** `user<Name>` wherever `var_type` stands: variable declarations, with or
+  without assignment, and the parameters of functions and recipes, `out` included. The
+  tree is `^(USER ID)`; `CtrlTree.getUserType` reads the name. ANTLR accepts it with
+  `k=4` as it stood; the one warning of `Ctrl.g` (the operator decision of `in_arg`) is
+  there without the change as well. The name is an `ID` of the control lexer, so a
+  class whose simple name starts with `_` or has a `$` cannot be named.
+- **The declared type is not in `CtrlVar`**, against 4.2. `Template.getExprVars` makes
+  the variables of an expression argument anew from their names and sorts, and finds
+  them by equality: a declared type in the identity of a variable would cut it off from
+  its uses in expressions, and outside the identity it would be a record component that
+  `equals` ignores. Nothing after the check needs it either. It is kept where the check
+  reads it: per variable in `SymbolTable`, and per parameter in `UnitPar`.
+- **`UnitPar`** has `getUserType` and `getTypeName` (`user<UserTypeStack>`), in its
+  equality, hash code and string. `Signature.toString` prints the type name, so the
+  rule and recipe trees of the simulator show it too.
+- **Rule parameters.** The declared type of the parameter node, taken in
+  `SignatureExtractor`; for a parameter on a declared expression node, the declaration
+  that normalisation turned into an assertion on the node that holds the value. Never
+  an inferred type, as 4.3 has it: a parameter node without declaration is `user`,
+  whatever the rule knows of it.
+- **The check is in `CtrlHelper.fits`, not in `UnitPar.compatibleWith`.** What is
+  known of an expression argument depends on the declared types of the control
+  variables in it, which the symbol table has and the argument has not. `compatibleWith`
+  still decides sort and direction; `fits` adds the user types, in the direction of
+  the flow: an input argument has to be known to lie within the types of the parameter,
+  and the types of the parameter within those of the variable that takes its output.
+  The direction is that of the argument, so a bidirectional parameter is held to the
+  one that the call uses. No declaration stands for all user types, a wildcard is not
+  checked, and a declared type of an unknown name is not checked beyond "Unknown user
+  type 'Stak'" where it is declared. `CtrlArg.Var.compatibleWith`, which the plan
+  names, has no caller and was left as it is.
+- **Expression arguments.** The symbol table puts the declared types into its sort
+  map, so an operation on a declared variable is checked where the argument is parsed
+  (`count(s)` on a stack is the error of gh #933), and what the argument is known to
+  be is `UserSignature.getTypeSet` over that map: constants, operation outcomes and
+  declared variables, which is the known set of slice 2 for control.
+- **What this closes.** A declared input parameter node was taken on trust; its
+  value now comes from an argument that is known to fit. A declared node that is an
+  output or bidirectional parameter gets its value in the rule, from attributes and
+  operations, which slices 2 and 3 hold to the declaration; a rule in which nothing
+  binds it is "Undetermined variable node" already, unless the algebra family is
+  symbolic (read from `Condition.checkResolution`, not tried). An `ask` parameter
+  cannot be of sort `user`. A control variable gets its values from output arguments
+  and, as a parameter, from input arguments only, so a declared variable holds
+  nothing but its type, error values apart.
+- **Still strict in the way of slice 3.** A declared input parameter node with an
+  attribute edge needs the attribute declared, although the value comes from the call
+  and the edge only tests it.
+- **Messages.** Those that were there, with the names: "Rule r(user<UserTypeStack>)
+  not applicable for arguments (user<UserTypeQueue>)", "(user)" for an undeclared
+  variable, and for an expression what is known of it, "(user<UserContainer>)". The
+  assignment form has "Outcome of rule r() not assignable to variables
+  user<UserTypeQueue>", which names the types of the variables and, as before, not
+  those of the outcome.
+- **Help.** A second entry under `var_type` in `Ctrl.g`, from which the syntax help of
+  the control editor is made.
+- Not done: `CHANGES`, the web manual; `UnitPar.parse`, used by a test only, does not
+  read `user<Name>`; the variables that a group call makes for stored output
+  parameters have no declared type, which nothing can observe.
+- Seen on the way, not touched: `SymbolTable.getType` runs from the innermost scope
+  outwards without stopping, so a variable declared again in an inner block has the
+  type of the outer declaration there. `getUserType` follows it, to stay consistent.
+  Read from the code, not tried.
+- Tests: `UserTypeControlTest` (syntax, unknown names, rule input and output
+  parameters, expression arguments, a parameter on a declared expression node,
+  bidirectional parameters, functions and recipes, an exploration with a declared
+  variable in an expression argument, `UnitPar`). `UserTypeFixture` takes the grammar
+  model of the store now, which sees rules and control programs added later, and has
+  helpers for those.
+- Gates (2026-11-25, run by a sub-agent; the test counts reread from the surefire
+  reports): suite with slow tests 1057 run, 0 failures, 2 skips (`GrammarsTest`,
+  worktree); null check clean on the eight files, 13 warnings overall as before.
+  Not run: the GUI tests and the yFiles backend, as nothing under `gui/` or in the
+  view layer is touched; the rule and recipe trees do show the new type names, which
+  no test covers and which was not looked at in a window.
 
 ## 10. Later: guarded uses as knowledge
 
