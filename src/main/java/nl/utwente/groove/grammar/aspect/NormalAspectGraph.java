@@ -27,10 +27,12 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.LinkedList;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
+import org.eclipse.jdt.annotation.NonNull;
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
 
@@ -152,6 +154,35 @@ public class NormalAspectGraph extends AspectGraph {
     /** Inverse of the {@link #originToNormalMap} before actual normalisation. */
     private final Map<AspectElement,AspectElement> normalToOriginMap;
 
+    /**
+     * The declared user type of an expression node of the origin, as an assertion
+     * about the node of this graph that holds the value of the expression (gh #944).
+     * That node cannot carry the declaration itself: it may be a node that the origin
+     * has as well, as for an expression that is a variable or a field, and a declaration
+     * on a node without expression is what its value is taken to be, not what it
+     * is required to be.
+     * @param node the node of this graph that holds the value of the expression
+     * @param userType the declared user type of the expression node
+     * @param holder the expression node, in the origin
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-11")
+    public record UserTypeAssertion(@NonNull AspectNode node, @NonNull String userType,
+        @NonNull AspectElement holder) {
+        // no further members
+    }
+
+    /** Returns the declared user types of the expression nodes of the origin.
+     * Should only be called after the normalised graph has been fixed.
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-11")
+    public List<UserTypeAssertion> getUserTypeAssertions() {
+        assert isFixed();
+        return this.userTypeAssertions;
+    }
+
+    /** The declared user types of the expression nodes of the origin. */
+    private final List<UserTypeAssertion> userTypeAssertions = new ArrayList<>();
+
     private AspectNode addNormalisedNode(AspectElement orig) {
         AspectNode result = addNode();
         addNormalToSource(orig, result);
@@ -229,6 +260,14 @@ public class NormalAspectGraph extends AspectGraph {
                     checkEnumerationEdges(node, nodeExpr);
                     AspectNode outcome = addExpression(level, node, nodeExpr);
                     exprNodeMap.put(node, outcome);
+                    var userType = node.getUserType();
+                    var holder = this.normalToOriginMap.get(node);
+                    if (userType != null && holder != null) {
+                        // the outcome may be a node that exists by itself, so it
+                        // cannot take over the declaration
+                        this.userTypeAssertions
+                            .add(new UserTypeAssertion(outcome, userType, holder));
+                    }
                 } catch (FormatException exc) {
                     errors.addAll(exc.getErrors());
                 }

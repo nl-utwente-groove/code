@@ -21,6 +21,7 @@ import static nl.utwente.groove.grammar.aspect.AspectKind.TEST;
 
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.Objects;
 import java.util.function.BiPredicate;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
@@ -38,6 +39,7 @@ import nl.utwente.groove.grammar.aspect.AspectContent.NullContent;
 import nl.utwente.groove.grammar.aspect.AspectKind.Category;
 import nl.utwente.groove.grammar.type.TypeLabel;
 import nl.utwente.groove.graph.GraphRole;
+import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.Exceptions;
 import nl.utwente.groove.util.Fixable;
 import nl.utwente.groove.util.parse.FormatException;
@@ -55,13 +57,25 @@ public class Aspect {
     Aspect(AspectKind kind) {
         this.aspectKind = kind;
         this.content = new NullContent(kind.getContentKind());
+        this.userType = null;
     }
 
     /** Creates a new aspect, wrapping either a number or a text. */
     Aspect(AspectKind kind, AspectContent content) {
+        this(kind, content, null);
+    }
+
+    /** Creates a new aspect with a given content and an optional declared user type.
+     * @param userType the simple name of the declared user type or user interface;
+     * only allowed for the {@link AspectKind#USER} aspect
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-11")
+    Aspect(AspectKind kind, AspectContent content, @Nullable String userType) {
         assert kind.getContentKind() == content.kind();
+        assert userType == null || kind == AspectKind.USER;
         this.aspectKind = kind;
         this.content = content;
+        this.userType = userType;
     }
 
     @Override
@@ -70,6 +84,7 @@ public class Aspect {
         int result = 1;
         result = prime * result + this.aspectKind.ordinal();
         result = prime * result + this.content.hashCode();
+        result = prime * result + Objects.hashCode(this.userType);
         return result;
     }
 
@@ -91,12 +106,21 @@ public class Aspect {
         if (!this.content.equals(other.content)) {
             return false;
         }
+        if (!Objects.equals(this.userType, other.userType)) {
+            return false;
+        }
         return true;
     }
 
     @Override
     public String toString() {
-        return getContent().toParsableString(getKind());
+        var userType = getUserType();
+        if (userType == null) {
+            return getContent().toParsableString(getKind());
+        } else {
+            return getKind().getName() + AspectParser.ASSIGN + userType + AspectParser.SEPARATOR
+                + getContent().toParsableString();
+        }
     }
 
     /**
@@ -112,7 +136,7 @@ public class Aspect {
         Aspect result = this;
         AspectContent newContent = getContent().relabel(oldLabel, newLabel, typing);
         if (newContent != getContent()) {
-            result = new Aspect(getKind(), newContent);
+            result = new Aspect(getKind(), newContent, getUserType());
         }
         return result;
     }
@@ -164,6 +188,27 @@ public class Aspect {
     /** Content wrapped in this aspect; {@code null} if this is a prototype. */
     private final AspectContent content;
 
+    /** Indicates if this aspect has a declared user type (see {@link #getUserType()}). */
+    @AIGenerated("Claude Fable 5.2, 2026-11")
+    public boolean hasUserType() {
+        return this.userType != null;
+    }
+
+    /**
+     * Returns the declared user type of this aspect, if any (gh #944): the simple name
+     * of a user type or user interface, as in {@code user=Name:}, which the values
+     * of the element are declared to have. The name is not resolved here; whether
+     * a user type or user interface of that name is loaded only shows when the
+     * model is compiled.
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-11")
+    public @Nullable String getUserType() {
+        return this.userType;
+    }
+
+    /** The declared user type; {@code null} if there is none. */
+    private final @Nullable String userType;
+
     /** Convenience method to return the content kind of this aspect. */
     public ContentKind getContentKind() {
         return getKind().getContentKind();
@@ -184,7 +229,9 @@ public class Aspect {
         assert allowedKinds != null; // all graph roles are pre-populated
         boolean result = allowedKinds.contains(getKind());
         if (result && getKind().hasSort()) {
-            result = !(getContent() instanceof ConstContent || getContent() instanceof ExprContent);
+            // a declared user type is for nodes only
+            result = !hasUserType()
+                && !(getContent() instanceof ConstContent || getContent() instanceof ExprContent);
         }
         return result;
     }
@@ -195,10 +242,13 @@ public class Aspect {
         assert allowedKinds != null; // all graph roles are pre-populated
         boolean result = allowedKinds.contains(getKind());
         if (result && getKind().hasSort()) {
+            // a user type can only be declared in a rule:
+            // a constant in a host graph has its type by itself
             result = switch (role) {
-            case TYPE -> !hasContent();
+            case TYPE -> !hasContent() && !hasUserType();
             case RULE -> !hasContent() || (getContent() instanceof ExprContent);
-            case HOST -> (getContent() instanceof ConstContent c) && c.get().isTerm();
+            case HOST -> (getContent() instanceof ConstContent c) && c.get().isTerm()
+                && !hasUserType();
             default -> throw Exceptions.unreachable();
             };
         }
@@ -275,13 +325,13 @@ public class Aspect {
             } else if (old.getKind() != aspect.getKind()) {
                 throw new FormatException("Conflicting aspects '%s' and '%s'", old.getKind(),
                     aspect.getKind());
-            } else if (old.hasContent()) {
-                if (aspect.hasContent()) {
+            } else if (old.hasContent() || old.hasUserType()) {
+                if (aspect.hasContent() || aspect.hasUserType()) {
                     throw new FormatException("Duplicate aspects '%s' and '%s'", old, aspect);
                 }
                 add = false;
             } else {
-                add = aspect.hasContent();
+                add = aspect.hasContent() || aspect.hasUserType();
             }
             if (add) {
                 checkConflict(aspect);

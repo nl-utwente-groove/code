@@ -52,6 +52,8 @@ import org.eclipse.jdt.annotation.Nullable;
 import nl.utwente.groove.algebra.Operator.SeqAccessor;
 import nl.utwente.groove.algebra.syntax.CallExpr;
 import nl.utwente.groove.algebra.syntax.Expression;
+import nl.utwente.groove.algebra.syntax.SortMap;
+import nl.utwente.groove.algebra.syntax.Variable;
 import nl.utwente.groove.annotation.Seq;
 import nl.utwente.groove.annotation.UserDisplay;
 import nl.utwente.groove.annotation.UserInterface;
@@ -115,6 +117,7 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
     public static void setUserClass(List<QualName> classNames) {
         implementations.clear();
         userTypes.clear();
+        typeNames.clear();
         operators.reset();
         var classes = toClasses(classNames);
         var result = new FallibleObject<>(new LinkedHashMap<Operator,Impl>());
@@ -123,6 +126,19 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
         for (var claz : classes.get()) {
             if (claz.getAnnotation(UserType.class) != null && claz.isRecord()) {
                 userTypes.add(claz);
+                typeNames.putIfAbsent(claz.getSimpleName(), claz);
+            }
+        }
+        // the user interfaces, after the user types: where the names
+        // clash, which is an error (see #checkTypeNames), the user type has the name
+        var all = new LinkedHashSet<Class<?>>();
+        for (var claz : classes.get()) {
+            addUserInterfaces(all, claz);
+            all.add(claz);
+        }
+        for (var claz : all) {
+            if (claz.getAnnotation(UserInterface.class) != null) {
+                typeNames.putIfAbsent(claz.getSimpleName(), claz);
             }
         }
         resetUsers();
@@ -1374,18 +1390,23 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
      * if the expression is of sort {@link Sort#USER} (gh #933, gh #944).
      * For a user type constant, a constructor call or a call of another user operator,
      * these are the types that the profiles of the operator yield which are feasible for
-     * the arguments (see {@link #checkTypes}), determined recursively; for anything else,
-     * such as a variable or a field, they are all user types.
+     * the arguments (see {@link #checkTypes}), determined recursively; for a variable
+     * with a declared user type, the types that the declared type stands for
+     * (see {@link #getDeclaredSet}); for anything else, such as another variable or a field,
+     * they are all user types.
      * <p>
      * The types are derived from the currently loaded user classes whenever they are asked for,
      * rather than stored in the expression: they are only needed while a call or rule is being
      * built, and the classes are replaced whenever a grammar is (re)loaded,
      * whereas expressions are created in many places and compared by content.
+     * @param expr the expression
+     * @param sortMap the typing of the variables of the expression, which holds
+     * their declared user types
      * @return the types of the values of {@code expr}, or {@code null} if it is
      * not of sort {@link Sort#USER}
      */
     @AIGenerated("Claude Opus 5.5, 2026-11")
-    public static @Nullable TypeSet getTypeSet(Expression expr) {
+    public static @Nullable TypeSet getTypeSet(Expression expr, SortMap sortMap) {
         if (expr.getSort() != Sort.USER) {
             return null;
         }
@@ -1395,11 +1416,20 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
         } else if (expr instanceof Constant c) {
             // an error value has no constructor call
             call = c.getUserRepr();
+        } else if (expr instanceof Variable v) {
+            // a declared type of an unknown name is reported where it is declared
+            var typeName = sortMap.getUserType(v.getName());
+            var declared = typeName.isPresent()
+                ? getDeclaredSet(typeName.get())
+                : null;
+            if (declared != null) {
+                return declared;
+            }
         }
         if (call == null || !implementations.containsKey(call.getOperator())) {
             return TypeSet.all();
         }
-        var check = checkTypes(call.getOperator(), getTypeSets(call), null);
+        var check = checkTypes(call.getOperator(), getTypeSets(call, sortMap), null);
         // a call that fails the check is reported where it is built (see #checkCall);
         // here it is left undetermined, so that it does not cause follow-up errors
         var result = check.isOk()
@@ -1420,12 +1450,20 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
         return implementations.containsKey(op);
     }
 
+    /** Returns the user types that the values of a given expression without
+     * declared variables can have (see {@link #getTypeSet(Expression, SortMap)}).
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-11")
+    public static @Nullable TypeSet getTypeSet(Expression expr) {
+        return getTypeSet(expr, SortMap.newInstance());
+    }
+
     /** Returns the user types of the arguments of a call (see {@link #getTypeSet}). */
     @AIGenerated("Claude Opus 5.5, 2026-11")
-    private static List<@Nullable TypeSet> getTypeSets(CallExpr call) {
+    private static List<@Nullable TypeSet> getTypeSets(CallExpr call, SortMap sortMap) {
         var result = new ArrayList<@Nullable TypeSet>();
         for (var arg : call.getArgs()) {
-            result.add(getTypeSet(arg));
+            result.add(getTypeSet(arg, sortMap));
         }
         return result;
     }
@@ -1437,11 +1475,15 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
      * The arguments are assumed to have the sorts that the operator requires.
      * This does nothing for an operator that is not defined in the currently loaded
      * user classes.
+     * @param call the call to be checked
+     * @param sortMap the typing of the variables of the call, which holds
+     * their declared user types
      * @throws FormatException if the operator cannot be applied to the arguments of the call
      */
     @AIGenerated("Claude Opus 5.5, 2026-11")
-    public static void checkCall(CallExpr call) throws FormatException {
-        var message = checkTypes(call.getOperator(), getTypeSets(call), null).message();
+    public static void checkCall(CallExpr call, SortMap sortMap) throws FormatException {
+        var message
+            = checkTypes(call.getOperator(), getTypeSets(call, sortMap), null).message();
         if (message != null) {
             throw new FormatException(message);
         }
@@ -1744,6 +1786,27 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
 
     /** The currently loaded user types. */
     static private final List<Class<?>> userTypes = new ArrayList<>();
+
+    /**
+     * Returns the set of user types that a declared user type stands for (gh #944):
+     * the loaded user type of a given simple name, or the loaded user types that
+     * implement the user interface of that name, labelled with that class
+     * (see {@link TypeSet#of}).
+     * @param typeName the simple name of a user type or user interface
+     * @return the set of user types, or {@code null} if no user type or user interface
+     * of that name is among the currently loaded user classes
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-11")
+    public static @Nullable TypeSet getDeclaredSet(String typeName) {
+        var claz = typeNames.get(typeName);
+        return claz == null
+            ? null
+            : TypeSet.of(claz);
+    }
+
+    /** The currently loaded user types and user interfaces, by their simple names.
+     * Only looked up. */
+    static private final Map<String,@Nullable Class<?>> typeNames = new HashMap<>();
 
     /** Returns the set of operators defined in the user class. */
     public static Map<String,Operator> getOperators() {

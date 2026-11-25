@@ -25,12 +25,15 @@ import java.util.Map;
 import java.util.Set;
 import java.util.SortedMap;
 
+import org.eclipse.jdt.annotation.NonNull;
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
 
 import nl.utwente.groove.algebra.Sort;
 import nl.utwente.groove.algebra.UserSignature;
 import nl.utwente.groove.algebra.UserSignature.TypeSet;
+import nl.utwente.groove.grammar.aspect.AspectNode;
+import nl.utwente.groove.grammar.aspect.NormalAspectGraph;
 import nl.utwente.groove.grammar.model.RuleModel.Index;
 import nl.utwente.groove.grammar.rule.OperatorNode;
 import nl.utwente.groove.grammar.rule.RuleGraph;
@@ -56,6 +59,16 @@ import nl.utwente.groove.util.parse.FormatException;
  * An operation that cannot be applied to the sets of its arguments or its target
  * is an error, and so is a node whose uses leave no user type. Nothing of this is
  * stored in the compiled rule.
+ * <p>
+ * A node can have a declared user type ({@code user=Name:}). On a node without
+ * expression the declaration is what the value is taken to be: the set of the node
+ * starts out as the declared type. In return, what enters the node has to be
+ * <i>known</i> to be of that type: an operation that yields the node, on the level
+ * that binds it, and the expression of a declared expression node. What is known of
+ * a value (see {@link #getKnown}) follows from declarations, constants and the outcomes
+ * of operations only, and not from the uses of the value, as the inferred sets do:
+ * those hold on the assumption that no operation yields the error value, which would
+ * make a declared type an assumption as well.
  * @author Arend Rensink
  * @version $Revision$
  */
@@ -71,16 +84,19 @@ class UserTypeChecker {
     private final RuleCompiler compiler;
 
     /**
-     * Checks the user operations of the typed patterns of a rule.
-     * Does nothing if no user types are loaded.
+     * Checks the user operations and the declared user types of the typed patterns
+     * of a rule. If no user types are loaded, there is nothing to check but that
+     * no user type is declared.
      * @param patternMap the typed patterns, per level
      * @throws FormatException with all errors found, if there are any
      */
     void check(SortedMap<Index,LevelPattern> patternMap) throws FormatException {
+        var errors = new FormatErrorSet();
+        resolveDeclarations(errors);
         if (TypeSet.all().isEmpty()) {
+            errors.throwException();
             return;
         }
-        var errors = new FormatErrorSet();
         // only looked up, never iterated
         var scopes = new HashMap<Index,Scope>();
         // the levels in tree order, parents before children
@@ -102,8 +118,210 @@ class UserTypeChecker {
                 process(new Scope(scope), nac, nacOuter, errors);
             }
         }
+        checkAssertions(errors);
         errors.throwException();
     }
+
+    /**
+     * Collects the declared user types of the nodes of the rule: those of the nodes
+     * without expression as the sets that the nodes start out with, the others as
+     * assertions about the nodes that hold the value of the expression.
+     * A declared type that is not the name of a loaded user type or user interface is an error.
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-11")
+    private void resolveDeclarations(FormatErrorSet errors) {
+        var source = this.compiler.getNormalSource();
+        var modelMap = this.compiler.getModelMap();
+        // the nodes in the order of their numbers, for deterministic messages
+        var nodes = new ArrayList<>(source.nodeSet());
+        nodes.sort(Comparator.comparingInt(AspectNode::getNumber));
+        for (var node : nodes) {
+            var userType = node.getUserType();
+            if (userType == null) {
+                continue;
+            }
+            var set = resolve(userType, node, errors);
+            if (set != null && modelMap.getNode(node) instanceof VariableNode var) {
+                if (node.hasExpression()) {
+                    // a constant, in a graph that needed no normalisation
+                    this.assertions.add(new Assertion(var, set, node));
+                } else {
+                    this.declared.put(var, set);
+                }
+            }
+        }
+        if (source instanceof NormalAspectGraph normal) {
+            for (var assertion : normal.getUserTypeAssertions()) {
+                var set = resolve(assertion.userType(), assertion.holder(), errors);
+                if (set != null
+                    && modelMap.getNode(assertion.node()) instanceof VariableNode var) {
+                    this.assertions.add(new Assertion(var, set, assertion.holder()));
+                }
+            }
+        }
+    }
+
+    /** Returns the set of user types that a declared user type stands for,
+     * or reports the declared type as unknown.
+     * @param context the element on which the type is declared
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-11")
+    private @Nullable TypeSet resolve(String userType, Object context, FormatErrorSet errors) {
+        var result = UserSignature.getDeclaredSet(userType);
+        if (result == null) {
+            errors.add("Unknown user type '%s'", userType, context);
+        }
+        return result;
+    }
+
+    /** The declared user types of the variable nodes without expression; only looked up. */
+    private final Map<VariableNode,@Nullable TypeSet> declared = new HashMap<>();
+
+    /**
+     * The declared user type of an expression node, as an assertion about the node
+     * that holds the value of the expression.
+     * @param node the node that holds the value
+     * @param declared the user types that the declared type stands for
+     * @param context the element on which the type is declared
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-11")
+    private record Assertion(@NonNull VariableNode node, @NonNull TypeSet declared,
+        @NonNull Object context) {
+        // no further members
+    }
+
+    /** The declared user types of the expression nodes. */
+    private final List<Assertion> assertions = new ArrayList<>();
+
+    /** Checks that the value of every declared expression node is known to be of
+     * the declared type (see {@link #getKnown}).
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-11")
+    private void checkAssertions(FormatErrorSet errors) {
+        for (var assertion : this.assertions) {
+            var declared = assertion.declared();
+            var known = getKnown(assertion.node());
+            if (known == null || declared.includes(known)) {
+                continue;
+            }
+            var message = known.meets(declared)
+                ? String
+                    .format("The value is not known to be of type %s, as declared: it can be %s",
+                            declared.getName(), known.getName())
+                : String
+                    .format("The value has type %s, but is declared as %s", known.getName(),
+                            declared.getName());
+            errors.add(escape(message), assertion.node(), assertion.context());
+        }
+    }
+
+    /**
+     * Checks that the operations of a scope that yield a node with a declared user type
+     * that is bound in the scope are known to yield a value of that type (see {@link #getYield}).
+     * An operation further in only tests the value of the node, and is not checked.
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-11")
+    private void checkYields(Scope scope, List<OperatorNode> ops, FormatErrorSet errors) {
+        for (var op : ops) {
+            var target = op.getTarget();
+            var declared = this.declared.get(target);
+            if (declared == null || !scope.isBound(target)) {
+                continue;
+            }
+            var yield = getYield(op);
+            if (yield == null || declared.includes(yield)) {
+                continue;
+            }
+            var name = op.getOperator().getName();
+            var message = yield.meets(declared)
+                ? String
+                    .format("User operation '%s' yields a value that is not known to be of type %s, as declared for its target: it can be %s",
+                            name, declared.getName(), yield.getName())
+                : String
+                    .format("User operation '%s' yields a value of type %s, but its target is declared as %s",
+                            name, yield.getName(), declared.getName());
+            errors.add(escape(message), getContext(List.of(op)), target);
+        }
+    }
+
+    /**
+     * Returns the user types that the value of a node is known to have: the declared
+     * type of the node, the type of its constant, or what the operations that yield the
+     * node on the level that binds it are known to yield (see {@link #getYield}), each of
+     * which the value equals; all user types for a node that has none of these.
+     * @return the user types, or {@code null} if they depend on an operation that is in error
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-11")
+    private @Nullable TypeSet getKnown(VariableNode node) {
+        var declared = this.declared.get(node);
+        if (declared != null) {
+            return declared;
+        }
+        if (node.hasConstant()) {
+            var set = UserSignature.getTypeSet(node.getConstant());
+            return set == null
+                ? TypeSet.all()
+                : set;
+        }
+        var ops = this.sources.get(node);
+        if (ops == null || !this.visiting.add(node)) {
+            // nothing is known of a value that depends on itself
+            return TypeSet.all();
+        }
+        try {
+            var result = TypeSet.all();
+            for (var op : ops) {
+                var yield = getYield(op);
+                if (yield == null) {
+                    return null;
+                }
+                result = result.meet(yield);
+            }
+            return result;
+        } finally {
+            this.visiting.remove(node);
+        }
+    }
+
+    /**
+     * Returns the user types that an operation is known to yield: those that the
+     * profiles of its operator yield which are feasible for what is known of its arguments
+     * (see {@link #getKnown}). The target of the operation plays no role.
+     * @return the user types, or {@code null} if the operation is in error or
+     * depends on one that is
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-11")
+    private @Nullable TypeSet getYield(OperatorNode op) {
+        if (this.failed.contains(op)) {
+            return null;
+        }
+        List<@Nullable TypeSet> args = new ArrayList<>();
+        for (var arg : op.getArguments()) {
+            TypeSet known = null;
+            if (arg.getSort() == Sort.USER) {
+                known = getKnown(arg);
+                if (known == null) {
+                    return null;
+                }
+            }
+            args.add(known);
+        }
+        var check = UserSignature.checkTypes(op.getOperator(), args, null);
+        if (!check.isOk()) {
+            return null;
+        }
+        var result = check.getResult(op.getOperator());
+        return result == null
+            ? TypeSet.all()
+            : result;
+    }
+
+    /** The user operations that yield a node, on the level that binds it; only looked up. */
+    private final Map<VariableNode,List<OperatorNode>> sources = new HashMap<>();
+    /** The nodes of which the known user types are being determined. */
+    private final Set<VariableNode> visiting = new HashSet<>();
+    /** The operations that were found to be in error, and are not checked again. */
+    private final Set<OperatorNode> failed = new HashSet<>();
 
     /**
      * Binds the user-sorted variable nodes of a graph that are not bound further out
@@ -125,7 +343,7 @@ class UserTypeChecker {
                 continue;
             }
             if (node instanceof VariableNode var && var.getSort() == Sort.USER) {
-                scope.bind(var);
+                scope.bind(var, this.declared.get(var));
             } else if (node instanceof OperatorNode op && !op.isSetOperator()
                 && UserSignature.isUserOperator(op.getOperator())) {
                 ops.add(op);
@@ -133,18 +351,23 @@ class UserTypeChecker {
         }
         for (var op : ops) {
             addUses(scope, op);
+            if (scope.isBound(op.getTarget())) {
+                var sources
+                    = this.sources.computeIfAbsent(op.getTarget(), n -> new ArrayList<>());
+                assert sources != null;
+                sources.add(op);
+            }
         }
-        // operations that were found to be in error, and are not checked again
-        Set<OperatorNode> failed = new HashSet<>();
         boolean changed;
         do {
             changed = false;
             for (var op : ops) {
-                if (!failed.contains(op)) {
-                    changed |= apply(scope, op, failed, errors);
+                if (!this.failed.contains(op)) {
+                    changed |= apply(scope, op, errors);
                 }
             }
         } while (changed);
+        checkYields(scope, ops, errors);
     }
 
     /** Records the uses by a given operation of the nodes bound in a given scope. */
@@ -171,12 +394,10 @@ class UserTypeChecker {
     /**
      * Checks a given operation against the current sets of its arguments and target,
      * and narrows the sets of those that are bound in a given scope.
-     * @param failed the operations found to be in error so far; the operation is added
-     * if it is found to be in error
+     * The operation is added to the failed ones if it is found to be in error.
      * @return {@code true} if a set has changed
      */
-    private boolean apply(Scope scope, OperatorNode op, Set<OperatorNode> failed,
-                          FormatErrorSet errors) {
+    private boolean apply(Scope scope, OperatorNode op, FormatErrorSet errors) {
         var operator = op.getOperator();
         var argNodes = op.getArguments();
         int argCount = argNodes.size();
@@ -193,7 +414,7 @@ class UserTypeChecker {
         var check = UserSignature.checkTypes(operator, args, targetSet);
         var message = check.message();
         if (message != null) {
-            failed.add(op);
+            this.failed.add(op);
             int faulty = check.faulty();
             var node = faulty == argCount
                 ? target
@@ -279,12 +500,14 @@ class UserTypeChecker {
         /** The scope further out, if any. */
         private final @Nullable Scope outer;
 
-        /** Binds a node in this scope, with its initial set. */
-        void bind(VariableNode node) {
-            TypeSet set = null;
-            if (node.hasConstant()) {
-                set = UserSignature.getTypeSet(node.getConstant());
-            }
+        /** Binds a node in this scope, with its initial set.
+         * @param declared the user types that the declared type of the node stands for,
+         * if it has one
+         */
+        void bind(VariableNode node, @Nullable TypeSet declared) {
+            TypeSet set = node.hasConstant()
+                ? UserSignature.getTypeSet(node.getConstant())
+                : declared;
             if (set == null) {
                 set = TypeSet.all();
             }
@@ -292,6 +515,8 @@ class UserTypeChecker {
             this.initial.put(node, set);
             if (node.hasConstant()) {
                 getUseList(node).add("the constant has type " + set.getName());
+            } else if (declared != null) {
+                getUseList(node).add("it is declared as " + set.getName());
             }
         }
 

@@ -133,7 +133,7 @@ public class Version {
      * @return the latest grammar version.
      */
     public static String getCurrentGrammarVersion() {
-        return GRAMMAR_VERSION_3_12;
+        return GRAMMAR_VERSION_3_13;
     }
 
     /**
@@ -379,4 +379,16 @@ public class Version {
      * </ul>
      */
     public static final String GRAMMAR_VERSION_3_12 = "3.12";
+    /**
+     * This is the grammar version introduced with Groove version 8.1.0.
+     * A value of sort {@code user} can be given a declared user type (gh #944):
+     * the simple name of a user type or user interface, which is checked against
+     * the user operations applied to the value and against what the value is
+     * known to be. On a rule node this is written {@code user=Name:} in place
+     * of {@code user:}.
+     * Grammars from before this version declare nothing and behave as they did.
+     * Older Groove versions reject the new label as a {@code user} prefix
+     * that is not followed by a colon.
+     */
+    public static final String GRAMMAR_VERSION_3_13 = "3.13";
 }

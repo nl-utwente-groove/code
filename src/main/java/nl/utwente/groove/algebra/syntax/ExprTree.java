@@ -356,7 +356,7 @@ public class ExprTree extends AExprTree<ExprTree.ExprOp,ExprTree> {
                 var expr = newCallExpr(op, resultArgs);
                 if (expr instanceof CallExpr call) {
                     try {
-                        UserSignature.checkCall(call);
+                        UserSignature.checkCall(call, sortMap);
                     } catch (FormatException e) {
                         // this says more than that the operator is not applicable
                         userError = e;

@@ -39,6 +39,7 @@ import nl.utwente.groove.util.Keywords;
 import nl.utwente.groove.util.Pair;
 import nl.utwente.groove.util.Strings;
 import nl.utwente.groove.util.parse.FormatException;
+import nl.utwente.groove.util.parse.IdValidator;
 
 /**
  * Distinguishes the aspects that can be found in a plain graph representation
@@ -242,9 +243,20 @@ public enum AspectKind {
     Pair<Aspect,String> parseAspect(String input, GraphRole role,
                                     AspectParser.Status status) throws FormatException {
         assert input.startsWith(getName()) && input.indexOf(SEPARATOR) >= 0;
+        int pos = getName().length();
+        // a user sort may be followed by a declared user type (gh #944)
+        String userType = null;
+        if (this == USER && input.charAt(pos) == AspectParser.ASSIGN) {
+            int end = input.indexOf(SEPARATOR, pos);
+            userType = input.substring(pos + 1, end);
+            if (!IdValidator.JAVA_ID.isValid(userType)) {
+                throw new FormatException("Invalid user type name '%s'", userType);
+            }
+            pos = end;
+        }
         // give the text to the content kind to parse
-        var result = getContentKind().parse(input, getName().length(), role, status);
-        return new Pair<>(new Aspect(this, result.one()), result.two());
+        var result = getContentKind().parse(input, pos, role, status);
+        return new Pair<>(new Aspect(this, result.one(), userType), result.two());
     }
 
     /**
@@ -1033,7 +1045,20 @@ public enum AspectKind {
             break;
 
         case USER:
-            // no help available
+            // the forms shared with the other sorts are documented under BOOL
+            if (type == HelpType.N0 && role == GraphRole.RULE) {
+                s = "%s.EQUALS.type.COLON.[expr]";
+                h = "Variable or value node of a declared user type";
+                b
+                    .and("Declares a user-sorted node whose value is of user type %1$s,")
+                    .and("optionally with value determined by %2$s.")
+                    .and("An operation on the node is checked against %1$s,")
+                    .and("and %2$s must be known to yield a value of that type.");
+                p
+                    .and("simple name of a user type or user interface")
+                    .and("Optional expression of sort USER, determining the value of the node.<br> "
+                        + "(For expression syntax see the appropriate tab)");
+            }
             break;
 
         default:
