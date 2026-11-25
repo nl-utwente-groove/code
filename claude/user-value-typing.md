@@ -5,9 +5,9 @@ gh #933, which is on `release-7`: user types share operations through user inter
 Decided on 2026-11-24 (section 6): all four slices, every recommendation accepted.
 Section 8, on overloading of user operations as a later extension, was added the same
 day; it changes how slice 1 is to be written. Section 9 records the slices as they
-are built: slices 1 and 2 are on branch `sequence-sorts`. The record of slice 2 has a
-point for Arend to confirm: what a value has to be "known" to be before it can enter
-a declared node.
+are built: slices 1 and 2 are on branch `sequence-sorts`. Slice 2 checks a declaration
+against what is known of a value, not against the inferred sets that section 4.3
+names; decided on 2026-11-25 to stay that way, with section 10 as a later option.
 
 What the revision changed, for a reader of the earlier version:
 
@@ -422,6 +422,11 @@ syntax slice, and the display shows the type name in place of `user`. Asked for 
 addition: that the slices keep overloading of user operations possible (section 8).
 The list below is kept for the alternatives.
 
+**Taken on 2026-11-25**, on a point that slice 2 raised (section 9): "statically known
+to fit" in decision 3 means known from declarations, constants and the outcomes of
+operations, not inferred from the uses of a value. Counting guarded uses as knowledge
+is a later option (section 10).
+
 1. **Go-ahead and extent.** All four slices, or inference only (1), or declarations
    only (2 to 4), or stop after declarations in rules and type graphs (no control).
 2. **Severity of the inferred errors** (slice 1). They can reject rules that load today
@@ -630,8 +635,10 @@ On top of slice 1 (64e97c3f8). What was built, where it differs from sections 4 
   to yield from what is known of their arguments (`getYield`); all user types
   otherwise. Uses do not narrow it. Obligations are checked against that. It is
   stricter than the note: a value has to be declared, or built from declared values
-  and constants, before it can enter a declared node. **For Arend to confirm**; going
-  back to the inferred sets is a change of two calls.
+  and constants, before it can enter a declared node. **Decided on 2026-11-25: it
+  stays strict.** Slices 3 and 4 check their obligations (creator edges of declared
+  attributes, host graph values, control arguments) against what is known as well.
+  Section 10 has the widening that can follow.
 - **A declaration is knowledge on a node without expression**: its set starts as
   `S(D)`. What the node is bound by is checked only where this slice can see it: every
   operation that yields the node on the level that binds it has to be known to yield
@@ -668,3 +675,48 @@ On top of slice 1 (64e97c3f8). What was built, where it differs from sections 4 
 - Gates (2026-11-25): suite with slow tests 1041 run, 0 failures, 2 skips (`GrammarsTest`,
   worktree); null check clean on the twelve files, 13 warnings overall as before; yFiles
   backend 74 run, 6 Robot skips; GUI tests 23 run in 8 classes.
+
+## 10. Later: guarded uses as knowledge
+
+An option, not planned. Recorded on 2026-11-25 with the decision that obligations are
+checked against what is known of a value (section 9, slice 2).
+
+**What it would add.** A use narrows what is *known* of a value if the operation
+cannot have yielded the error value in a match. Then the narrowing is sound without
+the assumption that the inferred sets of 3.2 rest on. An operation is guarded in that
+sense if its outcome is constrained to a proper value:
+
+- the predicate of a `test:` edge, whose outcome has to be `true`;
+- an operation whose target has a constant, or is the argument of a guarded operation
+  that passes the error value on, as every operation does (`Operation.apply`);
+- possibly an operation whose target is also bound by an attribute edge that is
+  read, once it is certain that no attribute holds an error value. It is not certain
+  today: a rule can write `NaU`.
+
+With `test:sameItems(x, UserTypeStack("s"))` on its level, `x` would be known to be a
+stack and `user=UserTypeStack:push(x,1)` would pass without a declaration on `x`. With
+the outcome of `sameItems` in a node of its own, unconstrained, it would not: the rule
+matches for a queue and the outcome is `NaB`.
+
+**Why it can wait.** It only widens. What is known becomes more, the sets get
+smaller, and an obligation that holds now still holds: no grammar that loads under the
+strict check stops loading. The other direction, from inferred sets to a stricter
+check, would have rejected rules that loaded before. No syntax and no grammar version
+are involved; it is a change in `UserTypeChecker.getKnown`.
+
+**What needs care.**
+
+- Levels. A guard holds for the matches of the level it sits on. On a universal
+  sub-level it says nothing when the sub-level has no match, and in an embargo it holds
+  only for the matches that the embargo forbids. So it narrows what is known in its own
+  scope and further in, never further out: the rule that slice 1 has for uses.
+- A guard on one level and the obligation on another: a value bound further out and
+  guarded on a sub-level is known to be narrower only there.
+- The fixed point. Known sets would no longer follow the operations in one direction
+  only, so `getKnown` becomes an iteration like the one for the inferred sets, kept
+  apart from it.
+- Messages. "It can be ..." should then say what would make the value known: a
+  declaration, or a test.
+
+As a slice it comes after slice 4, when the obligations of all four places exist and
+can be tried against rules that feel the strictness.
