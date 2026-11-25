@@ -69,14 +69,20 @@ public class CtrlTree extends ParseTree<CtrlTree,Namespace> {
     /**
      * Returns the declared user type of this tree node (gh #944), if it is the type
      * {@code user<Name>}.
-     * @return the simple name of the user type or user interface, or {@code null}
+     * @return the simple name of the user type or user interface, without the
+     * backquotes that a name equal to a keyword is written in, or {@code null}
      * if this is a type without declared user type
      */
     @AIGenerated("Claude Fable 5.2, 2026-11")
     public String getUserType() {
-        return getType() == CtrlChecker.USER && getChildCount() == 1
-            ? getChild(0).getText()
-            : null;
+        if (getType() != CtrlChecker.USER || getChildCount() != 1) {
+            return null;
+        }
+        String result = getChild(0).getText();
+        if (result.length() > 1 && result.charAt(0) == '`') {
+            result = result.substring(1, result.length() - 1);
+        }
+        return result;
     }
 
     /** Returns the qualified name stored in this tree node, if any. */

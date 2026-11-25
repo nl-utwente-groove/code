@@ -508,6 +508,22 @@ public class UserSignatureTest {
         checkMessages(List.of(otherCounter, counter), message);
     }
 
+    /** Tests that the simple name of a user type or user interface has to start with
+     * a letter, so that it can be written in a control program (gh #944).
+     */
+    @Test
+    @AIGenerated("Claude Fable 5.2, 2026-11")
+    public void testTypeNameStartErrors() {
+        var underscore = PACKAGE_NAME.extend("_UserTypeUnderscore");
+        checkMessages(List.of(underscore),
+                      "The simple name of user type '%s' does not start with a letter"
+                          .formatted(underscore));
+        var dollar = PACKAGE_NAME.extend("$UserDollar");
+        checkMessages(List.of(dollar),
+                      "The simple name of user interface '%s' does not start with a letter"
+                          .formatted(dollar));
+    }
+
     /** Tests the operators with a variable argument tail, which stem from a sequence type
      * as the last field of a user type or as the last parameter of a user operation.
      */

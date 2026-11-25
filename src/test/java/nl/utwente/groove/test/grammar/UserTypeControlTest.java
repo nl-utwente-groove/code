@@ -77,6 +77,8 @@ public class UserTypeControlTest {
     @Test
     public void testSyntax() throws IOException {
         assertErrors(List.of(), "user<UserTypeStack> s; user t;");
+        // a name can be in backquotes, as one that equals a keyword has to be
+        assertErrors(List.of(), "user<`UserTypeStack`> s := outS(); inS(s);");
         var grammar = newGrammar();
         assertEquals(List.of(), UserTypeFixture
             .controlErrors(grammar, """
