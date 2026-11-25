@@ -5,9 +5,9 @@ gh #933, which is on `release-7`: user types share operations through user inter
 Decided on 2026-11-24 (section 6): all four slices, every recommendation accepted.
 Section 8, on overloading of user operations as a later extension, was added the same
 day; it changes how slice 1 is to be written. Section 9 records the slices as they
-are built: slices 1 to 3 are on branch `sequence-sorts`. Slice 3 has a consequence to
-confirm: a declared node that is read from an attribute needs the attribute to be
-declared, so not in a grammar without type graph. Slice 2 checks a declaration
+are built: slices 1 to 3 are on branch `sequence-sorts`. Since slice 3 a declared node
+that is read from an attribute needs the attribute to be declared, which a grammar
+without type graph cannot do; decided on 2026-11-25. Slice 2 checks a declaration
 against what is known of a value, not against the inferred sets that section 4.3
 names; decided on 2026-11-25 to stay that way, with section 10 as a later option.
 
@@ -427,7 +427,10 @@ The list below is kept for the alternatives.
 **Taken on 2026-11-25**, on a point that slice 2 raised (section 9): "statically known
 to fit" in decision 3 means known from declarations, constants and the outcomes of
 operations, not inferred from the uses of a value. Counting guarded uses as knowledge
-is a later option (section 10).
+is a later option (section 10). And on a consequence that slice 3 made visible: a
+rule node with a declared type is read from an attribute only if the attribute is
+declared with a type that fits, so a grammar without type graph cannot declare such
+a node.
 
 1. **Go-ahead and extent.** All four slices, or inference only (1), or declarations
    only (2 to 4), or stop after declarations in rules and type graphs (no control).
@@ -723,8 +726,8 @@ On top of slice 2 (38db90f2d). What was built, where it differs from sections 4 
   be sound and is a widening for later, like section 10. **Consequence: in a grammar
   without type graph a declaration on a node that is read from the host graph is an
   error**, since nothing can declare the attribute. Declarations there are left for
-  values built from constants and operations. Arend was told on 2026-11-25 when
-  the slice was started; **not confirmed yet**.
+  values built from constants and operations. **Decided on 2026-11-25: it stays
+  that way.**
 - **Writing.** A creator edge of a declared attribute needs its target to be known
   to be of the declared type (`checkWrites`, over the edges of the right hand side
   that are not in the left hand side, per level): "Value of type UserTypeQueue assigned
