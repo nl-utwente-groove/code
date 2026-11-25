@@ -5,7 +5,9 @@ gh #933, which is on `release-7`: user types share operations through user inter
 Decided on 2026-11-24 (section 6): all four slices, every recommendation accepted.
 Section 8, on overloading of user operations as a later extension, was added the same
 day; it changes how slice 1 is to be written. Section 9 records the slices as they
-are built: slice 1 is on branch `user-type-inference`.
+are built: slices 1 and 2 are on branch `sequence-sorts`. The record of slice 2 has a
+point for Arend to confirm: what a value has to be "known" to be before it can enter
+a declared node.
 
 What the revision changed, for a reader of the earlier version:
 
@@ -596,3 +598,73 @@ What was built, where it differs from sections 3 and 5:
 - Tests: `UserCallCheckTest` (sets and profiles), `UserTypeInferenceTest` (the cases of
   3.2, on rules built in the test over the grammar `junit/rules/userOps`; no new
   fixture grammar, so no golden).
+
+### Slice 2, declared rule nodes (branch `sequence-sorts`, 2026-11-24)
+
+On top of slice 1 (64e97c3f8). What was built, where it differs from sections 4 and 5:
+
+- **Label and slot.** `user=Name:` is parsed in `AspectKind.parseAspect`, for the `user`
+  prefix only; the name has to be a Java identifier and is not looked up there. It is
+  kept on the `Aspect` (`getUserType`), in its equality and its printed form, and on
+  the `AspectNode`. `Aspect.isForNode` and `isForEdge` admit it on rule nodes only: an
+  operator edge, a role prefix, a host graph and, until slice 3, a type graph give
+  "Aspect ... not allowed in ...". A second sort label on a node that has a
+  declaration is "Duplicate aspects", as two contents are.
+- **Sort map.** `SortMap.setUserType` and `getUserType`, filled by
+  `AspectGraph.createSortMap` for the nodes with an identifier. `UserSignature.getTypeSet`
+  and `checkCall` take the sort map, so a declared variable has its set in the
+  expression check, in node expressions and in `let:` and `test:` edges. Fields have no
+  entry yet (slice 3).
+- **Names.** `UserSignature.getDeclaredSet(name)`, from a map of the simple names of
+  the loaded user types and user interfaces, the interfaces found through `implements`
+  included. An unknown name is reported by the stage, "Unknown user type 'Stak'", also
+  when no user classes are loaded, so the stage no longer returns at once in that case.
+- **What "known to fit" means: not the inferred sets.** Section 4.3 puts the obligation
+  as `C(value) ⊆ S(D)`, with the sets of 3.2. Those hold for matches in which no
+  operation yields `NaU`, and that is not enough for a strict declaration. With `x`
+  read from an undeclared attribute, `sameItems(x, UserTypeStack("s"))` on the level
+  infers that `x` is a stack; a node `user=UserTypeStack:push(x,1)` would then pass,
+  and for a queue `x` the rule matches, `sameItems` yields `NaB`, and the declared
+  node holds a queue. So the stage has a second notion, `getKnown`: the declared type
+  of a node, the type of its constant, or what the operations that yield it are known
+  to yield from what is known of their arguments (`getYield`); all user types
+  otherwise. Uses do not narrow it. Obligations are checked against that. It is
+  stricter than the note: a value has to be declared, or built from declared values
+  and constants, before it can enter a declared node. **For Arend to confirm**; going
+  back to the inferred sets is a change of two calls.
+- **A declaration is knowledge on a node without expression**: its set starts as
+  `S(D)`. What the node is bound by is checked only where this slice can see it: every
+  operation that yields the node on the level that binds it has to be known to yield
+  `S(D)` (`checkYields`); an operation further in, on a sub-level or in an embargo, only
+  tests the value. A declared node read from the host graph is taken on trust until
+  slice 3 types the attribute, and then needs `S(attribute) ⊆ S(D)`; a declared
+  parameter node until slice 4.
+- **A declaration is an assertion on an expression node.** Normalisation moves the
+  value of an expression node into another node, which for a variable or a field is
+  one the rule has anyway; the declaration cannot go there without turning into
+  knowledge about that node. `NormalAspectGraph.getUserTypeAssertions` carries it
+  instead, and the stage checks that the node is known to be of the declared type. A
+  call, a constant, a variable and a field are treated alike.
+- **Messages.** "The value has type UserTypeQueue, but is declared as UserTypeStack";
+  "The value is not known to be of type UserTypeStack, as declared: it can be
+  UserContainer" (or "any user type"); for an operation drawn by hand, "User operation
+  'push' yields a value that is not known to be of type UserTypeStack, as declared for
+  its target: it can be UserContainer". An outcome that cannot be the declared type at
+  all is the error of slice 1 ("... but its target has type UserTypeStack"). An
+  operation on a declared node has the messages of gh #933 with the declared name.
+- **Display.** `LabelValue.getDataLine` shows the declared name in place of `user`;
+  an expression node without identifier, which shows its expression only, gets
+  " : Name" after it. No unit test covers this and it was not looked at in a window.
+- **Help.** An entry under `USER` in `AspectKind.computeHelp`, for rule nodes.
+- **Grammar version 3.13** in `Version`. Its comment names release 8.1.0, which
+  assumes decision 2 of the plan.
+- Not done: a `CHANGES` entry (none for slice 1 either; there is no section for the
+  next release yet); the web manual; a declared type that is a user interface without
+  implementing user type, which makes every operation on the node an error without
+  saying why.
+- Tests: `UserTypeDeclarationTest` (labels, names, declared variables, expression nodes,
+  targets drawn by hand, and that uses are not knowledge), on rules built in the test
+  over `junit/rules/userOps`; no new fixture grammar, so no golden.
+- Gates (2026-11-25): suite with slow tests 1041 run, 0 failures, 2 skips (`GrammarsTest`,
+  worktree); null check clean on the twelve files, 13 warnings overall as before; yFiles
+  backend 74 run, 6 Robot skips; GUI tests 23 run in 8 classes.
