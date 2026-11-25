@@ -765,8 +765,16 @@ On top of slice 3 (4a4d7e85c). What was built, where it differs from sections 4 
   without assignment, and the parameters of functions and recipes, `out` included. The
   tree is `^(USER ID)`; `CtrlTree.getUserType` reads the name. ANTLR accepts it with
   `k=4` as it stood; the one warning of `Ctrl.g` (the operator decision of `in_arg`) is
-  there without the change as well. The name is an `ID` of the control lexer, so a
-  class whose simple name starts with `_` or has a `$` cannot be named.
+  there without the change as well. The name is an `ID` of the control lexer; one
+  that equals a keyword of the control language is written in backquotes.
+- **Names that control cannot write.** An `ID` starts with a letter. On Arend's
+  request (2026-11-25) a user type or user interface whose simple name starts with
+  anything else, such as `_` or `$`, is an error of the user classes: "The simple name
+  of user type '...' does not start with a letter" (`UserSignature.checkTypeNames`).
+  Unlike the unique names of decision 8 this can reject user classes that loaded
+  before. Left as it is: a name with a `$` further on, or with a letter outside
+  `a` to `z` and `A` to `Z`, is accepted as a class and can be written in a label,
+  but not in a control program.
 - **The declared type is not in `CtrlVar`**, against 4.2. `Template.getExprVars` makes
   the variables of an expression argument anew from their names and sorts, and finds
   them by equality: a declared type in the identity of a variable would cut it off from
@@ -833,6 +841,9 @@ On top of slice 3 (4a4d7e85c). What was built, where it differs from sections 4 
 - Gates (2026-11-25, run by a sub-agent; the test counts reread from the surefire
   reports): suite with slow tests 1057 run, 0 failures, 2 skips (`GrammarsTest`,
   worktree); null check clean on the eight files, 13 warnings overall as before.
+  Run again after the name check, with `UserSignatureTest.testTypeNameStartErrors`
+  and its two fixture classes: suite 1058 run, 0 failures, 2 skips; whole-project null
+  check 13 warnings, as before.
   Not run: the GUI tests and the yFiles backend, as nothing under `gui/` or in the
   view layer is touched; the rule and recipe trees do show the new type names, which
   no test covers and which was not looked at in a window.
