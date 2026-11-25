@@ -5,7 +5,9 @@ gh #933, which is on `release-7`: user types share operations through user inter
 Decided on 2026-11-24 (section 6): all four slices, every recommendation accepted.
 Section 8, on overloading of user operations as a later extension, was added the same
 day; it changes how slice 1 is to be written. Section 9 records the slices as they
-are built: slices 1 and 2 are on branch `sequence-sorts`. Slice 2 checks a declaration
+are built: slices 1 to 3 are on branch `sequence-sorts`. Slice 3 has a consequence to
+confirm: a declared node that is read from an attribute needs the attribute to be
+declared, so not in a grammar without type graph. Slice 2 checks a declaration
 against what is known of a value, not against the inferred sets that section 4.3
 names; decided on 2026-11-25 to stay that way, with section 10 as a later option.
 
@@ -675,6 +677,80 @@ On top of slice 1 (64e97c3f8). What was built, where it differs from sections 4 
 - Gates (2026-11-25): suite with slow tests 1041 run, 0 failures, 2 skips (`GrammarsTest`,
   worktree); null check clean on the twelve files, 13 warnings overall as before; yFiles
   backend 74 run, 6 Robot skips; GUI tests 23 run in 8 classes.
+
+### Slice 3, declared attributes (branch `sequence-sorts`, 2026-11-25)
+
+On top of slice 2 (38db90f2d). What was built, where it differs from sections 4 and 5:
+
+- **Label.** `user=Name:field` in a type graph: `Aspect.isForEdge` admits a declared
+  type on an edge of a type graph that names a field. Without field it is refused, as
+  it still is on an edge of a rule or host graph.
+- **Type edge.** `TypeEdge.getUserType`, set in `TypeModel.processModelEdge` and
+  outside the identity of the edge, like the multiplicities. An unknown name is
+  "Unknown user type 'Stak'" on the type graph. The store sets the user classes when it
+  loads the grammar properties, before any model is computed, so the names can be
+  resolved there.
+- **One declaration per attribute.** Twice on one node type with and without user
+  type, or with two types, is an error of the type graph; so is the same over the
+  type graphs of a grammar (`TypeGraph.add`, which until now overwrote what an equal
+  edge had). The same declaration twice is accepted, as before.
+- **Inheritance needed nothing.** The attribute edge of a type graph is never
+  abstract, and a subtype that declares an attribute of its supertype again is
+  "Potential type confusion" already (`TypeGraph.test`), whatever the declared types.
+  So is one attribute name inherited from two supertypes. The narrower redeclaration
+  that 4.2 rules out cannot be written. This is read from the code, not tried.
+- **Host graphs.** `TypeGraph.analyzeHost` tests the value under a declared
+  attribute: "Value UserTypeQueue("y") of 's' should have type UserTypeStack". It
+  tests the class of the value, so it holds for any algebra value that is of a loaded
+  user type and skips an error value.
+- **Sort map.** `TypeGraph.getTypeSortMap` carries the declared types of the fields,
+  `AspectGraph` copies them to the entries `n.f`, `.f` and `self.f`, and
+  `UserSignature.getTypeSet` looks a `FieldExpr` up. So `count(a.s)` and
+  `test:count(s) > 0` are checked against the declaration of `s` where they are parsed.
+- **Reading.** An attribute edge that ends in a user-sorted node, in the graph that
+  binds the node, is a source of its value (`UserTypeChecker.addReads`). The declared
+  type of the attribute is known of the value and is what the inferred set starts
+  from; a node read from two attributes has what both say, and none at all is the
+  error "No user type fits all uses of this value: the value of 'c' is declared as
+  UserContainer, the value of 'k' is declared as UserTypeCounter". An attribute edge
+  on a sub-level or in an embargo to a node bound further out says nothing.
+- **Reading into a declared node is an obligation, as slice 2 announced.** The
+  declared type of the attribute has to lie within that of the node: "The value of 'c'
+  is declared as UserContainer, but is read into a node declared as UserTypeStack",
+  "The value of 'u' has no declared user type, but is read into a node declared as
+  UserTypeStack". Every attribute the node is read from is held to this, as every
+  operation that yields it is; the weaker rule, that one known source suffices, would
+  be sound and is a widening for later, like section 10. **Consequence: in a grammar
+  without type graph a declaration on a node that is read from the host graph is an
+  error**, since nothing can declare the attribute. Declarations there are left for
+  values built from constants and operations. Arend was told on 2026-11-25 when
+  the slice was started; **not confirmed yet**.
+- **Writing.** A creator edge of a declared attribute needs its target to be known
+  to be of the declared type (`checkWrites`, over the edges of the right hand side
+  that are not in the left hand side, per level): "Value of type UserTypeQueue assigned
+  to 's', which is declared as UserTypeStack", "The value assigned to 's' is not known
+  to be of type UserTypeStack, as declared: it can be UserContainer". A `let:` is the
+  same after normalisation. The second message does not suggest a declaration, as 4.3
+  had it: what helps depends on where the value comes from.
+- **Display.** `AspectEdge.toLine` shows "s : **UserTypeStack**" for the attribute
+  in a type graph, and the declared name of the target for an attribute edge of a
+  rule that is shown on its node. No unit test, and not looked at in a window.
+- **Help.** An entry for the attribute form in type graphs; `USER` is added to the
+  node help of type graphs for it, where the attribute forms of the other sorts are.
+- Still on trust: a declared node that is a rule parameter (slice 4). Not done:
+  `CHANGES`, the web manual, Ecore export and import of a declared attribute (a `user`
+  attribute as such was not looked at either).
+- Tests: `UserTypeAttributeTest` (type graph, its errors, host graphs, reading, reading
+  into declared nodes, writing). `UserTypeFixture` builds a grammar with a type graph
+  in a temporary directory; `UserTypeDeclarationTest` of slice 2 moved onto it, since
+  its declared nodes are read from attributes, which now have to be declared.
+- Gates (2026-11-25): suite with slow tests 1047 run, 0 failures, 2 skips (`GrammarsTest`,
+  worktree); null check 13 warnings overall as before, after one in the new test was
+  removed; yFiles backend 74 run, 6 Robot skips. The GUI tests were not run: the slice
+  touches nothing under `gui/`, though `AspectEdge.toLine` feeds the display. After the
+  gates only a `throws` clause of the test and the comment of the grammar version
+  changed; the four user typing test classes and the null check of those two files
+  were run again.
 
 ## 10. Later: guarded uses as knowledge
 
