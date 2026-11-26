@@ -62,6 +62,38 @@ public class TreeHashSetTest {
         this.hashcodeSet = new TreeHashSet<>(TreeHashSet.HASHCODE_EQUATOR);
     }
 
+    /**
+     * The bucket of a hash code holds all elements with that code, each
+     * handed out once. The iterator used to return the head of the bucket
+     * for ever, which hung {@code HostFactory.findEdge} on the first lookup
+     * whose content shared its code with another stored edge.
+     */
+    @Test(timeout = 10000)
+    public void testBucket() {
+        // three elements under one hash code, two under another
+        TreeHashSet<String> set = new TreeHashSet<>() {
+            @Override
+            protected int getCode(String key) {
+                return key.length();
+            }
+        };
+        set.addAll(Arrays.asList("ab", "cd", "ef", "ghi", "jkl"));
+        assertEquals(new HashSet<>(Arrays.asList("ab", "cd", "ef")), drain(set.get(2)));
+        assertEquals(new HashSet<>(Arrays.asList("ghi", "jkl")), drain(set.get(3)));
+        assertEquals(new HashSet<>(), drain(set.get(4)));
+        set.remove("jkl");
+        assertEquals(new HashSet<>(Arrays.asList("ghi")), drain(set.get(3)));
+    }
+
+    /** Collects the elements of an iterator, failing if one occurs twice. */
+    private Set<String> drain(Iterator<String> iter) {
+        Set<String> result = new HashSet<>();
+        while (iter.hasNext()) {
+            assertTrue(result.add(iter.next()));
+        }
+        return result;
+    }
+
     @Test
     public void testClone() {
         testClone(this.defaultSet);
