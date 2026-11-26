@@ -3,6 +3,13 @@ GROOVE Change Log
 
 This document describes the major changes in the GROOVE tool set
 
+Release 8.0.1, unreleased
+-------------------------
+- Resolved gh #948: the Imager and the Viewer show a value of a `@UserType` record
+  that has a `@UserDisplay` method by the string that method returns, as the state
+  display of the Simulator does; the editor view of the Imager (option `-e`) shows
+  the constructor term
+
 Release 8.0.0, 24 November 2026
 -------------------------------
 Major release; `CHANGES-8_0_0.md` expands on every item below

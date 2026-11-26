@@ -132,6 +132,20 @@ public class ImagerTest {
         Assert.assertEquals(imageTikz(stored), imageTikz(stored));
     }
 
+    /** A user value is imaged by its custom display string (gh #948),
+     * except in the editor view, which shows its constructor term.
+     */
+    @Test
+    public void testUserDisplay() throws Exception {
+        Path graph = Path.of(USER_DISPLAY_DIR, START_GRAPH);
+        String image = imageTikz(graph);
+        Assert.assertTrue(image, image.contains(USER_DISPLAY));
+        Assert.assertFalse(image, image.contains(USER_TERM));
+        String editorImage = imageTikz(graph, "-e");
+        Assert.assertTrue(editorImage, editorImage.contains(USER_TERM));
+        Assert.assertFalse(editorImage, editorImage.contains(USER_DISPLAY));
+    }
+
     @Test
     public void testUnknownLayout() {
         try {
@@ -173,6 +187,12 @@ public class ImagerTest {
     }
 
     private final static String START_GRAPH = "start.gst";
+    /** Grammar whose start graph has a user value with a display string. */
+    private final static String USER_DISPLAY_DIR = "junit/samples/user-display.gps";
+    /** Start of the display string of the user value in that start graph. */
+    private final static String USER_DISPLAY = "walk ";
+    /** Start of the constructor term of the user value in that start graph. */
+    private final static String USER_TERM = "UserTypeDisplay(";
     private final static String LAYOUT_ATTR = "<attr name=\"layout\">";
 
     private void test(FileType type, String... options) {

@@ -152,9 +152,10 @@ public class LabelValue implements VisualValue<MultiLabel> {
                     result.add(dataLine);
                     idLine = null;
                 }
-                // a state shows its user values by their custom display strings;
-                // elsewhere the values can be edited, which takes the constructor terms
-                boolean userDisplay = controller.isForState();
+                // a state or a graph outside any tool shows its user values by their
+                // custom display strings; elsewhere the values can be edited, which
+                // takes the constructor terms
+                boolean userDisplay = controller.isUserDisplay();
                 // show the visible self-edges
                 for (AspectEdge edge : vertex.getEdges()) {
                     if (isVisible(controller, vertex, edge)) {

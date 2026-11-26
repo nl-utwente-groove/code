@@ -37,6 +37,7 @@ import nl.utwente.groove.gui.action.ResetLabelPositionAction;
 import nl.utwente.groove.gui.action.SetLineStyleAction;
 import nl.utwente.groove.gui.menu.MyJMenu;
 import nl.utwente.groove.gui.menu.SetLineStyleMenu;
+import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.line.LineStyle;
 
 /**
@@ -88,6 +89,20 @@ public class AspectGraphViewController extends GraphViewController<AspectGraph> 
 
     /** Flag indicating that the graph view is an editor. */
     private final boolean editing;
+
+    /**
+     * Indicates if the graph view shows user values by their custom display strings
+     * (see {@link nl.utwente.groove.annotation.UserDisplay}), with their constructor
+     * terms in the node tooltips, rather than by the constructor terms themselves.
+     * This is the case for a state, and for a graph shown outside any tool, as by
+     * the imager and the viewer (gh #948): what those show is a picture of the graph,
+     * just as a state is. Any other view shows a resource of the grammar as it is
+     * edited, and so takes the constructor terms.
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-11")
+    public boolean isUserDisplay() {
+        return isForState() || getContext() == null && !isEditing();
+    }
 
     @Override
     public JMenu createPopupMenu(@Nullable Point2D atPoint) {

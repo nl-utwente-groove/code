@@ -217,14 +217,15 @@ public class AspectVertexCell extends AViewVertex<AspectGraph> implements Aspect
     }
 
     /**
-     * Appends the user values of this vertex that the state display shows by
+     * Appends the user values of this vertex that the graph view shows by
      * their custom display strings to a node description, as they are shown
      * without: the display strings do not show what the values really are.
-     * This only has an effect if the vertex is part of a state.
+     * This only has an effect if the graph view shows display strings at all.
+     * @see nl.utwente.groove.gui.view.AspectGraphViewController#isUserDisplay()
      */
     @AIGenerated("Claude Fable 5.2, 2026-11")
     private void appendUserValues(StringBuilder result) {
-        if (getController().isForState()) {
+        if (getViewModel().getController().isUserDisplay()) {
             for (AspectEdge edge : getEdges()) {
                 if (edge.hasUserDisplay()) {
                     result.append("<br>");
