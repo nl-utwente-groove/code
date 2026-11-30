@@ -73,6 +73,13 @@ go the same way. And `CtrlArg.compatibleWith` turned out to have no caller.
 
 ## 4. Phase B: gh #942, sequences of system values
 
+**Reread on 2026-11-30**, before the phase starts:
+[sequence-sorts-state.md](sequence-sorts-state.md) corrects several of the facts and
+the extent of B1 below. In short: the signature cannot be generic, only the algebras
+can; equality is not inherited; B1 has 17 files with per-sort code, not some 45; all
+four families are forced; `concat` exists as an operator on strings; Ecore has no
+refusal of `user` attributes to copy. The text below is left as it was written.
+
 Facts that shape the slices:
 
 - `Sort` is `BOOL, INT, REAL, USER, STRING`. The new constants go after `STRING`, named
@@ -170,8 +177,10 @@ was for gh #931) keeps master releasable while only some of the sorts exist.
 in section 6 of [user-value-typing.md](user-value-typing.md) are taken as recommended,
 with all four slices. Slices A1 to A4 are to keep overloading of user operations
 possible; section 8 of that note says how, and it changes the way A1 is written.
-Decisions 2 to 8 below are open; none is needed before phase B, except that 2 has to
-agree with grammar version 3.13 coming in with A2.
+Decisions 2 to 8 below are open. As written on 2026-11-24: none is needed before
+phase B, except that 2 has to agree with grammar version 3.13 coming in with A2.
+Corrected on 2026-11-30: none was needed before phase *A*; slice B1 needs 3, 4 and 7,
+on which the state note has new facts.
 
 New with this plan:
 
