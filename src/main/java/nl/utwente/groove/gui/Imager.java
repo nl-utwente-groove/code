@@ -287,6 +287,12 @@ public class Imager extends GrooveCmdLineTool<Object> {
                     exporter.doExport(exportable, exportFile, fileType);
                 } catch (PortException e1) {
                     throw new RuntimeException(e1);
+                } finally {
+                    // a canvas made for the export is discarded after it; it must not
+                    // stay registered with the display options, which outlive it
+                    if (exportable instanceof CanvasExportable canvasExportable) {
+                        canvasExportable.canvas().removeListeners();
+                    }
                 }
             };
             if (SwingUtilities.isEventDispatchThread()) {
