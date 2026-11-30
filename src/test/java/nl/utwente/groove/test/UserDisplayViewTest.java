@@ -24,10 +24,13 @@ import static org.junit.jupiter.api.Assumptions.assumeFalse;
 import java.awt.GraphicsEnvironment;
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 
 import javax.swing.SwingUtilities;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import nl.utwente.groove.annotation.UserDisplay;
@@ -37,6 +40,7 @@ import nl.utwente.groove.graph.GraphRole;
 import nl.utwente.groove.gui.dialog.GraphPreviewDialog;
 import nl.utwente.groove.gui.view.AspectGraphViewController;
 import nl.utwente.groove.gui.view.AspectViewVertex;
+import nl.utwente.groove.gui.view.GraphCanvas;
 import nl.utwente.groove.gui.view.GraphViewModel;
 import nl.utwente.groove.io.Groove;
 import nl.utwente.groove.util.AIGenerated;
@@ -66,6 +70,21 @@ public class UserDisplayViewTest {
     private static final String TERM = "UserTypeDisplay(";
     /** Start of the constructor term of the user value of which the display method fails. */
     private static final String FAILING_TERM = "UserTypeDisplayFailing(";
+
+    /**
+     * Detaches the canvases that the test made from the display options.
+     * A canvas without context registers with the global options, which outlive
+     * the test: a later test that changes an option would refresh the canvas, and
+     * with it the user values of this fixture, when their classes are no longer loaded.
+     */
+    @AfterEach
+    void detachCanvases() throws Exception {
+        SwingUtilities.invokeAndWait(() -> this.canvases.forEach(GraphCanvas::removeListeners));
+        this.canvases.clear();
+    }
+
+    /** The canvases made by the test. */
+    private final List<GraphCanvas<?>> canvases = new ArrayList<>();
 
     /** A view without context must show the display string, with the term in the tooltip. */
     @Test
@@ -103,7 +122,9 @@ public class UserDisplayViewTest {
         var graph = Groove.loadGraph(new File(GRAMMAR, START_GRAPH));
         var label = new String[1];
         SwingUtilities.invokeAndWait(() -> {
-            var model = GraphPreviewDialog.createPanel(grammar, graph).getCanvas().getViewModel();
+            var canvas = GraphPreviewDialog.createPanel(grammar, graph).getCanvas();
+            this.canvases.add(canvas);
+            var model = canvas.getViewModel();
             assertNotNull(model);
             label[0] = getLabel(findVertex(model));
         });
@@ -122,7 +143,9 @@ public class UserDisplayViewTest {
         assert startGraph != null; // the fixture grammar has a start graph
         var controller = new AspectGraphViewController(null, GraphRole.HOST, editing);
         controller.setGrammar(grammar);
-        var model = controller.getCanvas().newViewModel();
+        var canvas = controller.getCanvas();
+        this.canvases.add(canvas);
+        var model = canvas.newViewModel();
         model.loadGraph(startGraph);
         return findVertex(model);
     }
