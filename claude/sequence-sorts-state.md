@@ -32,10 +32,12 @@ at ba3e99951 too (1033 run, 1 failure), and passes when the class runs alone. Th
 imager changes a display option (`Imager.toExportable`), the option's
 `OptionRefreshListener` refreshes a graph view that an earlier test left registered,
 and that view holds a user value whose classes the imager's grammar has unloaded since:
-`AlgebraFamily.getOperation` returns null and `compute` dereferences it. Which test
-leaves the view was not traced. On the branch alone the suite is green (1058 run,
+`AlgebraFamily.getOperation` returns null and `compute` dereferences it. The view is
+the preview canvas of `UserDisplayViewTest`. On the branch alone the suite is green (1058 run,
 2026-11-25): the display of user values in the imager came with gh #948, on master.
-Not fixed here, as it is not this branch's concern.
+Not fixed here, as it is not this branch's concern: the fix is on branch
+`imager-stale-view-refresh`, off master (the test detaches its canvases, and a graph
+preview dialog detaches its canvas when closed), awaiting review since 2026-11-30.
 
 **Decisions that B1 needs.** Section 7 of the plan says none is needed before phase B.
 That is wrong for three of them:
@@ -58,10 +60,38 @@ Decision 2 (release) decides the grammar version only: 3.13 is the current one s
 A2, so sequences released together with phase A need no new version. Decision 6
 (equality on `realseq`) comes up in B2, 5 in B5, 8 in phase C.
 
-**Open from phase A**, none of it in the way of B1: the review of the branch; the
-deviation of A4 from the design note (declared type not in `CtrlVar`), unconfirmed;
-the GUI tests, not run since A2 although A3 changed what `AspectEdge.toLine` shows;
-`CHANGES` and the web manual.
+**Open from phase A**, none of it in the way of B1: the review of the branch; the GUI
+tests, not run since A2 although A3 changed what `AspectEdge.toLine` shows; `CHANGES`
+and the web manual. The deviation of A4 from the design note (declared type not in
+`CtrlVar`) is settled: Arend confirmed it on 2026-11-30.
+
+## Sample grammar for phase A
+
+`user-types.gps` in the samples repository next to the code checkout
+(`C:\Groove\samples`), made on 2026-12-01 for the review and for the manual to refer
+to. It is an untracked directory there: not committed, since the samples repository
+is on master and the grammar needs phase A.
+
+- The user classes are in the grammar, source next to class file, in
+  `classes/user`: the interface `Container` and the user types `Stack` and `Queue`
+  of the manual's section on user interfaces, with `pop` added and `reverse` on
+  stacks only. Compiled with `--release 21` against the build of this branch; the
+  property is `userOperations=user.*`.
+- A producer and a consumer share a buffer. The type graph declares
+  `user=Container:content` on the buffer and `user=Stack:taken` on the consumer; the
+  rules `load`, `snapshot` and `report` have declared parameter nodes; the control
+  program `main` fills the buffer with a stack or a queue and has a variable
+  `user<Stack> taken`. Exploration: 45 states, 92 transitions, 6 final states (five
+  orders through the stack, one through the queue).
+- The package `wrong` has one item per error message: four disabled rules, a host
+  graph and a control program that is not active. Enabled in a copy, they gave the
+  errors their remarks announce.
+- **`GrammarsTest` is in the default suite and explores every grammar of that
+  directory.** It passes on this branch and fails on master code for this grammar
+  ("Prefix user should be followed by ':'"), so the default suite of a checkout on
+  master fails until phase A is merged. Arend chose this placement knowing that.
+- Not done: an entry in the README of the samples repository, which lists two of
+  the samples only, and the zip.
 
 ## Corrections to section 4 of the plan
 
@@ -119,7 +149,8 @@ references; the ones marked * I reread myself.
 ## Next
 
 1. Arend: decisions 3, 4 and 7; whether master is merged into the branch before B1.
-2. The failure of `ImagerTest` on master, on a branch of its own.
+2. The review and merge of `imager-stale-view-refresh`, which fixes the failure of
+   `ImagerTest` on master.
 3. B1, the `intseq` pilot. Its first step is the signature shape above, tried in code:
    the element type variable on `GSignature`, one thin signature, one algebra class
    for the default family.
