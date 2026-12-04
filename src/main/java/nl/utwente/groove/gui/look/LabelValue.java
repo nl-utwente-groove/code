@@ -762,7 +762,7 @@ public class LabelValue implements VisualValue<MultiLabel> {
         Line result = null;
         AspectKind sortKind = node.getKind(Category.SORT);
         if (sortKind != null) {
-            // a declared user type stands in place of the sort
+            // a declared user type is shown with the sort, as in user<Stack>
             var userType = node.getUserType();
             Line sortLine = userType == null
                 ? getSortLine(sortKind.getSort())

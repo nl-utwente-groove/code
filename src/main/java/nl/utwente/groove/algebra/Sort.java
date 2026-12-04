@@ -221,8 +221,10 @@ public enum Sort {
 
     /**
      * Returns the line by which this sort is shown as the type of a value in the
-     * views of a grammar: the name of the sort, or the declared user type of the
-     * value if it has one (gh #944).
+     * views of a grammar: the name of the sort in bold, followed for a value with
+     * a declared user type by that type in angle brackets, as in {@code user<Stack>}
+     * (gh #944). That is how a control program writes the type. The name of the user
+     * type is not in bold, as the names of node types are, since it is not one.
      * Every view that shows the type of a value takes it from here, so that
      * a declared user type looks the same in all of them.
      * @param userType the declared user type of the value, as the simple name of a user
@@ -230,11 +232,10 @@ public enum Sort {
      */
     @AIGenerated("Claude Fable 5.2, 2026-12")
     public Line toLine(@Nullable String userType) {
-        return Line
-            .atom(userType == null
-                ? getName()
-                : userType)
-            .style(Style.BOLD);
+        var result = Line.atom(getName()).style(Style.BOLD);
+        return userType == null
+            ? result
+            : result.append("<" + userType + ">");
     }
 
     /** Returns a symbolic representation of the default value for this sort. */

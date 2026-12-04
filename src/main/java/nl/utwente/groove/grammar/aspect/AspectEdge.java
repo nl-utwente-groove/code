@@ -639,7 +639,7 @@ public class AspectEdge extends AEdge<@NonNull AspectNode,@NonNull AspectLabel>
         }
         if (onNode) {
             Sort type = null;
-            // a declared user type stands in place of the sort
+            // a declared user type is shown with the sort, as in user<Stack>
             String userType = null;
             if (isLoop()) {
                 type = getSort();

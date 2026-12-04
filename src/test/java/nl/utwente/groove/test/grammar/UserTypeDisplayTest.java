@@ -40,10 +40,12 @@ import nl.utwente.groove.gui.view.AspectGraphViewController;
 import nl.utwente.groove.gui.view.GraphCanvas;
 import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.QualName;
+import nl.utwente.groove.util.line.Line;
+import nl.utwente.groove.util.line.StringFormat;
 
 /**
- * Tests how a declared user type is shown (gh #944): the label tree of a type graph
- * shows the declared user type of an attribute as the type graph itself does, both
+ * Tests how a declared user type is shown (gh #944): as {@code user<Stack>}, and in
+ * the label tree of a type graph as in the type graph itself, both
  * taking it from {@link Sort#toLine(String)}.
  * The type graph is that of {@link UserTypeFixture}.
  * @author Arend Rensink
@@ -110,13 +112,32 @@ public class UserTypeDisplayTest {
     }
 
     /** Asserts that the row of a given attribute shows a given declared user type
-     * as the type graph does, and not the sort.
+     * as the type graph does.
      */
     private void assertShows(Map<String,String> texts, String attribute, String userType) {
         var text = texts.get(attribute);
         assert text != null; // the caller tested the attributes
         var shown = ": " + Sort.USER.toLine(userType).toHTMLString();
         assertTrue(text.contains(shown), text);
-        assertFalse(text.contains(": " + Sort.USER.toLine(null).toHTMLString()), text);
+    }
+
+    /**
+     * A declared user type is shown as a control program writes it, after the sort
+     * and in angle brackets; a sort by itself is shown by its name.
+     */
+    @Test
+    public void testTypeLine() {
+        assertEquals("user<Stack>", toString(Sort.USER.toLine("Stack")));
+        assertEquals("user", toString(Sort.USER.toLine(null)));
+        assertEquals("int", toString(Sort.INT.toLine(null)));
+        // the sort is in bold, the name of the user type is not
+        var html = Sort.USER.toLine("Stack").toHTMLString();
+        assertTrue(html.contains("<strong>user</strong>"), html);
+        assertFalse(html.contains("<strong>Stack"), html);
+    }
+
+    /** Returns the plain text of a line. */
+    private String toString(Line line) {
+        return line.toString(StringFormat.instance()).toString();
     }
 }
