@@ -434,6 +434,14 @@ rule node with a declared type is read from an attribute only if the attribute i
 declared with a type that fits, so a grammar without type graph cannot declare such
 a node.
 
+**Taken on 2026-11-30 and 2026-12-04**, during the review. The declared type of a
+control variable stays out of `CtrlVar`, as slice 4 built it (section 9). And decision
+7 is reversed: a declared user type is shown as `user<Stack>`, the sort in bold and
+the name not, in every view of a graph and in the label tree. The bare name in bold
+looked like the name of a node type in a type graph; `user<Stack>` is what control
+programs and rule signatures have, and keeps the sort in sight. Section 4.6 and the
+display items of slices 2 and 3 in section 9 describe the form that was replaced.
+
 1. **Go-ahead and extent.** All four slices, or inference only (1), or declarations
    only (2 to 4), or stop after declarations in rules and type graphs (no control).
 2. **Severity of the inferred errors** (slice 1). They can reject rules that load today
@@ -848,6 +856,24 @@ On top of slice 3 (4a4d7e85c). What was built, where it differs from sections 4 
   Not run: the GUI tests and the yFiles backend, as nothing under `gui/` or in the
   view layer is touched; the rule and recipe trees do show the new type names, which
   no test covers and which was not looked at in a window.
+
+### After the slices: the display of a declared type (branch `user-type-display`, 2026-12-04)
+
+Stacked on `sequence-sorts`, from the review.
+
+- **One place for the form.** `Sort.toLine(userType)` gives the line by which the type
+  of a value is shown. `AspectEdge.toLine` (attributes in type graphs, attribute edges
+  of rules shown on their node), `LabelValue.getDataLine` (variable and expression
+  nodes) and `TypeTree.getText` (the label tree) take it from there; the first two
+  built the same thing each for itself.
+- **The label tree** showed a declared attribute as "s: user": it took the type from
+  the target node of the type edge, which is the one sort node for every user-sorted
+  attribute. It now reads the declared type of the edge.
+- **The form is `user<Stack>`**, by the decision of 2026-12-04 (section 6): the sort in
+  bold, the name of the user type after it in angle brackets, not in bold. Looked at
+  in images of the sample grammar, for a type graph and a rule; not in the simulator.
+- Tests: `UserTypeDisplayTest` (the form, and the label tree of the fixture's type
+  graph).
 
 ## 10. Later: guarded uses as knowledge
 
