@@ -37,9 +37,12 @@ import nl.utwente.groove.annotation.ToolTipHeader;
 import nl.utwente.groove.annotation.ToolTipPars;
 import nl.utwente.groove.annotation.UserInterface;
 import nl.utwente.groove.annotation.UserType;
+import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.Exceptions;
 import nl.utwente.groove.util.Factory;
 import nl.utwente.groove.util.Keywords;
+import nl.utwente.groove.util.line.Line;
+import nl.utwente.groove.util.line.Line.Style;
 import nl.utwente.groove.util.parse.FormatException;
 import nl.utwente.groove.util.parse.StringHandler;
 
@@ -215,6 +218,24 @@ public enum Sort {
     }
 
     private final String name;
+
+    /**
+     * Returns the line by which this sort is shown as the type of a value in the
+     * views of a grammar: the name of the sort, or the declared user type of the
+     * value if it has one (gh #944).
+     * Every view that shows the type of a value takes it from here, so that
+     * a declared user type looks the same in all of them.
+     * @param userType the declared user type of the value, as the simple name of a user
+     * type or user interface, or {@code null} if it has none
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public Line toLine(@Nullable String userType) {
+        return Line
+            .atom(userType == null
+                ? getName()
+                : userType)
+            .style(Style.BOLD);
+    }
 
     /** Returns a symbolic representation of the default value for this sort. */
     public abstract Constant getDefaultValue();

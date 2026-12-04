@@ -766,7 +766,7 @@ public class LabelValue implements VisualValue<MultiLabel> {
             var userType = node.getUserType();
             Line sortLine = userType == null
                 ? getSortLine(sortKind.getSort())
-                : Line.atom(userType).style(Style.BOLD);
+                : sortKind.getSort().toLine(userType);
             if (node.hasValue() || node.hasExpression()) {
                 Line contentLine = node.hasValue()
                     ? node.getValueLine()
