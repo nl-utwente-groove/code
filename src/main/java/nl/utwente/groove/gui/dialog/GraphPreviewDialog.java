@@ -5,6 +5,8 @@ import java.awt.Point;
 import java.awt.Window;
 import java.awt.event.HierarchyEvent;
 import java.awt.event.HierarchyListener;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -64,9 +66,16 @@ public class GraphPreviewDialog<G extends @NonNull Graph> extends JDialog {
         }
         add(getContent());
         setSize(600, 700);
-        if (simulator == null) {
-            setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
-        }
+        // a preview is shown once and never again, so closing it disposes of it;
+        // its canvas then has to let go of the display options and of the simulator,
+        // which outlive the dialog and would go on refreshing the canvas
+        setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
+        addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosed(WindowEvent e) {
+                getCanvas().removeListeners();
+            }
+        });
         pack();
     }
 

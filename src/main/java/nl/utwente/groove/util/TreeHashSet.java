@@ -489,11 +489,14 @@ public class TreeHashSet<T> extends AbstractSet<T> {
                 @Override
                 public T next() {
                     hasNext();
-                    if (this.next == null) {
+                    T result = this.next;
+                    if (result == null) {
                         throw new NoSuchElementException();
-                    } else {
-                        return this.next;
                     }
+                    // hand out every element once: without this the
+                    // iterator would return the head of the bucket for ever
+                    this.next = null;
+                    return result;
                 }
 
                 @Override
