@@ -1,0 +1,8 @@
+function f(int x) {
+    r(x);
+}
+
+alap {
+    try f(1);
+    else choice f(2); or s;
+}

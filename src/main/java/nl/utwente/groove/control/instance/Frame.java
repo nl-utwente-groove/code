@@ -28,7 +28,6 @@ import java.util.function.Supplier;
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
 
-import nl.utwente.groove.control.Call;
 import nl.utwente.groove.control.CtrlVar;
 import nl.utwente.groove.control.NestedCall;
 import nl.utwente.groove.control.Position;
@@ -205,17 +204,6 @@ public class Frame implements Position<Frame,Step> {
                 result.add(step.getCall());
             }
         }
-        return result;
-    });
-
-    /** Returns the set of rule calls that have been tried since the prime frame. */
-    public Set<Call> getPastCalls() {
-        return this.pastCalls.get();
-    }
-
-    private Supplier<Set<Call>> pastCalls = untracked(() -> {
-        var result = new HashSet<Call>();
-        getPastAttempts().stream().map(NestedCall::getInner).forEach(result::add);
         return result;
     });
 

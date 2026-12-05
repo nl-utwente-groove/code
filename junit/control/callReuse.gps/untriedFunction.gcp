@@ -1,0 +1,9 @@
+function f(int x) {
+    r(x);
+}
+
+alap {
+    try f(1);
+    else try once;
+    else f(2);
+}

@@ -1,0 +1,4 @@
+alap {
+    try r(1);
+    else choice r(2); or s;
+}

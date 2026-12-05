@@ -28,6 +28,7 @@ import org.eclipse.jdt.annotation.Nullable;
 import nl.utwente.groove.algebra.Constant;
 import nl.utwente.groove.control.Binding.Source;
 import nl.utwente.groove.control.Call;
+import nl.utwente.groove.control.NestedCall;
 import nl.utwente.groove.control.instance.Step;
 import nl.utwente.groove.grammar.Rule;
 import nl.utwente.groove.grammar.UnitPar.RulePar;
@@ -45,6 +46,7 @@ import nl.utwente.groove.match.Proof;
 import nl.utwente.groove.transform.CompositeEvent;
 import nl.utwente.groove.transform.Record;
 import nl.utwente.groove.transform.RuleEvent;
+import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.DebugFlag;
 import nl.utwente.groove.util.Visitor;
 import nl.utwente.groove.util.collect.KeySet;
@@ -123,15 +125,18 @@ public class MatchCollector {
         final boolean isDisabled = isDisabled(step.getInnermostCall());
         boolean isModifying = step.isModifying();
         if (!isDisabled) {
+            // the parent's matches of this step are the events of its
+            // transitions for the same call: the rule alone does not do,
+            // since calls of one rule with other arguments have other matches
+            NestedCall call = step.getCall();
             for (GraphTransition trans : this.parentTransMap) {
-                if (trans instanceof RuleTransition ruleTrans) {
-                    if (ruleTrans.getAction().equals(rule)) {
-                        MatchResult match = ruleTrans.getKey();
-                        if (isModifying) {
-                            // we can reuse the event but not the control step
-                            match = new MatchResult(match.getEvent(), step);
-                        }
-                        result.add(match);
+                // the rule is tested first, as the cheap way to pass over the
+                // transitions of other rules
+                if (trans instanceof RuleTransition ruleTrans
+                    && ruleTrans.getAction().equals(rule)) {
+                    Step parentStep = ruleTrans.getStep();
+                    if (parentStep == step || parentStep.getCall().equals(call)) {
+                        result.add(getParentMatch(ruleTrans, step, isModifying));
                         checkMatchBound(result.size(), rule);
                         if (DEBUG) {
                             System.out.print(" T" + System.identityHashCode(trans.getEvent()));
@@ -140,7 +145,7 @@ public class MatchCollector {
                 }
             }
         }
-        if (isDisabled || isEnabled(step.getInnermostCall())) {
+        if (isDisabled || isEnabled(step)) {
             // the rule was possibly enabled afresh, so we have to add the fresh
             // matches
             RuleToHostMap boundMap = extractBinding(step);
@@ -247,12 +252,12 @@ public class MatchCollector {
     }
 
     /**
-     * Indicates if new matches of a given control call might have been enabled
-     * with respect to the parent state.
+     * Indicates if new matches of the call of a given control step might have
+     * been enabled with respect to the parent state.
      */
-    private boolean isEnabled(Call call) {
+    private boolean isEnabled(Step step) {
         if (this.enabledRules == null || !this.parentClosed
-            || this.enabledRules.contains(call.getRule())) {
+            || this.enabledRules.contains(step.getRule())) {
             return true;
         }
         // since enabledRules != null, it is now certain that this is a NextState
@@ -260,10 +265,11 @@ public class MatchCollector {
         if (state.getStep().isModifying()) {
             return true;
         }
-        // there may be new matches only if the rule call was untried in
-        // the parent state
-        var triedCalls = state.source().getActualFrame().getPastCalls();
-        return !triedCalls.contains(call);
+        // there may be new matches only if the call was untried in the parent
+        // state; this is tested for the nested call, since the arguments of
+        // the rule call are bound through the procedure calls around it
+        var triedCalls = state.source().getActualFrame().getPastAttempts();
+        return !triedCalls.contains(step.getCall());
     }
 
     /**
@@ -337,6 +343,37 @@ public class MatchCollector {
             }
         }
         return true;
+    }
+
+    /**
+     * Returns the match of a given control step that stands for a transition
+     * of the parent state with the same call. The match wraps the parent's
+     * transition for the event and this very step, if there is one and the step
+     * does not modify the control state; otherwise only the event is reused.
+     * @param parentTrans a transition of the parent state whose step has the
+     * call of {@code step}
+     * @param step the control step for which matches are collected
+     * @param isModifying flag indicating that {@code step} is modifying
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private MatchResult getParentMatch(RuleTransition parentTrans, Step step,
+                                       boolean isModifying) {
+        MatchResult result;
+        if (isModifying) {
+            // we can reuse the event but not the control step
+            result = new MatchResult(parentTrans.getEvent(), step);
+        } else if (parentTrans.getStep() == step) {
+            result = parentTrans.getKey();
+        } else {
+            // another step with the same call: the parent's transition for
+            // this step, if any, is preferred, so that the outcome does not
+            // depend on the order in which the parent's transitions are met
+            result = new MatchResult(parentTrans.getEvent(), step);
+            if (this.parentTransMap.get(result) instanceof RuleTransition own) {
+                result = own.getKey();
+            }
+        }
+        return result;
     }
 
     /**
