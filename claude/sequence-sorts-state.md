@@ -1,9 +1,10 @@
-# Sequence sorts (gh #942): state after slice B2
+# Sequence sorts (gh #942): state after the user operations in all families
 
 Handoff state of 2026-12-05. The plan is
 [sequence-sorts-user-typing-plan.md](sequence-sorts-user-typing-plan.md); this file says
-where it stands and what slices B1 and B2 settled. Start B3 from here, after the
-decision under "Next".
+where it stands and what slices B1 and B2 and the slice after them settled. Start B3
+from here: "Next" at the end, and "User operations in all four families, as built"
+for what B3 builds on.
 
 ## Where things stand
 
@@ -21,6 +22,8 @@ decision under "Next".
   control arguments, is on branch `realseq-stringseq-boolseq-sorts`, off `intseq-sort`,
   in three commits: a fix of the symbol of a real constant, the sorts, the prefix.
   Awaiting review, not pushed.
+- User operations in all four algebra families are on branch `user-ops-all-families`,
+  off `realseq-stringseq-boolseq-sorts`. Awaiting review, not pushed.
 - Gates on B1: suite with slow tests, without GUI tests, 1089 run, no failures, 2
   skips (`GrammarsTest`, worktree); `GrammarsTest` against the corpus
   (`groove.grammars.dir`, `groove.samples.dir`) passes; whole-project null check 13
@@ -202,13 +205,93 @@ Built on 2026-12-05, the replication by an Opus sub-agent. Three commits on
   has no attribute of the new sorts. The golden of `rules/varTypes` shifted again.
 - **Gates.** On the three commits together: suite with slow tests, without GUI tests
   and with the corpus (`groove.grammars.dir`, `groove.samples.dir`), 1124 run, no
-  failures, no skips; whole-project null check 13 warnings, the baseline; yFiles
+  failures, no skips (that sum is over all reports in `target`, so it has the 23 GUI
+  tests of the separate run in it: the suite itself ran 1101); whole-project null check 13 warnings, the baseline; yFiles
   backend 74 run, 6 Robot skips. The second commit was not built on its own. GUI
   tests (the slice touches `CtrlTokenMaker` and `Look`, a line per sort each): 23 in
   8 classes. The first run had five timeouts of 60 seconds in `LTSBackgroundGuiTest`
   (1) and `SimulatorGuiTest` (4), with no exception in the log; a rerun of those two
   classes passed in seconds. So every class has passed on the final tree, but not in
   one run, and the cause of the timeouts is not established (the desktop was in use).
+
+## User operations in all four families, as built
+
+Built on 2026-12-05, on branch `user-ops-all-families`, on Arend's decision of that day.
+The history of the restriction is at the end of "B1 as built".
+
+- **Host graphs are built in the term family.** `HostModelMorphism` gives every host
+  graph of a grammar the values of the term family, and `GTS` converts the start
+  graph to the family of the exploration (`HostGraph.clone`, through the term of each
+  value). The user algebra registered for the term family was the one of the default
+  family, so a "term" host graph held instances of the user types, and a constructor
+  ran when the model was built. This is why the term family could not be left for
+  later: its user values are those of every start graph.
+- **The algebras.** `UserAlgebra<T>` is the sealed base (the sort, and the static
+  `toDisplayString` methods of `@UserDisplay`). `JavaUserAlgebra` is the former
+  `UserAlgebra`, with an instance for the default family (`DEFAULT`, name `user`) and
+  one for the big family (`BIG`, name `buser`): a user value is an instance of a user
+  type in both. `PointUserAlgebra` (`puser`) has one value, the record `Point`.
+  `TermUserAlgebra` (`tuser`) has the terms of sort `user`. `AlgebraFamily` has no
+  exemption for `user` in its completeness check any more.
+- **The operations** are in `AlgebraFamily.UserOperation.invoke`, per family:
+  - default: as before (`invokeJava`).
+  - big: the arguments are converted by `Algebra.toJavaValueExact`, which is new: the
+    Java value, or an `IllegalArgumentException` for an integer outside `int`, a real
+    that is infinite as a `double`, or a sequence with such an element. The outcome
+    is converted back by `toValueFromJava`. A failure is the error value of the
+    result sort. `toJavaValue`, which wraps around, is not changed. A user constant
+    is evaluated in the family of the algebra, so `UserTypeIntBool(100000000000000000000, true)`
+    in a host graph is an error value under big.
+  - point: the point value of the result sort, nothing invoked.
+  - term: `TermUserAlgebra.newTerm`. A constructor applied to constants is the user
+    `Constant`, so that a value in a start graph and one that a rule builds are the
+    same value; anything else is a `CallExpr`. Nothing is invoked or simplified,
+    as for the other sorts.
+- **The rejections of gh #937 are gone**: the family test in the check of the
+  `userOperations` property and `ConfiguredExploreType.checkAlgebra`.
+- **Printed form.** The symbol of a user constant in the term family is the compact
+  one of the default family (`UserTypeDisplay("a.zip","x/y",3)`, commas without
+  spaces), built from the constant; otherwise an error message of the type graph and
+  a saved start graph would have changed. A real component prints as the constant
+  has it, which can differ from `Double.toString` in the last digits.
+- **`UserSignature.getValueSet`** takes a term as well; the check of a host graph
+  value against the declared type of its attribute (`TypeGraph.checkUserType`) sees
+  constants now.
+- **Tests.** `UserFamilyTest` (the four families at the level of the algebra: values,
+  operations, out of range, symbols and terms). `RuleApplicationTest`:
+  `testUserOpsBig` (the fixture `rules/userOps` with its expected graphs),
+  `testUserOpsPoint` and `testUserOpsTerm` (every enabled rule matched and applied,
+  no comparison; three rules are rejected under term for their enumerator).
+  `OverridesTest.testAlgebraOverrideWithUserOperations` (poly-growth: big as default,
+  20 states; point 2 states; term refused for `range`, not for the user operations).
+  `UserDisplayTest` takes its state in the default family.
+- **Gates.** Suite with slow tests, without GUI tests and with the corpus: 1109 run
+  (1101 and the 8 new tests), no failures, no skips. Whole-project null check: no
+  errors, 13 warnings, the baseline, none in a touched file. Determinism check:
+  `DeterminismTest` 3 and `CacheReconstructionTest` 5 pass, nothing on the checklist
+  for the touched files. No yFiles backend and no GUI tests: nothing under `gui/` is
+  touched.
+
+**For Arend to decide: the point value of sort `user` in a state.** It has no constant:
+the point values of the other sorts are values of the default family (`0`, `false`,
+the empty string and sequence), and no user type has a value that could stand for
+the others. As built its symbol is `_`, the "any value" of control, and its term a
+variable of that name, which the point family evaluates to the point value. A state
+with such a value does not convert to an aspect graph without an error
+(`Can't parse p=_`), so the state display of the Simulator will show an error there.
+Options: (1) recommended, a constant of sort `user` with a symbol of its own that
+parses, evaluating to the point value under point, to itself under term and to the
+error value under default and big; it needs a keyword and a few places in `Constant`
+and the parser. (2) Leave it. Not tried in the Simulator.
+
+**Found on the way:**
+
+- The point value of sort `string` has the same problem today: its symbol is empty
+  rather than `""`, and a state gives `Can't parse name=` (`let:name=`). On master
+  as well; not touched.
+- `Predicate_convert_valuenode` has no case for sort `user` (an assertion). Not
+  touched.
+- `JavaUserAlgebra.isValidValue` is true for anything, as it was.
 
 ## Sample grammar for phase A
 
@@ -240,20 +323,18 @@ is on master and the grammar needs phase A.
 
 ## Next
 
-1. **User operations under all four algebra families.** Decided by Arend on
-   2026-12-05: user operations are to be supported under every family, and B3 goes
-   ahead on that understanding. It is not built: today the `userOperations` property
-   check and the algebra setting of an exploration reject every family but the
-   default one (gh #937), `AlgebraFamily` registers `UserAlgebra` for the default
-   and the term family only, and that instance computes with Java values in both.
-   What each family takes is at the end of "B1 as built": a point value of sort
-   `user` and results without invocation (point); conversion of the arguments to
-   Java values and of the results back, with the error value for what does not fit
-   (big); a term per application (term). A slice of its own, on a branch of its own
-   off `realseq-stringseq-boolseq-sorts`, before B3; the tests of gh #937 that pin
-   the rejections go with it, and the manual says the default family only.
-2. B3, user operations with sequence types in any position (plan, section 4). The
-   element reading of a tail argument is in `ExprTree.toCallExprs`, next to the
-   hiding of sequence operators by a user operator.
-3. To confirm with Arend, from B2: equality on `realseq` with tolerance (decision 6),
-   and that `let:xs = []` in a host graph needs its prefix.
+1. B3, user operations with sequence types in any position (plan, section 4), on a
+   branch of its own off `user-ops-all-families`. The element reading of a tail
+   argument is in `ExprTree.toCallExprs`, next to the hiding of sequence operators by
+   a user operator. It has to hold in all four families, which
+   `AlgebraFamily.UserOperation` now makes a matter of conversion: under big a
+   sequence argument is a `ValueSeq` that `toJavaValueExact` turns into the `Seq` of
+   the user method, and a sequence result goes back through `toValueFromJava` of the
+   sequence algebra; under point and term nothing is invoked. `packTail` and
+   `accessSeq` run on Java values in every family that invokes. `UserFamilyTest`
+   is the place for the family tests of B3.
+2. To confirm with Arend, from B2: equality on `realseq` with tolerance (decision 6),
+   and that `let:xs = []` in a host graph needs its prefix. From this slice: the
+   point value of sort `user` in a state, above.
+3. The web manual says that user operations need the default family; that sentence
+   goes when the batch of this work is written (the website-updates list).
