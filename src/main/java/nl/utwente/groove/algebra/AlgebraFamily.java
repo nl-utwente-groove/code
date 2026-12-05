@@ -65,13 +65,13 @@ public enum AlgebraFamily implements DocumentedEnum {
     DEFAULT("default",
         "Java-based values (<tt>int</tt>, <tt>boolean</tt>, <tt>String</tt>, <tt>double</tt>)",
         JavaIntAlgebra.instance, JavaBoolAlgebra.instance, JavaStringAlgebra.instance,
-        JavaRealAlgebra.instance, UserAlgebra.instance, JavaSeqAlgebra.INTSEQ,
+        JavaRealAlgebra.instance, JavaUserAlgebra.DEFAULT, JavaSeqAlgebra.INTSEQ,
         JavaSeqAlgebra.REALSEQ, JavaSeqAlgebra.STRINGSEQ, JavaSeqAlgebra.BOOLSEQ),
     /** Point algebra family: every sort has a single value. */
     POINT("point", "A single value for every type (so all values are equal)",
         PointIntAlgebra.instance, PointBoolAlgebra.instance, PointStringAlgebra.instance,
-        PointRealAlgebra.instance, PointSeqAlgebra.INTSEQ, PointSeqAlgebra.REALSEQ,
-        PointSeqAlgebra.STRINGSEQ, PointSeqAlgebra.BOOLSEQ),
+        PointRealAlgebra.instance, PointUserAlgebra.instance, PointSeqAlgebra.INTSEQ,
+        PointSeqAlgebra.REALSEQ, PointSeqAlgebra.STRINGSEQ, PointSeqAlgebra.BOOLSEQ),
     /** High-precision algebra family:
      * {@link BigInteger} for {@code int},
      * {@link Boolean} for {@code bool},
@@ -81,11 +81,11 @@ public enum AlgebraFamily implements DocumentedEnum {
     BIG("big",
         "High-precision values (<tt>BigInteger</tt>, <tt>boolean</tt>, <tt>String</tt>, <tt>BigDecimal</tt>)",
         BigIntAlgebra.instance, BigBoolAlgebra.instance, BigStringAlgebra.instance,
-        BigRealAlgebra.instance, BigSeqAlgebra.INTSEQ, BigSeqAlgebra.REALSEQ,
-        BigSeqAlgebra.STRINGSEQ, BigSeqAlgebra.BOOLSEQ),
+        BigRealAlgebra.instance, JavaUserAlgebra.BIG, BigSeqAlgebra.INTSEQ,
+        BigSeqAlgebra.REALSEQ, BigSeqAlgebra.STRINGSEQ, BigSeqAlgebra.BOOLSEQ),
     /** Term algebra: symbolic representations for all values. */
     TERM("term", "Symbolic term representations", TermIntAlgebra.instance, TermBoolAlgebra.instance,
-        TermStringAlgebra.instance, TermRealAlgebra.instance, UserAlgebra.instance,
+        TermStringAlgebra.instance, TermRealAlgebra.instance, TermUserAlgebra.instance,
         TermSeqAlgebra.INTSEQ, TermSeqAlgebra.REALSEQ, TermSeqAlgebra.STRINGSEQ,
         TermSeqAlgebra.BOOLSEQ);
 
@@ -129,9 +129,6 @@ public enum AlgebraFamily implements DocumentedEnum {
      */
     private void checkCompleteness() throws IllegalStateException {
         for (Sort sort : Sort.values()) {
-            if (sort == Sort.USER && this != DEFAULT) {
-                continue;
-            }
             if (!this.algebraMap.containsKey(sort)) {
                 throw Exceptions.illegalState("Implementation of signature '%s' is missing", sort);
             }
@@ -400,12 +397,60 @@ public enum AlgebraFamily implements DocumentedEnum {
             this.impl = impl;
         }
 
-        /** Invokes the implementation of this operation on the given list of arguments.
+        /**
+         * Applies this operation to the given list of arguments, in the way of the
+         * algebra family:
+         * <ul>
+         * <li>the default family invokes the implementation (see {@link #invokeJava});
+         * <li>the big family does so on the Java values of the arguments, and converts
+         * the outcome back. An argument that is out of the range of its Java type makes
+         * the outcome an error value (see {@link Algebra#toJavaValueExact});
+         * <li>the point family yields the point value of the result sort, without
+         * invoking anything;
+         * <li>the term family yields the term for the application
+         * (see {@link TermUserAlgebra#newTerm}), without invoking anything either.
+         * </ul>
+         */
+        @Override
+        @AIGenerated("Claude Fable 5.2, 2026-12")
+        protected Object invoke(List<Object> args) throws ReflectiveOperationException {
+            return switch (AlgebraFamily.this) {
+            case DEFAULT -> invokeJava(args);
+            case BIG -> invokeBig(args);
+            case POINT -> ((PointAlgebra<?>) getResultAlgebra()).getPointValue();
+            case TERM -> TermUserAlgebra.instance.newTerm(getOperator(), args);
+            };
+        }
+
+        /**
+         * Invokes the implementation of this operation on the Java values of the given
+         * list of arguments, which are values of the big family, and converts the
+         * outcome to a value of that family.
+         * @throws IllegalArgumentException if an argument is out of the range of its
+         * Java type, or the implementation returns {@code null};
+         * either makes the outcome of the operation an error value
+         */
+        @AIGenerated("Claude Fable 5.2, 2026-12")
+        private Object invokeBig(List<Object> args) throws ReflectiveOperationException {
+            var op = getOperator();
+            var javaArgs = new ArrayList<>(args.size());
+            for (int i = 0; i < args.size(); i++) {
+                var algebra = getAlgebra(op.getParamSort(i));
+                javaArgs.add(algebra.toJavaValueExact(args.get(i)));
+            }
+            var result = invokeJava(javaArgs);
+            if (result == null) {
+                throw Exceptions.illegalArg("User operation '%s' returned null", op.getName());
+            }
+            return getResultAlgebra().toValueFromJava(result);
+        }
+
+        /** Invokes the implementation of this operation on the given list of arguments,
+         * which are values of the default family.
          * For an operation of a user interface, this is the method of the interface,
          * so that the user type of the first argument determines what is executed (gh #933).
          */
-        @Override
-        protected Object invoke(List<Object> args) throws ReflectiveOperationException {
+        private Object invokeJava(List<Object> args) throws ReflectiveOperationException {
             var impl = this.impl;
             checkReceiver(args);
             var accessor = impl.accessor();

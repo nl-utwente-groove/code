@@ -34,7 +34,7 @@ import org.junit.jupiter.api.Test;
 import nl.utwente.groove.algebra.AlgebraFamily;
 import nl.utwente.groove.algebra.ErrorValue;
 import nl.utwente.groove.algebra.Sort;
-import nl.utwente.groove.algebra.UserAlgebra;
+import nl.utwente.groove.algebra.JavaUserAlgebra;
 import nl.utwente.groove.algebra.UserSignature;
 import nl.utwente.groove.algebra.syntax.CallExpr;
 import nl.utwente.groove.algebra.syntax.Expression;
@@ -84,8 +84,8 @@ public class SequenceTailTest {
     /** Tests that a symbol and a value stand for one another. */
     private void checkConstant(String symbol, Object value) throws FormatException {
         assertEquals(value, AlgebraFamily.DEFAULT.toValue(Sort.USER.createConstant(symbol)));
-        assertEquals(symbol, UserAlgebra.instance.toSymbol(value));
-        var term = UserAlgebra.instance.toTerm(value);
+        assertEquals(symbol, JavaUserAlgebra.DEFAULT.toSymbol(value));
+        var term = JavaUserAlgebra.DEFAULT.toTerm(value);
         assertEquals(value, eval(term.toParseString()));
     }
 

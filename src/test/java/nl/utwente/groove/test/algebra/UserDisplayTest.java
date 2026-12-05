@@ -37,6 +37,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import nl.utwente.groove.algebra.AlgebraFamily;
+import nl.utwente.groove.algebra.JavaUserAlgebra;
 import nl.utwente.groove.algebra.Sort;
 import nl.utwente.groove.algebra.UserAlgebra;
 import nl.utwente.groove.algebra.UserSignature;
@@ -79,36 +80,34 @@ public class UserDisplayTest {
     @Test
     public void testDisplayString() throws FormatException {
         load("UserTypeDisplay", "UserTypeString");
-        var algebra = UserAlgebra.instance;
         var value = new UserTypeDisplay("a.zip", "x/y", 3);
-        assertEquals(DISPLAY, algebra.toDisplayString(value));
+        assertEquals(DISPLAY, UserAlgebra.toDisplayString(value));
         // the symbol is the constructor term
-        assertEquals(SYMBOL, algebra.toSymbol(value));
+        assertEquals(SYMBOL, JavaUserAlgebra.DEFAULT.toSymbol(value));
         // which is read back as the value, and displayed as before
         var constant = Sort.USER.createConstant(SYMBOL);
         assertEquals(value, AlgebraFamily.DEFAULT.toValue(constant));
         assertEquals(TERM, constant.getSymbol());
         assertEquals(TERM, constant.toLine().toFlatString());
         // the display string can be had from the constant as well
-        assertEquals(DISPLAY, algebra.toDisplayString(constant));
+        assertEquals(DISPLAY, UserAlgebra.toDisplayString(constant));
         // a type without display method has no display strings
-        assertNull(algebra.toDisplayString(new UserTypeString("ab")));
-        assertNull(algebra.toDisplayString(Sort.USER.createConstant("UserTypeString(\"ab\")")));
+        assertNull(UserAlgebra.toDisplayString(new UserTypeString("ab")));
+        assertNull(UserAlgebra.toDisplayString(Sort.USER.createConstant("UserTypeString(\"ab\")")));
     }
 
     /** A display method that fails, or returns nothing to show, yields no display string. */
     @Test
     public void testFailingDisplay() throws FormatException {
         load("UserTypeDisplayFailing");
-        var algebra = UserAlgebra.instance;
         // the method throws an exception
-        assertNull(algebra.toDisplayString(new UserTypeDisplayFailing(-1)));
-        assertNull(algebra.toDisplayString(Sort.USER.createConstant("UserTypeDisplayFailing(-1)")));
+        assertNull(UserAlgebra.toDisplayString(new UserTypeDisplayFailing(-1)));
+        assertNull(UserAlgebra.toDisplayString(Sort.USER.createConstant("UserTypeDisplayFailing(-1)")));
         // the method returns null
-        assertNull(algebra.toDisplayString(new UserTypeDisplayFailing(0)));
+        assertNull(UserAlgebra.toDisplayString(new UserTypeDisplayFailing(0)));
         // the method returns the empty string
-        assertNull(algebra.toDisplayString(new UserTypeDisplayFailing(1)));
-        assertEquals("code 2", algebra.toDisplayString(new UserTypeDisplayFailing(2)));
+        assertNull(UserAlgebra.toDisplayString(new UserTypeDisplayFailing(1)));
+        assertEquals("code 2", UserAlgebra.toDisplayString(new UserTypeDisplayFailing(2)));
     }
 
     /** Display methods are checked when the user classes are. */
@@ -122,7 +121,7 @@ public class UserDisplayTest {
         checkErrors("UserTypeDisplayTwice", "has more than one display method");
         checkErrors("UserOpsDisplay", ".show' is not declared in a user type");
         // neither of two display methods is used
-        assertNull(UserAlgebra.instance.toDisplayString(new UserTypeDisplayTwice(1)));
+        assertNull(UserAlgebra.toDisplayString(new UserTypeDisplayTwice(1)));
     }
 
     /** The line of a field with a user value shows the display string if asked to,
@@ -161,7 +160,7 @@ public class UserDisplayTest {
         Groove.saveGraph(state.toPlainGraph(), file);
         var loaded = AspectGraph.newInstance(Groove.loadGraph(file));
         assertEquals("let:walk=" + SYMBOL, getField(loaded, "walk").label().text());
-        var loadedHost = new HostModel(grammar, loaded).toResource();
+        var loadedHost = new HostModel(grammar, loaded).toResource().clone(AlgebraFamily.DEFAULT);
         var values = getValues(host);
         assertTrue(values.contains(new UserTypeDisplay("a.zip", "x/y", 3)), values.toString());
         assertEquals(values, getValues(loadedHost));
@@ -200,9 +199,11 @@ public class UserDisplayTest {
         return Groove.loadGrammar(GRAMMAR);
     }
 
-    /** Returns the start graph of a given grammar, which serves as a state. */
+    /** Returns the start graph of a given grammar, which serves as a state:
+     * with the values of the default algebra family, as a state of this grammar has them.
+     */
     private HostGraph loadStartGraph(GrammarModel grammar) throws FormatException {
-        return grammar.toGrammar().getStartGraph();
+        return grammar.toGrammar().getStartGraph().clone(AlgebraFamily.DEFAULT);
     }
 
     /** Loads the user classes of given names. */

@@ -114,7 +114,7 @@ public class Assignment {
     @AIGenerated("Claude Fable 5.2, 2026-11")
     public @Nullable String getUserDisplay() {
         return getRhs() instanceof Constant c && c.getSort() == Sort.USER
-            ? UserAlgebra.instance.toDisplayString(c)
+            ? UserAlgebra.toDisplayString(c)
             : null;
     }
 

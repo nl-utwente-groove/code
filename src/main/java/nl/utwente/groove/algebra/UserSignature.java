@@ -1873,12 +1873,19 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
 
     /**
      * Returns the set that consists of the user type of a given value (gh #944).
-     * @param value a value of the user algebra
+     * In the term family, where a value is a term, it is the set of the user types that
+     * the values of the term can have (see {@link #getTypeSet(Expression)}): a singleton
+     * for a user constant, which is what a value in a host graph is.
+     * @param value a value of the user algebra of one of the families
      * @return the singleton set of the class of {@code value}, labelled with that class,
      * or {@code null} if that is not a currently loaded user type, as for an error value
+     * or the single user value of the point family
      */
     @AIGenerated("Claude Fable 5.2, 2026-11")
     public static @Nullable TypeSet getValueSet(Object value) {
+        if (value instanceof Expression expr) {
+            return getTypeSet(expr);
+        }
         var claz = value.getClass();
         return userTypes.contains(claz)
             ? TypeSet.of(claz)

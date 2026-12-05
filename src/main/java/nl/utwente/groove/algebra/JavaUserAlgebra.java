@@ -12,31 +12,44 @@
  * either express or implied. See the License for the specific
  * language governing permissions and limitations under the License.
  *
- * $Id: RealAlgebra.java 6353 2024-01-16 11:48:01Z rensink $
+ * $Id$
  */
 package nl.utwente.groove.algebra;
 
 import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
 
-import org.eclipse.jdt.annotation.Nullable;
-
 import nl.utwente.groove.algebra.syntax.CallExpr;
 import nl.utwente.groove.algebra.syntax.Expression;
 import nl.utwente.groove.annotation.Seq;
-import nl.utwente.groove.annotation.UserDisplay;
 import nl.utwente.groove.annotation.UserType;
 import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.Exceptions;
 import nl.utwente.groove.util.parse.StringHandler;
 
-/** User algebra.
+/**
+ * User algebra of the families that compute with Java values: the
+ * {@link AlgebraFamily#DEFAULT} family and the {@link AlgebraFamily#BIG} family.
+ * A user value is an instance of a user type in both. Such an instance holds
+ * Java values in its components whatever the family, and the user operations
+ * are Java methods, so the high precision of the {@link AlgebraFamily#BIG} family
+ * ends where a value is passed to a user operation: the arguments are converted
+ * to Java values and the result is converted back, and an argument without a
+ * Java value, such as an integer that is out of range, makes the outcome an error value
+ * (see {@link Algebra#toJavaValueExact(Object)}).
  */
-public final class UserAlgebra extends UserSignature implements Algebra<Object> {
-    @Override
-    public Sort getSort() {
-        return Sort.USER;
+public final class JavaUserAlgebra extends UserAlgebra<Object> {
+    /**
+     * Constructs the user algebra of the default family or of the big family.
+     * @param big if {@code true}, this is the algebra of the big family
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private JavaUserAlgebra(boolean big) {
+        this.big = big;
     }
+
+    /** Flag indicating that this is the algebra of the big family. */
+    private final boolean big;
 
     @Override
     public boolean isValidValue(Object value) {
@@ -45,7 +58,9 @@ public final class UserAlgebra extends UserSignature implements Algebra<Object> 
 
     @Override
     public Object toValueFromConstant(Constant constant) {
-        return AlgebraFamily.DEFAULT.toValue(constant.getUserRepr());
+        // the constructor call is evaluated in the family of this algebra, in which
+        // the constants for the components need not have a Java value
+        return getFamily().toValue(constant.getUserRepr());
     }
 
     @Override
@@ -61,7 +76,8 @@ public final class UserAlgebra extends UserSignature implements Algebra<Object> 
         for (int i = 0; i < rc.length; i++) {
             try {
                 var field = rc[i].getAccessor().invoke(value);
-                var algebra = getFamily().getAlgebra(op.getParamSorts().get(i));
+                // the components are Java values, whatever the family of this algebra
+                var algebra = AlgebraFamily.DEFAULT.getAlgebra(op.getParamSorts().get(i));
                 if (field instanceof Seq<?> seq) {
                     // the elements of a sequence are the tail of the constructor arguments
                     for (int j = 0; j < seq.size(); j++) {
@@ -120,59 +136,19 @@ public final class UserAlgebra extends UserSignature implements Algebra<Object> 
         return result.toString();
     }
 
-    /** Returns the custom display string of a given user value: the string that the
-     * {@link UserDisplay}-annotated method of its type returns for the value.
-     * The display string is for showing the value only; unlike the symbol
-     * (see {@link #toValidSymbol(Object)}) it need not determine the value
-     * and cannot be parsed back.
-     * @param value a value from this algebra, or an {@link ErrorValue}
-     * @return the display string; {@code null} if the type of the value has no display
-     * method, or the method throws an exception or returns {@code null} or the empty string
-     */
-    @AIGenerated("Claude Fable 5.2, 2026-11")
-    public @Nullable String toDisplayString(Object value) {
-        var method = getDisplayMethod(value.getClass());
-        if (method == null) {
-            return null;
-        }
-        try {
-            // the display method is user code: anything can go wrong in it
-            var result = (String) method.invoke(value);
-            // an empty string would show no value at all
-            return result == null || result.isEmpty()
-                ? null
-                : result;
-        } catch (ReflectiveOperationException | RuntimeException exc) {
-            return null;
-        }
-    }
-
-    /** Returns the custom display string of the value of a given user constant.
-     * @param constant a constant of sort {@link Sort#USER}
-     * @return the display string; {@code null} if the constant has no valid value,
-     * or its value has no display string
-     * @see #toDisplayString(Object)
-     */
-    @AIGenerated("Claude Fable 5.2, 2026-11")
-    public @Nullable String toDisplayString(Constant constant) {
-        assert constant.getSort() == Sort.USER;
-        try {
-            // the value is built by the record constructor, which is user code as well,
-            // and the user classes may have been unloaded since the constant was created
-            return toDisplayString(AlgebraFamily.DEFAULT.toValue(constant));
-        } catch (RuntimeException exc) {
-            return null;
-        }
-    }
-
     @Override
     public String getName() {
-        return NAME;
+        return this.big
+            ? BIG_NAME
+            : NAME;
     }
 
     @Override
     public AlgebraFamily getFamily() {
-        return AlgebraFamily.DEFAULT;
+        // looked up at run time: the families are initialised with these algebras
+        return this.big
+            ? AlgebraFamily.BIG
+            : AlgebraFamily.DEFAULT;
     }
 
     @Override
@@ -180,8 +156,13 @@ public final class UserAlgebra extends UserSignature implements Algebra<Object> 
         return value;
     }
 
-    /** The name of this algebra. */
+    /** The name of the algebra of the default family. */
     public static final String NAME = "user";
-    /** Singleton instance of this algebra. */
-    public static final UserAlgebra instance = new UserAlgebra();
+    /** The name of the algebra of the big family. */
+    public static final String BIG_NAME = "buser";
+    /** The algebra of the default family. */
+    public static final JavaUserAlgebra DEFAULT = new JavaUserAlgebra(false);
+    /** The algebra of the big family. */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public static final JavaUserAlgebra BIG = new JavaUserAlgebra(true);
 }

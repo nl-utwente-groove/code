@@ -270,24 +270,86 @@ public class RuleApplicationTest extends TestCase {
         test("userOps");
     }
 
-    /** Tests that user-defined operations are rejected in the point algebra,
-     * which has no user algebra. */
-    @AIGenerated("Claude Opus 5.5, 2026-11")
+    /** Tests the user-defined operations in the big algebra family, which invokes them on
+     * the Java values of their arguments: the rules have the effects that they have in
+     * the default family. */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    @Test
+    public void testUserOpsBig() {
+        UserOpsExample.resetRandomness();
+        test("userOps", AlgebraFamily.BIG);
+    }
+
+    /** Tests the user-defined operations in the point algebra family, which was rejected
+     * for want of a user algebra (gh #937): the grammar compiles, and every rule
+     * can be matched and applied. */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
     @Test
     public void testUserOpsPoint() {
+        Assert.assertEquals(0, countRejected("userOps", AlgebraFamily.POINT));
+    }
+
+    /** Tests the user-defined operations in the term algebra family: every rule can be
+     * matched and applied, except for the three that are rejected for their enumerator. */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    @Test
+    public void testUserOpsTerm() {
+        Assert.assertEquals(3, countRejected("userOps", AlgebraFamily.TERM));
+    }
+
+    /**
+     * Matches and applies every rule of a named grammar under a given algebra family,
+     * in place of the one in the grammar properties, on each of the start graphs of the rule
+     * (see {@link #test(QualName)}), without comparing the outcome to anything.
+     * Each enabled rule is compiled on its own; a rule that is rejected for an enumerator,
+     * which the term family does not support, is counted and left out.
+     * @return the number of rules that were rejected
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private int countRejected(String grammarName, AlgebraFamily family) {
+        int result = 0;
         try {
-            var grammar = Groove.loadGrammar(INPUT_DIR + "/userOps");
-            try {
-                toGrammar(grammar, AlgebraFamily.POINT);
-                Assert.fail("User operations should be rejected in the point algebra");
-            } catch (FormatException e) {
-                var message = String.valueOf(e.getMessage());
-                Assert.assertTrue(message,
-                                  message.contains("cannot be used with 'point' algebra family"));
+            var model = Groove.loadGrammar(INPUT_DIR + "/" + grammarName);
+            var properties = model.getProperties().clone();
+            properties.setAlgebraFamily(family);
+            model.setProperties(properties);
+            int applied = 0;
+            for (QualName ruleName : List.copyOf(model.getActiveNames(RULE))) {
+                model.setLocalActiveNames(RULE, ruleName);
+                String namePrefix = ruleName.last() + "-";
+                for (QualName startName : model.getNames(HOST)) {
+                    if (!startName.parent().equals(ruleName.parent())
+                        || !startName.last().startsWith(namePrefix)
+                        || startName.last().substring(namePrefix.length()).contains("-")) {
+                        continue;
+                    }
+                    model.setLocalActiveNames(HOST, startName);
+                    Grammar grammar;
+                    try {
+                        grammar = model.toGrammar();
+                    } catch (FormatException e) {
+                        var message = String.valueOf(e.getMessage());
+                        Assert.assertTrue(message, message.contains("Enumerator"));
+                        result++;
+                        break;
+                    }
+                    var rule = grammar.getRule(ruleName);
+                    Assert.assertNotNull(rule);
+                    var start = grammar.getStartGraph().clone(family);
+                    for (Proof proof : rule.getProver().getAllMatches(start)) {
+                        var event = RuleEvent.createEvent(proof, null);
+                        var target = new RuleApplication(event, start,
+                            properties.getValueOracle()).getTarget();
+                        Assert.assertNotNull(target);
+                        applied++;
+                    }
+                }
             }
-        } catch (IOException e) {
+            Assert.assertTrue("No rule was applied", applied > 0);
+        } catch (FormatException | IOException e) {
             Assert.fail(e.getMessage());
         }
+        return result;
     }
 
     /** Tests attribute expressions referring to parameter nodes
