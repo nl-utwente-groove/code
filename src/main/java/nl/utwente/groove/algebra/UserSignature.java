@@ -829,7 +829,32 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
             result
                 .addError("Duplicate user operation '%s' in %s and %s%s", op.getName(),
                           describeSource(oldImpl), describeSource(impl), hint);
+        } else {
+            var seqSort = getHiddenSeqSort(op);
+            if (seqSort != null) {
+                result
+                    .getErrors()
+                    .add(new FormatError(Severity.WARNING,
+                        "User operation '%s' in %s hides the built-in operation of that name on sequences"
+                            + " in a call with arguments of unknown sort; write '%s:%s' for the built-in one",
+                        op.getName(), describeSource(impl), seqSort.getName(), op.getName()));
+            }
         }
+    }
+
+    /** Returns a sequence sort that has a built-in operator of the name of a given user operator,
+     * if there is one.
+     * Such an operator is hidden by the user operator in a call that both of them can type,
+     * which is one with arguments of unknown sort (see {@code ExprTree.toCallExprs}; gh #942).
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    static private @Nullable Sort getHiddenSeqSort(Operator op) {
+        for (var sort : Sort.values()) {
+            if (sort.isSequence() && sort.getOperator(op.getName()) != null) {
+                return sort;
+            }
+        }
+        return null;
     }
 
     /** Returns a description of where a given implementation stems from, for error messages:

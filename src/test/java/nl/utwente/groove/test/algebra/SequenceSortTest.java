@@ -26,6 +26,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigInteger;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
@@ -37,10 +39,13 @@ import nl.utwente.groove.algebra.ErrorValue;
 import nl.utwente.groove.algebra.IntSeqSignature;
 import nl.utwente.groove.algebra.PointAlgebra;
 import nl.utwente.groove.algebra.Sort;
+import nl.utwente.groove.algebra.UserSignature;
 import nl.utwente.groove.algebra.syntax.Expression;
 import nl.utwente.groove.annotation.IntSeq;
 import nl.utwente.groove.util.AIGenerated;
+import nl.utwente.groove.util.QualName;
 import nl.utwente.groove.util.parse.FormatException;
+import nl.utwente.groove.util.parse.Severity;
 
 /**
  * Tests the sequence sorts (gh #942): their constants, the typing and printing of
@@ -330,6 +335,37 @@ public class SequenceSortTest {
         assertFalse(algebra.isValidValue(IntSeq.of(1)));
         assertEquals(parse("[1, 2]"), algebra.toValueFromJava(IntSeq.of(1, 2)));
         assertEquals("append([1], 2)", algebra.toSymbol(parse("append([1], 2)")));
+    }
+
+    /**
+     * A user operation with the name of a built-in operation on sequences hides it in
+     * a call that both can type, which is one with arguments of unknown sort, and is
+     * given a warning for that when the user classes are checked.
+     */
+    @Test
+    public void testHidingUserOperation() throws FormatException {
+        // this user type has an operation append, and no other one with such a name
+        var names = List.of(QualName.parse("nl.utwente.groove.test.algebra.user.UserTypePoly"));
+        var check = UserSignature.checkUserClass(names);
+        var warnings = new ArrayList<String>();
+        for (var error : check.getErrors()) {
+            assertEquals(Severity.WARNING, error.getSeverity(), error.toString());
+            warnings.add(error.toString());
+        }
+        assertEquals(1, warnings.size(), warnings.toString());
+        var warning = warnings.get(0);
+        assertTrue(warning.contains("'append'"), warning);
+        assertTrue(warning.contains("'intseq:append'"), warning);
+        UserSignature.setUserClass(names);
+        try {
+            assertSame(Sort.USER, parse("append(p, c)").getSort());
+            // a prefix asks for the built-in operator, and known sorts decide as ever
+            assertSame(Sort.INTSEQ, parse("intseq:append(p, c)").getSort());
+            assertSame(Sort.INTSEQ, parse("append([1], c)").getSort());
+            assertSame(Sort.USER, parse("user:append(p, c)").getSort());
+        } finally {
+            UserSignature.setUserClass(Collections.emptyList());
+        }
     }
 
     /** Every family converts a sequence constant to a value and back. */

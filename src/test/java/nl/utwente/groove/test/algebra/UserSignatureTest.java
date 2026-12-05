@@ -620,7 +620,9 @@ public class UserSignatureTest {
     @AIGenerated("Claude Fable 5.2, 2026-11")
     public void testSequenceErrors() {
         checkErrors("UserTypeSeqNotLast", ".first' is not the last field");
-        checkErrors("UserTypeUserSeq", ".polys' is a sequence of user values");
+        // the operation size of this type comes with a warning of its own (gh #942)
+        checkErrors("UserTypeUserSeq", ".polys' is a sequence of user values",
+                    "User operation 'size' in 'nl.utwente.groove.test.algebra.user.UserTypeUserSeq' hides");
         checkErrors("UserOpsSeqErrors",
                     "notLast': Sequence type IntSeq is only allowed for the last parameter",
                     "result': Return type IntSeq is a sequence type",
