@@ -1,8 +1,9 @@
-# Sequence sorts (gh #942): state after slice B1
+# Sequence sorts (gh #942): state after slice B2
 
 Handoff state of 2026-12-05. The plan is
 [sequence-sorts-user-typing-plan.md](sequence-sorts-user-typing-plan.md); this file says
-where it stands and what slice B1 settled. Start B2 from here.
+where it stands and what slices B1 and B2 settled. Start B3 from here, after the
+decision under "Next".
 
 ## Where things stand
 
@@ -16,6 +17,10 @@ where it stands and what slice B1 settled. Start B2 from here.
   grammar with its tests; a third one has the warning for a user operation that hides
   a sequence operator. Awaiting review, not pushed. The issue is open and has no
   comments.
+- Slice B2, the sorts `realseq`, `stringseq` and `boolseq` and the sort prefix on
+  control arguments, is on branch `realseq-stringseq-boolseq-sorts`, off `intseq-sort`,
+  in three commits: a fix of the symbol of a real constant, the sorts, the prefix.
+  Awaiting review, not pushed.
 - Gates on B1: suite with slow tests, without GUI tests, 1089 run, no failures, 2
   skips (`GrammarsTest`, worktree); `GrammarsTest` against the corpus
   (`groove.grammars.dir`, `groove.samples.dir`) passes; whole-project null check 13
@@ -88,17 +93,9 @@ others he has seen and not commented on.
   sort that always works. Arguments are parsed before the signature of the call is
   known (`CtrlHelper.checkInArg`), and control has no sort prefix, so with a second
   sequence sort a bare `[]` as an argument becomes "does not have a unique type".
-  Arend: a sort prefix in control is the way to go. To be built in B2, where the
-  second sequence sort makes the case arise and testable: an alternative of `in_arg`
-  in `Ctrl.g` for a sort keyword, `COLON` and an argument (the keywords and `COLON`
-  are tokens already, and the text of an argument goes to `ExprTreeParser`, which
-  knows prefixes), the same in `CtrlChecker.g`, a help entry, a case in
-  `ProgramBuildTest`. On any input argument, not on literals only, as in rules. Typing
+  Arend: a sort prefix in control is the way to go. Built in B2, see there. Typing
   a bare `[]` against the formal parameter can come on top later, as a convenience;
-  it does not reach a `[]` inside an expression, which the prefix does. Also for B2:
-  the printed form of an empty sequence is `[]` whatever its sort, so a form that has
-  to parse back needs the prefix once there are more sequence sorts
-  (`ExpressionTest`, the labels of calls).
+  it does not reach a `[]` inside an expression, which the prefix does.
 - **No `ite` and no `toString` on sequences**: neither is in the plan.
 - **Ecore export** refuses a sequence attribute; `user` attributes still run into the
   assertion in `defaultTypeName`.
@@ -152,6 +149,65 @@ sorts. None of this is part of B1 or B2, which do not touch user classes. It is 
 precondition for B3 and phase C to hold in all four families; left as it is, the
 sequence sorts exist in every family and user operations on them in the default one.
 
+## B2 as built
+
+Built on 2026-12-05, the replication by an Opus sub-agent. Three commits on
+`realseq-stringseq-boolseq-sorts`.
+
+- **The sorts.** `REALSEQ`, `STRINGSEQ`, `BOOLSEQ` after `INTSEQ` in `Sort`; error
+  symbols `NaRS`, `NaSS`, `NaBS`; `RealSeqSignature`, `StringSeqSignature`,
+  `BoolSeqSignature`; an instance per sort of the four algebra classes. `Operator` and
+  `Algebras` needed nothing: the signatures redeclare every operator with type
+  variables that carry sort names, and `ELEM` never reaches the lookup. The per-sort
+  sites are those of B1. `Predicate_convert_valuenode` and `RandomOracle` have a
+  recursive helper per value instead of a case per sequence sort.
+- **Equality on `realseq`** has the tolerance of `==` on `real`: decision 6 of the
+  plan, the recommended option, taken without Arend. `AbstractSeqAlgebra.eq` compares
+  lengths and then positions through `sameElem`, which `JavaSeqAlgebra` and
+  `BigSeqAlgebra` override for `REALSEQ`. Exact equality would be the removal of
+  those two overrides.
+- **The symbol of a real constant** (first commit): `Constant(BigDecimal)` appended a
+  point to `2.0`, giving `2.0.`. Reachable before through `-2.0`, but nothing parsed
+  it back until the constants of `realseq`.
+- **`[]` has no sort of its own any more.** `ExprTree.toExpressions` offers four. In a
+  context that has a sort nothing changed (`append([], 2)`, `xs + []`, a node
+  `realseq:[]`). It needs a prefix:
+  - in `let:xs = []` in a host graph, where the declared type of the attribute is not
+    consulted (the fixture graph `push-0` was written that way; it has `intseq:[]`
+    now). Typing a `let` in a host graph from the type graph would lift this; not
+    done, and not asked for.
+  - as `append(p, c)` and the like on fields of unknown sort, which used to be the
+    operator of `intseq` for want of another.
+  - as an argument on its own in control.
+- **Sort prefix in control.** `in_atom` in `Ctrl.g` has the alternative
+  `sort_prefix COLON in_atom`, with the tree `^(ARG_SORT sort_prefix in_atom)`; the
+  same in `CtrlChecker.g`. It is on `in_atom` and not on `in_arg` because that is
+  where `ExprTreeParser` binds a prefix: `intseq:[] + [1]` is `(intseq:[]) + [1]`.
+  On an operator invocation the prefix is the sort that declares the operator, as in
+  rules, so `real:(real) 1` is an error. `CtrlHelper.checkInArg` skips a constant
+  that is a part of an argument (`isNestedArg`): the checker types the parts of an
+  argument on their own, which a `[]` does not survive, under its own prefix
+  either. So in control `f(append([], 1))` and `f([] + [1])` are typed by their
+  context, `f([])` wants `f(intseq:[])`, and an invocation inside an argument is
+  still typed on its own (`concat([], [])` inside another call wants a prefix).
+  Tests: `ProgramBuildTest.testSortPrefixArgs`.
+- **The printed form of `[]`** stays without prefix. The one place that parses a
+  printed constant back, `Aspect.newAspect`, does so under the aspect of its sort,
+  and a prefix in `Constant.createParseString` would give `intseq:intseq:[]` there.
+  The label of a call shows `[]` for the empty sequence of any sort; it is not parsed.
+- **Tests.** `SequenceSortTest` loops over the sorts (the params artifact of JUnit is
+  not on the test class path) and has the tolerance test;
+  `ProgramBuildTest.testOtherSeqArgs`, `AspectGraphTest.testOtherSeqAspects`;
+  `ExpressionTest`, `OperationTest`, `RegExprTyperTest` extended. The fixture grammar
+  has no attribute of the new sorts. The golden of `rules/varTypes` shifted again.
+- **Gates.** On the three commits together: suite with slow tests, without GUI tests
+  and with the corpus (`groove.grammars.dir`, `groove.samples.dir`), 1124 run, no
+  failures, no skips; whole-project null check 13 warnings, the baseline; yFiles
+  backend 74 run, 6 Robot skips. The second commit was not built on its own. GUI
+  tests (the slice touches `CtrlTokenMaker` and `Look`, a line per sort each): not
+  run when this was written, pending Arend's go-ahead, since they take over the
+  screen.
+
 ## Sample grammar for phase A
 
 `user-types.gps` in the samples repository next to the code checkout
@@ -182,12 +238,11 @@ is on master and the grammar needs phase A.
 
 ## Next
 
-1. B2, the sorts `realseq`, `stringseq` and `boolseq` by replication. Per sort: the
-   keyword and error symbol in `Keywords`, the constant in `Sort` (at the end) with
-   its `sortTypeMap` line, a thin signature interface, a case in
-   `JavaSeqAlgebra.newSeq`/`isSeq` and a point value, an instance of each of the four
-   algebra classes in `AlgebraFamily`, `Constant.getRepr`, and the per-sort sites
-   listed above (the control literal takes elements of the sort). Decision 6 of the
-   plan (equality on `realseq`) comes up there, and `[]` in control (above).
-2. Before B3, to be decided: user operations under the point, big and term families,
-   without which B3 and phase C hold for the default family only.
+1. Before B3, to be decided by Arend: user operations under the point, big and term
+   families (see the end of "B1 as built"), without which B3 and phase C hold for the
+   default family only.
+2. B3, user operations with sequence types in any position (plan, section 4). The
+   element reading of a tail argument is in `ExprTree.toCallExprs`, next to the
+   hiding of sequence operators by a user operator.
+3. To confirm with Arend, from B2: equality on `realseq` with tolerance (decision 6),
+   and that `let:xs = []` in a host graph needs its prefix.
