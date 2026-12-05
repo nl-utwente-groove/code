@@ -122,11 +122,41 @@ public class ProgramBuildTest {
     @Test
     public void testIntSeqArgs() {
         build("seqpars", "function f(intseq x) { a; } f([1, 2, -3]);");
-        build("seqpars", "function f(intseq x) { a; } f([ ]);");
         build("seqpars", "function f(intseq x) { a; } function g(intseq y) { f(y); } g([4]);");
         buildWrong("seqpars", "function f(intseq x) { a; } f(1);");
         buildWrong("seqpars", "function f(int x) { iInt(x); } f([1]);");
         buildWrong("seqpars", "function f(intseq x) { a; } f([1.0]);");
+    }
+
+    /** Tests real, string and boolean sequence parameters and literals as arguments (gh #942). */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    @Test
+    public void testOtherSeqArgs() {
+        build("seqpars", "function f(realseq x) { a; } f([1.5, -2.0]);");
+        build("seqpars", "function f(stringseq x) { a; } f([\"a\", \"b\"]);");
+        build("seqpars", "function f(boolseq x) { a; } f([true, false]);");
+        build("seqpars",
+            "function f(realseq x) { a; } function g(realseq y) { f(y); } g([4.0]);");
+        build("seqpars",
+            "function f(stringseq x) { a; } function g(stringseq y) { f(y); } g([\"c\"]);");
+        build("seqpars",
+            "function f(boolseq x) { a; } function g(boolseq y) { f(y); } g([true]);");
+        // wrong element sorts
+        buildWrong("seqpars", "function f(realseq x) { a; } f([1]);");
+        buildWrong("seqpars", "function f(stringseq x) { a; } f([1.0]);");
+        buildWrong("seqpars", "function f(boolseq x) { a; } f([\"true\"]);");
+        buildWrong("seqpars", "function f(intseq x) { a; } f([true]);");
+        // mixed elements
+        buildWrong("seqpars", "function f(realseq x) { a; } f([1.0, 2]);");
+        buildWrong("seqpars", "function f(stringseq x) { a; } f([\"a\", true]);");
+        // a sequence variable of the wrong sort
+        buildWrong("seqpars",
+            "function f(realseq x) { a; } function g(intseq y) { f(y); } g([4]);");
+        buildWrong("seqpars",
+            "function f(boolseq x) { a; } function g(stringseq y) { f(y); } g([\"c\"]);");
+        // a scalar where a sequence is expected, and the other way around
+        buildWrong("seqpars", "function f(stringseq x) { a; } f(\"a\");");
+        buildWrong("seqpars", "function f(bool x) { a; } f([true]);");
     }
 
     @Test

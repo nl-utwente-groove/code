@@ -478,15 +478,16 @@ literal
   | //@S arg: number DOT number
     //@B Real number constant.
     REAL_LIT
-  | //@S arg: LSQUARE [number (COMMA number)*] RSQUARE
-    //@B Integer sequence constant, consisting of a possibly empty, comma-separated
-    //@B list of (possibly negative) integer constants.
+  | //@S arg: LSQUARE [constant (COMMA constant)*] RSQUARE
+    //@B Sequence constant, consisting of a possibly empty, comma-separated list
+    //@B of constants of one type: (possibly negative) integer or real constants,
+    //@B string constants or boolean constants.
     LSQUARE^ (seq_elem (COMMA! seq_elem)*)? RSQUARE
   ;
 
 // Element of a sequence constant
 seq_elem
-  : MINUS? INT_LIT
+  : MINUS? (INT_LIT | REAL_LIT) | STRING_LIT | TRUE | FALSE
   ;
 
 /** @H Variable type. */
@@ -509,6 +510,15 @@ var_type
 	| //@S INTSEQ
 	  //@B The type of integer sequence values.
 	  INTSEQ
+	| //@S REALSEQ
+	  //@B The type of real number sequence values.
+	  REALSEQ
+	| //@S STRINGSEQ
+	  //@B The type of string sequence values.
+	  STRINGSEQ
+	| //@S BOOLSEQ
+	  //@B The type of boolean sequence values.
+	  BOOLSEQ
 	| //@S USER
 	  //@B User-defined type.
 	  //@S USER.LANGLE.id.RANGLE
@@ -525,6 +535,7 @@ ALAP     : 'alap';
 ANY	 : 'any';
 ATOM     : 'atomic';
 BOOL     : 'bool';
+BOOLSEQ  : 'boolseq';
 CHOICE   : 'choice';
 DO       : 'do';
 ELSE     : 'else';
@@ -540,11 +551,13 @@ OR       : 'or';
 OTHER    : 'other';
 OUT	 : 'out';
 REAL     : 'real';
+REALSEQ  : 'realseq';
 PACKAGE  : 'package';
 PRIORITY : 'priority';
 RECIPE   : 'recipe';
 STAR     : 'star';
 STRING   : 'string';
+STRINGSEQ : 'stringseq';
 TRY      : 'try';
 TRUE     : 'true';
 UNTIL    : 'until';

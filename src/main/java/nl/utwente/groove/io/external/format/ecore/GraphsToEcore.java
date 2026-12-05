@@ -943,7 +943,7 @@ public class GraphsToEcore {
         case BOOL -> constant.getBoolRepr().toString();
         case INT -> constant.getIntRepr().toString();
         case REAL -> constant.getRealRepr().toPlainString();
-        case INTSEQ -> constant.getSymbol();
+        case INTSEQ, REALSEQ, STRINGSEQ, BOOLSEQ -> constant.getSymbol();
         default -> constant.getStringRepr();
         };
         try {

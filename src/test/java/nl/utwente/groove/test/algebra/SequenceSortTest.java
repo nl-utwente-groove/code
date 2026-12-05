@@ -25,10 +25,12 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.junit.jupiter.api.Test;
@@ -41,7 +43,11 @@ import nl.utwente.groove.algebra.PointAlgebra;
 import nl.utwente.groove.algebra.Sort;
 import nl.utwente.groove.algebra.UserSignature;
 import nl.utwente.groove.algebra.syntax.Expression;
+import nl.utwente.groove.annotation.BoolSeq;
 import nl.utwente.groove.annotation.IntSeq;
+import nl.utwente.groove.annotation.RealSeq;
+import nl.utwente.groove.annotation.Seq;
+import nl.utwente.groove.annotation.StringSeq;
 import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.QualName;
 import nl.utwente.groove.util.parse.FormatException;
@@ -70,6 +76,299 @@ public class SequenceSortTest {
         assertSame(Sort.INTSEQ, Sort.toSort(IntSeq.class));
         // the new sorts come after the existing ones, whose ordinals feed hash codes
         assertEquals(5, Sort.INTSEQ.ordinal());
+        // the other sequence sorts
+        for (var c : CASES) {
+            assertTrue(c.sort().isSequence());
+            assertSame(c.elementSort(), c.sort().getElementSort());
+            assertSame(c.sort(), c.elementSort().getSeqSort());
+            assertNull(c.sort().getSeqSort());
+            assertSame(c.sort(), Sort.toSort(c.sort().getName()));
+            assertSame(c.sort(), Sort.toSort(c.seqType()));
+        }
+        assertEquals(6, Sort.REALSEQ.ordinal());
+        assertEquals(7, Sort.STRINGSEQ.ordinal());
+        assertEquals(8, Sort.BOOLSEQ.ordinal());
+    }
+
+    /**
+     * The sequence sorts other than {@code intseq}, with their element sorts, their
+     * sequence types, a constant of two elements, its value in the default family and
+     * the elements of that value, a constant of one element and their error symbols.
+     */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    private record Case(Sort sort, Sort elementSort, Class<?> seqType, String two, Seq<?> twoValue,
+                        String one, String error) {
+        // no body
+    }
+
+    /** The cases for the sequence sorts other than {@code intseq}. */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    private static final List<Case> CASES = List
+        .of(new Case(Sort.REALSEQ, Sort.REAL, RealSeq.class, "[1.5, -2.0]", RealSeq.of(1.5, -2.0),
+            "[3.0]", "NaRS"),
+            new Case(Sort.STRINGSEQ, Sort.STRING, StringSeq.class, "[\"a\", \"b\"]",
+                StringSeq.of("a", "b"), "[\"c\"]", "NaSS"),
+            new Case(Sort.BOOLSEQ, Sort.BOOL, BoolSeq.class, "[true, false]",
+                BoolSeq.of(true, false), "[true]", "NaBS"));
+
+    /** The constants of the other sequence sorts are bracketed lists of their elements. */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    @Test
+    public void testOtherConstants() throws FormatException {
+        for (var c : CASES) {
+            var sort = c.sort();
+            var two = sort.createConstant(c.two());
+            assertSame(sort, two.getSort());
+            assertEquals(2, two.getSeqRepr().size());
+            for (var elem : two.getSeqRepr()) {
+                assertSame(c.elementSort(), elem.getSort());
+            }
+            assertEquals(c.two(), two.getSymbol());
+            assertFalse(two.isError());
+            assertNotEquals(two, sort.createConstant(c.one()));
+            var empty = sort.createConstant("[]");
+            assertEquals("[]", empty.getSymbol());
+            assertEquals(empty, sort.getDefaultValue());
+            assertNotEquals(empty, Sort.INTSEQ.getDefaultValue());
+            var error = sort.createConstant(c.error());
+            assertTrue(error.isError());
+            assertSame(Constant.error(sort), error);
+            assertTrue(sort.denotesValue(c.one()));
+            assertTrue(sort.denotesValue(c.error()));
+            assertFalse(sort.denotesValue("[1, 2.0]"));
+            assertFalse(sort.denotesValue(Sort.INTSEQ.getErrorSymbol()));
+        }
+        // elements of the wrong sort
+        for (var symbol : List.of("[1]", "[\"a\"]", "[true]", "[1.0, 1]")) {
+            assertThrows(FormatException.class, () -> Sort.REALSEQ.createConstant(symbol), symbol);
+        }
+        for (var symbol : List.of("[1]", "[1.0]", "[true]", "[a]")) {
+            assertThrows(FormatException.class, () -> Sort.STRINGSEQ.createConstant(symbol),
+                         symbol);
+        }
+        for (var symbol : List.of("[1]", "[\"true\"]", "[True]", "[true, 1]")) {
+            assertThrows(FormatException.class, () -> Sort.BOOLSEQ.createConstant(symbol), symbol);
+        }
+    }
+
+    /** Expressions over the other sequence sorts are typed by the sorts of their operators. */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    @Test
+    public void testOtherTyping() throws FormatException {
+        for (var c : CASES) {
+            var sort = c.sort();
+            var elem = c.elementSort();
+            var prefix = sort.getName() + ":";
+            assertSame(sort, parse(c.two()).getSort(), c.two());
+            assertInstanceOf(Constant.class, parse(c.two()));
+            assertSame(sort, parse(prefix + "[]").getSort());
+            assertSame(sort, parse(prefix + c.one()).getSort());
+            assertSame(Sort.INT, parse("size(" + c.two() + ")").getSort());
+            assertSame(elem, parse("at(" + c.two() + ", 0)").getSort());
+            assertSame(sort, parse("append(" + c.two() + ", at(" + c.one() + ", 0))").getSort());
+            assertSame(sort,
+                       parse("replace(" + c.two() + ", 0, at(" + c.one() + ", 0))").getSort());
+            assertSame(sort, parse("concat(" + c.two() + ", " + c.one() + ")").getSort());
+            assertSame(sort, parse(c.two() + " + " + c.one()).getSort());
+            assertSame(Sort.BOOL, parse(c.two() + " == " + c.one()).getSort());
+            assertSame(Sort.BOOL, parse(c.two() + " != " + c.one()).getSort());
+            assertSame(sort, parse(prefix + "append(p, c)").getSort());
+            // an empty sequence takes its sort from the context
+            assertSame(sort, parse("[] + " + c.one()).getSort());
+            assertSame(Sort.BOOL, parse(c.one() + " == []").getSort());
+            assertSame(sort, parse("append([], at(" + c.one() + ", 0))").getSort());
+        }
+        assertSame(Sort.REALSEQ, parse("append([], 2.0)").getSort());
+        assertSame(Sort.STRINGSEQ, parse("append([], \"a\")").getSort());
+        assertSame(Sort.BOOLSEQ, parse("append([], true)").getSort());
+        assertSame(Sort.INTSEQ, parse("append([], 2)").getSort());
+    }
+
+    /** Ill-typed expressions over the other sequence sorts are rejected. */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    @Test
+    public void testOtherTypingErrors() {
+        for (var text : List
+            .of("realseq:[1]", "intseq:[1.0]", "stringseq:[true]", "boolseq:[\"a\"]", "[1, 2.0]",
+                "[\"a\", true]", "[true, 1]", "realseq:[1.0, 2]", "append([1.0], 1)",
+                "append([\"a\"], true)", "append([true], \"a\")", "[1.0] + [1]", "[true] == [1]",
+                "[\"a\"] + \"b\"", "at([true], true)", "[1.0] < [2.0]", "realseq:intseq:[]",
+                "-[1.0]")) {
+            assertThrows(FormatException.class, () -> parse(text),
+                         () -> "Expression '%s' should not be typeable".formatted(text));
+        }
+        // with four sequence sorts, the context does not always decide the sort of []
+        for (var text : List.of("[]", "size([])", "[] == []", "[] + []")) {
+            assertThrows(FormatException.class, () -> parse(text),
+                         () -> "Expression '%s' should not be typeable".formatted(text));
+        }
+    }
+
+    /** An expression over the other sequence sorts is printed in a form that parses back to it. */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    @Test
+    public void testOtherPrinting() throws FormatException {
+        for (var c : CASES) {
+            for (var text : List
+                .of(c.two(), c.sort().getName() + ":[]", "append(" + c.two() + ", at(" + c.one()
+                    + ", 0))", c.two() + " + " + c.one(), "size(" + c.one() + ") + 1",
+                    c.two() + " == " + c.one())) {
+                var expr = parse(text);
+                assertEquals(expr,
+                             Expression.parse(expr.toParseString()).toExpression(expr.getSort()),
+                             text);
+                assertEquals(expr,
+                             Expression.parse(expr.toDisplayString()).toExpression(expr.getSort()),
+                             text);
+            }
+            assertEquals(c.two(), parse(c.two()).toDisplayString());
+        }
+    }
+
+    /** The operators of the other sequence sorts work in the default and big families. */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    @Test
+    public void testOtherDefaultAndBigFamilies() throws Exception {
+        for (var c : CASES) {
+            var sort = c.sort();
+            var defaultFamily = AlgebraFamily.DEFAULT;
+            var algebra = defaultFamily.getAlgebra(sort);
+            var two = defaultFamily.toValue(parse(c.two()));
+            assertEquals(c.twoValue(), two);
+            assertTrue(algebra.isValidValue(two));
+            assertFalse(algebra.isValidValue(IntSeq.of()));
+            assertEquals(c.twoValue().value(1),
+                         defaultFamily.toValue(parse("at(" + c.two() + ", 1)")));
+            assertEquals(c.two(), algebra.toSymbol(two));
+            assertEquals(parse(c.two()), algebra.toTerm(two));
+            assertSame(two, algebra.toValueFromJava(two));
+            assertThrows(IllegalArgumentException.class,
+                         () -> algebra.toValueFromJava(IntSeq.of(1)));
+            for (var family : List.of(AlgebraFamily.DEFAULT, AlgebraFamily.BIG)) {
+                var familyAlgebra = family.getAlgebra(sort);
+                var value = family.toValue(parse(c.two()));
+                assertTrue(familyAlgebra.isValidValue(value), family + " " + c.two());
+                assertEquals(c.twoValue(), familyAlgebra.toJavaValue(value));
+                assertEquals(value, familyAlgebra.toValueFromJava(c.twoValue()));
+                var size = (Number) family.toValue(parse("size(" + c.two() + ")"));
+                assertEquals(2, size.intValue());
+                // the two elements of c.two(), taken apart and put together again
+                var rebuilt = "append(" + c.sort().getName() + ":[], at(" + c.two() + ", 0)) + []"
+                    + " + replace(" + c.one() + ", 0, at(" + c.two() + ", 1))";
+                assertEquals(value, family.toValue(parse(rebuilt)));
+                assertEquals(true, family.toValue(parse(c.two() + " == " + c.two())));
+                assertEquals(false, family.toValue(parse(c.two() + " == " + c.one())));
+                assertEquals(true, family.toValue(parse(c.two() + " != " + c.one())));
+                // sequences of different length are not equal
+                assertEquals(false,
+                             family.toValue(parse(c.two() + " == " + c.two() + " + " + c.two())));
+                assertEquals(c.two(), familyAlgebra.toSymbol(value));
+                checkError(family, c.elementSort(), "at(" + c.one() + ", 1)");
+                checkError(family, sort, "replace(" + c.one() + ", -1, at(" + c.one() + ", 0))");
+            }
+        }
+        // the values of the big family
+        var big = AlgebraFamily.BIG;
+        assertEquals(new BigDecimal("1.5"), big.toValue(parse("at([1.5, -2.0], 0)")));
+        assertEquals("b", big.toValue(parse("at([\"a\", \"b\"], 1)")));
+        assertEquals(false, big.toValue(parse("at([true, false], 1)")));
+    }
+
+    /**
+     * Equality on sequences of reals has the tolerance of equality on reals,
+     * whereas the values themselves are compared exactly.
+     */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    @Test
+    public void testRealSeqTolerance() throws FormatException {
+        // per family, a number that differs from 1.0 by less than the tolerance of that family
+        var nearOne = Map
+            .of(AlgebraFamily.DEFAULT, "1.00000001", AlgebraFamily.BIG,
+                "1.0000000000000000000000000000001");
+        for (var e : nearOne.entrySet()) {
+            var family = e.getKey();
+            var near = e.getValue();
+            var name = family.name();
+            assertEquals(true, family.toValue(parse("1.0 == " + near)), name);
+            assertEquals(true, family.toValue(parse("[1.0, 2.0] == [" + near + ", 2.0]")), name);
+            assertEquals(false, family.toValue(parse("[1.0, 2.0] != [" + near + ", 2.0]")), name);
+            assertEquals(false, family.toValue(parse("[1.0, 2.0] == [1.1, 2.0]")), name);
+            assertEquals(true, family.toValue(parse("[1.0, 2.0] != [1.1, 2.0]")), name);
+            // sequences of different length are not equal
+            assertEquals(false, family.toValue(parse("[1.0] == [" + near + ", 2.0]")), name);
+            assertEquals(true, family.toValue(parse("[1.0] != [" + near + ", 2.0]")), name);
+            assertEquals(false, family.toValue(parse("realseq:[] == [1.0]")), name);
+            // the values themselves are compared exactly
+            assertNotEquals(family.toValue(parse("[1.0]")), family.toValue(parse("[" + near + "]")),
+                            name);
+        }
+    }
+
+    /** In the point and term families the other sequence sorts behave like {@code intseq}. */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    @Test
+    public void testOtherPointAndTermFamilies() throws Exception {
+        for (var c : CASES) {
+            var sort = c.sort();
+            var point = AlgebraFamily.POINT;
+            var pointAlgebra = (PointAlgebra<?>) point.getAlgebra(sort);
+            var pointValue = pointAlgebra.getPointValue();
+            assertEquals(0, ((Seq<?>) pointValue).size());
+            assertTrue(c.seqType().isInstance(pointValue));
+            assertSame(pointValue, point.toValue(parse(c.two())));
+            assertSame(((PointAlgebra<?>) point.getAlgebra(c.elementSort())).getPointValue(),
+                       point.toValue(parse("at(" + c.two() + ", 7)")));
+            for (var op : sort.getOpValues()) {
+                var operator = op.getOperator();
+                var args = operator
+                    .getParamSorts()
+                    .stream()
+                    .map(s -> (Object) ((PointAlgebra<?>) point.getAlgebra(s)).getPointValue())
+                    .toList();
+                var result = ((PointAlgebra<?>) point.getAlgebra(operator.getResultSort()))
+                    .getPointValue();
+                assertSame(result, point.getOperation(operator).apply(args), operator.toString());
+            }
+            assertEquals(sort.getDefaultValue(), pointAlgebra.toTerm(pointValue));
+
+            var term = AlgebraFamily.TERM;
+            var termAlgebra = term.getAlgebra(sort);
+            for (var text : List
+                .of(c.two(), c.two() + " + " + c.one(), "append(" + c.one() + ", at(" + c.two()
+                    + ", 0))")) {
+                var expr = parse(text);
+                var value = term.toValue(expr);
+                assertEquals(expr, value, text);
+                assertTrue(termAlgebra.isValidValue(value), text);
+                assertEquals(AlgebraFamily.DEFAULT.toValue(expr), termAlgebra.toJavaValue(value),
+                             text);
+            }
+            assertEquals(parse(c.two()), termAlgebra.toValueFromJava(c.twoValue()));
+        }
+    }
+
+    /** Every family converts a constant of the other sequence sorts to a value and back. */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    @Test
+    public void testOtherConstantRoundTrip() throws FormatException {
+        for (var c : CASES) {
+            var sort = c.sort();
+            for (var family : List
+                .of(AlgebraFamily.DEFAULT, AlgebraFamily.BIG, AlgebraFamily.TERM)) {
+                var algebra = family.getAlgebra(sort);
+                for (var symbol : List.of("[]", c.one(), c.two())) {
+                    var constant = sort.createConstant(symbol);
+                    var value = family.toValue(constant);
+                    assertTrue(algebra.isValidValue(value), symbol);
+                    assertEquals(constant, algebra.toTerm(value), symbol);
+                    assertEquals(symbol, algebra.toSymbol(value), symbol);
+                }
+                var error = family.toValue(Constant.error(sort));
+                assertTrue(algebra.isErrorValue(error));
+                assertEquals(Constant.error(sort), algebra.toTerm(error));
+                assertEquals(c.error(), algebra.toSymbol(error));
+            }
+        }
     }
 
     /** A sequence constant is a bracketed list of constants of the element sort. */
@@ -135,8 +434,9 @@ public class SequenceSortTest {
         assertSame(Sort.BOOL, parse("[1] == [2]").getSort());
         assertSame(Sort.BOOL, parse("[1] != [2]").getSort());
         assertSame(Sort.INTSEQ, parse("intseq:append([1], 2)").getSort());
-        // arguments of unknown sort take the sorts of the operator
-        assertSame(Sort.INTSEQ, parse("append(p, c)").getSort());
+        // arguments of unknown sort take the sorts of the operator, which is ambiguous
+        // between the sequence sorts without a prefix
+        assertThrows(FormatException.class, () -> parse("append(p, c)"));
         assertSame(Sort.INTSEQ, parse("intseq:append(p, c)").getSort());
         // an empty sequence takes its sort from the context
         assertSame(Sort.INTSEQ, parse("append([], 2)").getSort());
@@ -157,8 +457,8 @@ public class SequenceSortTest {
         for (var text : List
             .of("int:[]", "int:[1]", "string:[]", "at([1], [1])", "append([1], \"a\")",
                 "append([1], 1.0)", "append(1, [1])", "replace([1], 0)", "size(1)", "size([1], 2)",
-                "[1] + 2", "[1] + \"a\"", "[1] == 1", "[1] < [2]", "[1, x]", "[1, 2.0]", "[true]",
-                "intseq:intseq:[]", "[1", "-[1]")) {
+                "[1] + 2", "[1] + \"a\"", "[1] == 1", "[1] < [2]", "[1, x]", "[1, 2.0]",
+                "intseq:[true]", "intseq:intseq:[]", "[1", "-[1]")) {
             assertThrows(FormatException.class, () -> parse(text),
                          () -> "Expression '%s' should not be typeable".formatted(text));
         }

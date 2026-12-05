@@ -32,7 +32,10 @@ import org.eclipse.jdt.annotation.Nullable;
 
 import nl.utwente.groove.algebra.Signature.OpValue;
 import nl.utwente.groove.algebra.syntax.ExprTreeParser;
+import nl.utwente.groove.annotation.BoolSeq;
 import nl.utwente.groove.annotation.IntSeq;
+import nl.utwente.groove.annotation.RealSeq;
+import nl.utwente.groove.annotation.StringSeq;
 import nl.utwente.groove.annotation.Syntax;
 import nl.utwente.groove.annotation.ToolTipBody;
 import nl.utwente.groove.annotation.ToolTipHeader;
@@ -213,6 +216,72 @@ public enum Sort {
         @Override
         public Constant getDefaultValue() {
             return IntSeqSignature.EMPTY;
+        }
+
+        @Override
+        public Constant createValidConstant(String symbol) throws FormatException {
+            return createSeqConstant(symbol);
+        }
+
+        @Override
+        public boolean denotesValidValue(String symbol) {
+            return denotesSeq(symbol);
+        }
+    },
+    /** Sort of the sequences of reals. */
+    @Syntax("LSQUARE.elems.RSQUARE")
+    @ToolTipHeader("Real sequence literal")
+    @ToolTipBody("Representation of a REALSEQ constant.")
+    @ToolTipPars("comma-separated list of REAL literals, which may be empty")
+    REALSEQ(Keywords.REALSEQ, RealSeqSignature.class, EnumSet.allOf(RealSeqSignature.Op.class),
+        Keywords.NARS, REAL) {
+        @Override
+        public Constant getDefaultValue() {
+            return RealSeqSignature.EMPTY;
+        }
+
+        @Override
+        public Constant createValidConstant(String symbol) throws FormatException {
+            return createSeqConstant(symbol);
+        }
+
+        @Override
+        public boolean denotesValidValue(String symbol) {
+            return denotesSeq(symbol);
+        }
+    },
+    /** Sort of the sequences of strings. */
+    @Syntax("LSQUARE.elems.RSQUARE")
+    @ToolTipHeader("String sequence literal")
+    @ToolTipBody("Representation of a STRINGSEQ constant.")
+    @ToolTipPars("comma-separated list of STRING literals, which may be empty")
+    STRINGSEQ(Keywords.STRINGSEQ, StringSeqSignature.class,
+        EnumSet.allOf(StringSeqSignature.Op.class), Keywords.NASS, STRING) {
+        @Override
+        public Constant getDefaultValue() {
+            return StringSeqSignature.EMPTY;
+        }
+
+        @Override
+        public Constant createValidConstant(String symbol) throws FormatException {
+            return createSeqConstant(symbol);
+        }
+
+        @Override
+        public boolean denotesValidValue(String symbol) {
+            return denotesSeq(symbol);
+        }
+    },
+    /** Sort of the sequences of booleans. */
+    @Syntax("LSQUARE.elems.RSQUARE")
+    @ToolTipHeader("Boolean sequence literal")
+    @ToolTipBody("Representation of a BOOLSEQ constant.")
+    @ToolTipPars("comma-separated list of BOOL literals, which may be empty")
+    BOOLSEQ(Keywords.BOOLSEQ, BoolSeqSignature.class, EnumSet.allOf(BoolSeqSignature.Op.class),
+        Keywords.NABS, BOOL) {
+        @Override
+        public Constant getDefaultValue() {
+            return BoolSeqSignature.EMPTY;
         }
 
         @Override
@@ -516,6 +585,9 @@ public enum Sort {
             case REAL -> double.class;
             case STRING -> String.class;
             case INTSEQ -> IntSeq.class;
+            case REALSEQ -> RealSeq.class;
+            case STRINGSEQ -> StringSeq.class;
+            case BOOLSEQ -> BoolSeq.class;
             default -> null;
             }, kind);
             var elementSort = kind.getElementSort();

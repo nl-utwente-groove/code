@@ -18,8 +18,11 @@ package nl.utwente.groove.algebra;
 
 import java.util.List;
 
+import nl.utwente.groove.annotation.BoolSeq;
 import nl.utwente.groove.annotation.IntSeq;
+import nl.utwente.groove.annotation.RealSeq;
 import nl.utwente.groove.annotation.Seq;
+import nl.utwente.groove.annotation.StringSeq;
 import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.Exceptions;
 
@@ -104,6 +107,15 @@ public final class JavaSeqAlgebra<SEQ extends Seq<ELEM>,ELEM>
     static Seq<?> newSeq(Sort sort, List<?> elems) throws ClassCastException {
         return switch (sort) {
         case INTSEQ -> IntSeq.of(elems.stream().mapToInt(e -> (Integer) e).toArray());
+        case REALSEQ -> RealSeq.of(elems.stream().mapToDouble(e -> (Double) e).toArray());
+        case STRINGSEQ -> StringSeq.of(elems.stream().map(e -> (String) e).toArray(String[]::new));
+        case BOOLSEQ -> {
+            var values = new boolean[elems.size()];
+            for (int i = 0; i < values.length; i++) {
+                values[i] = (Boolean) elems.get(i);
+            }
+            yield BoolSeq.of(values);
+        }
         default -> throw Exceptions.unreachable();
         };
     }
@@ -115,11 +127,43 @@ public final class JavaSeqAlgebra<SEQ extends Seq<ELEM>,ELEM>
     static boolean isSeq(Sort sort, Object value) {
         return switch (sort) {
         case INTSEQ -> value instanceof IntSeq;
+        case REALSEQ -> value instanceof RealSeq;
+        case STRINGSEQ -> value instanceof StringSeq;
+        case BOOLSEQ -> value instanceof BoolSeq;
         default -> throw Exceptions.unreachable();
         };
+    }
+
+    /**
+     * Compares two elements with the tolerance of {@code ==} on reals,
+     * if this is the algebra of the sequences of reals.
+     */
+    @Override
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    protected boolean sameElem(ELEM e1, ELEM e2) {
+        if (getSort() == Sort.REALSEQ) {
+            return JavaRealAlgebra.approximatelyEquals((Double) e1, (Double) e2);
+        } else {
+            return super.sameElem(e1, e2);
+        }
     }
 
     /** The algebra of the sequences of integers. */
     public static final JavaSeqAlgebra<IntSeq,Integer> INTSEQ
         = new JavaSeqAlgebra<>(Sort.INTSEQ, IntSeq.class);
+
+    /** The algebra of the sequences of reals. */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    public static final JavaSeqAlgebra<RealSeq,Double> REALSEQ
+        = new JavaSeqAlgebra<>(Sort.REALSEQ, RealSeq.class);
+
+    /** The algebra of the sequences of strings. */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    public static final JavaSeqAlgebra<StringSeq,String> STRINGSEQ
+        = new JavaSeqAlgebra<>(Sort.STRINGSEQ, StringSeq.class);
+
+    /** The algebra of the sequences of booleans. */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    public static final JavaSeqAlgebra<BoolSeq,Boolean> BOOLSEQ
+        = new JavaSeqAlgebra<>(Sort.BOOLSEQ, BoolSeq.class);
 }

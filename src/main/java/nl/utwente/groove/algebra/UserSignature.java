@@ -836,7 +836,8 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
                     .getErrors()
                     .add(new FormatError(Severity.WARNING,
                         "User operation '%s' in %s hides the built-in operation of that name on sequences"
-                            + " in a call with arguments of unknown sort; write '%s:%s' for the built-in one",
+                            + " in a call with arguments of unknown sort; write a sort prefix,"
+                            + " such as '%s:%s', for the built-in one",
                         op.getName(), describeSource(impl), seqSort.getName(), op.getName()));
             }
         }

@@ -16,7 +16,7 @@
         </edge>
         <edge from="b" to="b">
             <attr name="label">
-                <string>let:xs = []</string>
+                <string>let:xs = intseq:[]</string>
             </attr>
         </edge>
         <edge from="b" to="b">

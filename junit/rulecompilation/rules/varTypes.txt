@@ -1,6 +1,6 @@
 == rule creatorVarNarrowed
 errors:
-  - Invalid edge types B--c-->B, B--b-->B for creator variable ?x
+  - Invalid edge types B--b-->B, B--c-->B for creator variable ?x
 == rule varInParentOnly
 signature: ()
 hidden: []

@@ -83,12 +83,31 @@ public abstract sealed class AbstractSeqAlgebra<SEQ,ELEM,INT>
 
     @Override
     public Boolean eq(SEQ arg0, SEQ arg1) {
-        return arg0.equals(arg1);
+        int length = lengthOf(arg0);
+        if (length != lengthOf(arg1)) {
+            return false;
+        }
+        for (int i = 0; i < length; i++) {
+            if (!sameElem(elemOf(arg0, i), elemOf(arg1, i))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     @Override
     public Boolean neq(SEQ arg0, SEQ arg1) {
-        return !arg0.equals(arg1);
+        return !eq(arg0, arg1);
+    }
+
+    /**
+     * Tests if two elements are equal in the sense of {@code ==} on the element sort.
+     * This is used for {@link #eq(Object, Object)}; it is equality of the representations
+     * unless that differs from {@code ==}, as it does for reals.
+     */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    protected boolean sameElem(ELEM e1, ELEM e2) {
+        return e1.equals(e2);
     }
 
     /** Returns the number of elements of a sequence. */

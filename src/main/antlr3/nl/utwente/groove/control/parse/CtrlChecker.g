@@ -195,6 +195,9 @@ type
   | INT -> INT
   | REAL -> REAL
   | INTSEQ -> INTSEQ
+  | REALSEQ -> REALSEQ
+  | STRINGSEQ -> STRINGSEQ
+  | BOOLSEQ -> BOOLSEQ
   | ^(USER ID) -> ^(USER ID)
   | USER -> USER
   ;
@@ -214,7 +217,7 @@ arg
 
 literal
   : TRUE | FALSE | STRING_LIT | INT_LIT | REAL_LIT
-  | ^(LSQUARE (MINUS? INT_LIT)* RSQUARE)
+  | ^(LSQUARE (MINUS? (INT_LIT | REAL_LIT) | STRING_LIT | TRUE | FALSE)* RSQUARE)
   ;
 
 

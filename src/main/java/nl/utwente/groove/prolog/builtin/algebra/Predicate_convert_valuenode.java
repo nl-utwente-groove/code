@@ -31,7 +31,8 @@ import gnu.prolog.vm.Environment;
 import gnu.prolog.vm.Interpreter;
 import gnu.prolog.vm.PrologException;
 import nl.utwente.groove.algebra.Algebra;
-import nl.utwente.groove.annotation.IntSeq;
+import nl.utwente.groove.algebra.Sort;
+import nl.utwente.groove.annotation.Seq;
 import nl.utwente.groove.grammar.host.ValueNode;
 
 /**
@@ -45,38 +46,51 @@ public class Predicate_convert_valuenode extends AlgebraPrologCode {
         try {
             ValueNode node = getValueNode(args[0]);
 
-            Term result;
             Algebra<?> alg = node.getAlgebra();
             Object value = alg.toJavaValue(node.getValue());
-            switch (alg.getSort()) {
-            case BOOL:
-                result = new JavaObjectTerm(value);
-                break;
-            case INT:
-                result = IntegerTerm.get((Integer) value);
-                break;
-            case REAL:
-                result = new FloatTerm((Double) value);
-                break;
-            case STRING:
-                result = AtomTerm.get((String) value);
-                break;
-            case INTSEQ:
-                IntSeq seq = (IntSeq) value;
-                List<Term> elems = new ArrayList<>();
-                for (int i = 0; i < seq.size(); i++) {
-                    elems.add(IntegerTerm.get(seq.value(i)));
-                }
-                result = CompoundTerm.getList(elems);
-                break;
-            default:
-                result = null;
-                assert false;
-            }
+            Term result = toTerm(alg.getSort(), value);
             return interpreter.unify(args[1], result);
         } catch (Exception e) {
             return FAIL;
         }
+    }
+
+    /**
+     * Converts the Java value of a given sort to a Prolog term.
+     * The value of a sequence sort becomes a list of the terms of its elements.
+     */
+    private static Term toTerm(Sort sort, Object value) {
+        Term result;
+        switch (sort) {
+        case BOOL:
+            result = new JavaObjectTerm(value);
+            break;
+        case INT:
+            result = IntegerTerm.get((Integer) value);
+            break;
+        case REAL:
+            result = new FloatTerm((Double) value);
+            break;
+        case STRING:
+            result = AtomTerm.get((String) value);
+            break;
+        case INTSEQ:
+        case REALSEQ:
+        case STRINGSEQ:
+        case BOOLSEQ:
+            Seq<?> seq = (Seq<?>) value;
+            Sort elementSort = sort.getElementSort();
+            List<Term> elems = new ArrayList<>();
+            for (int i = 0; i < seq.size(); i++) {
+                elems.add(toTerm(elementSort, seq.value(i)));
+            }
+            result = CompoundTerm.getList(elems);
+            break;
+        default:
+            result = null;
+            assert false;
+        }
+        return result;
     }
 
     @Override

@@ -41,6 +41,12 @@ public class Keywords {
      */
     @Reserved
     public static final String BOOL = "bool";
+    /** The type of sequences of booleans.
+     * @see Sort#BOOLSEQ
+     * @see AspectKind#BOOLSEQ
+     */
+    @Reserved
+    public static final String BOOLSEQ = "boolseq";
     /**
      * Boolean value for "false"
      * @see Sort#BOOL
@@ -68,6 +74,10 @@ public class Keywords {
     @Reserved
     public static final String NAB = "NaB";
 
+    /** Error value denotation of {@link Sort#BOOLSEQ}. */
+    @Reserved
+    public static final String NABS = "NaBS";
+
     /** Error value denotation of {@link Sort#INT}. */
     @Reserved
     public static final String NAI = "NaI";
@@ -80,9 +90,17 @@ public class Keywords {
     @Reserved
     public static final String NAR = "NaR";
 
+    /** Error value denotation of {@link Sort#REALSEQ}. */
+    @Reserved
+    public static final String NARS = "NaRS";
+
     /** Error value denotation of {@link Sort#STRING}. */
     @Reserved
     public static final String NAS = "NaS";
+
+    /** Error value denotation of {@link Sort#STRINGSEQ}. */
+    @Reserved
+    public static final String NASS = "NaSS";
 
     /** Error value denotation of {@link Sort#USER}. */
     @Reserved
@@ -114,6 +132,12 @@ public class Keywords {
      */
     @Reserved
     public static final String REAL = "real";
+    /** The type of sequences of reals.
+     * @see Sort#REALSEQ
+     * @see AspectKind#REALSEQ
+     */
+    @Reserved
+    public static final String REALSEQ = "realseq";
     /**
      * The self keyword in attribute expressions.
      * @see ContentKind#NODE_NAME
@@ -126,6 +150,12 @@ public class Keywords {
      */
     @Reserved
     public static final String STRING = "string";
+    /** The type of sequences of strings.
+     * @see Sort#STRINGSEQ
+     * @see AspectKind#STRINGSEQ
+     */
+    @Reserved
+    public static final String STRINGSEQ = "stringseq";
     /**
      * Boolean value for "true"
      * @see Sort#BOOL

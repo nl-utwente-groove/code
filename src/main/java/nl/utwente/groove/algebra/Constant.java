@@ -272,7 +272,7 @@ public final class Constant extends Expression {
         case REAL -> getRealRepr();
         case STRING -> getStringRepr();
         case USER -> getUserRepr();
-        case INTSEQ -> getSeqRepr();
+        case INTSEQ, REALSEQ, STRINGSEQ, BOOLSEQ -> getSeqRepr();
         };
     }
 
@@ -283,7 +283,7 @@ public final class Constant extends Expression {
             this.symbol = result = switch (getSort()) {
             case STRING -> StringHandler.toQuoted(getStringRepr(), '"');
             case USER -> getUserRepr().toDisplayString();
-            case INTSEQ -> getSeqRepr()
+            case INTSEQ, REALSEQ, STRINGSEQ, BOOLSEQ -> getSeqRepr()
                 .stream()
                 .map(Constant::getSymbol)
                 .collect(Collectors

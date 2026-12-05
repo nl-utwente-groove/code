@@ -43,6 +43,12 @@ public enum CtrlType {
     STRING(Sort.STRING),
     /** Integer sequence type. */
     INTSEQ(Sort.INTSEQ),
+    /** Real number sequence type. */
+    REALSEQ(Sort.REALSEQ),
+    /** String sequence type. */
+    STRINGSEQ(Sort.STRINGSEQ),
+    /** Boolean sequence type. */
+    BOOLSEQ(Sort.BOOLSEQ),
     /** User-defined type. */
     USER(Sort.USER);
 

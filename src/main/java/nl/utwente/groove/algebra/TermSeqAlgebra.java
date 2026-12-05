@@ -131,4 +131,16 @@ public final class TermSeqAlgebra
 
     /** The algebra of the sequences of integers. */
     public static final TermSeqAlgebra INTSEQ = new TermSeqAlgebra(Sort.INTSEQ);
+
+    /** The algebra of the sequences of reals. */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    public static final TermSeqAlgebra REALSEQ = new TermSeqAlgebra(Sort.REALSEQ);
+
+    /** The algebra of the sequences of strings. */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    public static final TermSeqAlgebra STRINGSEQ = new TermSeqAlgebra(Sort.STRINGSEQ);
+
+    /** The algebra of the sequences of booleans. */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    public static final TermSeqAlgebra BOOLSEQ = new TermSeqAlgebra(Sort.BOOLSEQ);
 }

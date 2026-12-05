@@ -17,8 +17,11 @@
 package nl.utwente.groove.algebra;
 
 import nl.utwente.groove.algebra.syntax.Expression;
+import nl.utwente.groove.annotation.BoolSeq;
 import nl.utwente.groove.annotation.IntSeq;
+import nl.utwente.groove.annotation.RealSeq;
 import nl.utwente.groove.annotation.Seq;
+import nl.utwente.groove.annotation.StringSeq;
 import nl.utwente.groove.util.AIGenerated;
 
 /**
@@ -123,4 +126,19 @@ public final class PointSeqAlgebra<SEQ extends Seq<?>>
     /** The algebra of the sequences of integers. */
     public static final PointSeqAlgebra<IntSeq> INTSEQ
         = new PointSeqAlgebra<>(Sort.INTSEQ, IntSeq.of());
+
+    /** The algebra of the sequences of reals. */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    public static final PointSeqAlgebra<RealSeq> REALSEQ
+        = new PointSeqAlgebra<>(Sort.REALSEQ, RealSeq.of());
+
+    /** The algebra of the sequences of strings. */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    public static final PointSeqAlgebra<StringSeq> STRINGSEQ
+        = new PointSeqAlgebra<>(Sort.STRINGSEQ, StringSeq.of());
+
+    /** The algebra of the sequences of booleans. */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    public static final PointSeqAlgebra<BoolSeq> BOOLSEQ
+        = new PointSeqAlgebra<>(Sort.BOOLSEQ, BoolSeq.of());
 }

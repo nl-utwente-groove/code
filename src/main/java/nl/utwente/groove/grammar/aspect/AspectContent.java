@@ -239,6 +239,18 @@ public sealed interface AspectContent
          */
         INTSEQ(Sort.INTSEQ),
         /**
+         * Real number sequence constant or operation, used in a typed value aspect.
+         */
+        REALSEQ(Sort.REALSEQ),
+        /**
+         * String sequence constant or operation, used in a typed value aspect.
+         */
+        STRINGSEQ(Sort.STRINGSEQ),
+        /**
+         * Boolean sequence constant or operation, used in a typed value aspect.
+         */
+        BOOLSEQ(Sort.BOOLSEQ),
+        /**
          * User-defined operation, used in a typed value aspect.
          */
         USER(Sort.USER),

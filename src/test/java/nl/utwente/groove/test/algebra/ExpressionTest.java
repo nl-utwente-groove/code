@@ -86,6 +86,9 @@ public class ExpressionTest {
         testOperators(Sort.STRING);
         testOperators(Sort.BOOL);
         testOperators(Sort.INTSEQ);
+        testOperators(Sort.REALSEQ);
+        testOperators(Sort.STRINGSEQ);
+        testOperators(Sort.BOOLSEQ);
 
         assertEquals(parse("x == 2"), parse("x=2", true));
     }
@@ -132,6 +135,9 @@ public class ExpressionTest {
                 case REAL -> this.realOperands[i];
                 case STRING -> this.stringOperands[i];
                 case INTSEQ -> this.intSeqOperands[i];
+                case REALSEQ -> this.realSeqOperands[i];
+                case STRINGSEQ -> this.stringSeqOperands[i];
+                case BOOLSEQ -> this.boolSeqOperands[i];
                 case USER -> throw Exceptions.unreachable();
                 };
                 args.add(arg);
@@ -246,4 +252,7 @@ public class ExpressionTest {
     private final String[] stringOperands = {"\"1\"", "\"2\"", "\"3\""};
     private final String[] boolOperands = {"true", "false", "true"};
     private final String[] intSeqOperands = {"[1, 2]", "[3]", "[-1]"};
+    private final String[] realSeqOperands = {"[1.5, -2.0]", "[3.0]", "[-1.0]"};
+    private final String[] stringSeqOperands = {"[\"a\", \"b\"]", "[\"c\"]", "[\"d\"]"};
+    private final String[] boolSeqOperands = {"[true, false]", "[false]", "[true]"};
 }

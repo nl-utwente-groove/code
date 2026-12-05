@@ -16,6 +16,7 @@
  */
 package nl.utwente.groove.algebra;
 
+import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.List;
@@ -102,6 +103,32 @@ public final class BigSeqAlgebra<ELEM> extends AbstractSeqAlgebra<ValueSeq,ELEM,
         return AlgebraFamily.BIG;
     }
 
+    /**
+     * Compares two elements with the tolerance of {@code ==} on reals,
+     * if this is the algebra of the sequences of reals.
+     */
+    @Override
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    protected boolean sameElem(ELEM e1, ELEM e2) {
+        if (getSort() == Sort.REALSEQ) {
+            return BigRealAlgebra.approximatelyEquals((BigDecimal) e1, (BigDecimal) e2);
+        } else {
+            return super.sameElem(e1, e2);
+        }
+    }
+
     /** The algebra of the sequences of integers. */
     public static final BigSeqAlgebra<BigInteger> INTSEQ = new BigSeqAlgebra<>(Sort.INTSEQ);
+
+    /** The algebra of the sequences of reals. */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    public static final BigSeqAlgebra<BigDecimal> REALSEQ = new BigSeqAlgebra<>(Sort.REALSEQ);
+
+    /** The algebra of the sequences of strings. */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    public static final BigSeqAlgebra<String> STRINGSEQ = new BigSeqAlgebra<>(Sort.STRINGSEQ);
+
+    /** The algebra of the sequences of booleans. */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    public static final BigSeqAlgebra<Boolean> BOOLSEQ = new BigSeqAlgebra<>(Sort.BOOLSEQ);
 }
