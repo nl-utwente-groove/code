@@ -202,6 +202,15 @@ public class RuleApplicationTest extends TestCase {
         test("sums");
     }
 
+    /** Tests the operators on sequence values (gh #942), in the two algebra families
+     * that compute with them. */
+    @Test
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public void testSequences() {
+        test("sequences");
+        test("sequences", AlgebraFamily.BIG);
+    }
+
     /** Tests the working of enumerators:
      * as existential choice, under a universal quantifier, and as membership test. */
     @Test
@@ -292,6 +301,24 @@ public class RuleApplicationTest extends TestCase {
     private void test(String grammarName) {
         try {
             this.grammar = Groove.loadGrammar(INPUT_DIR + "/" + grammarName);
+            this.oracle = this.grammar.getProperties().getValueOracle();
+            for (QualName ruleName : this.grammar.getNames(RULE)) {
+                test(ruleName);
+            }
+        } catch (FormatException | IOException e) {
+            Assert.fail(e.getMessage());
+        }
+    }
+
+    /** Tests all rules of a named grammar under a given algebra family,
+     * in place of the one in the grammar properties. */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private void test(String grammarName, AlgebraFamily family) {
+        try {
+            this.grammar = Groove.loadGrammar(INPUT_DIR + "/" + grammarName);
+            var properties = this.grammar.getProperties().clone();
+            properties.setAlgebraFamily(family);
+            this.grammar.setProperties(properties);
             this.oracle = this.grammar.getProperties().getValueOracle();
             for (QualName ruleName : this.grammar.getNames(RULE)) {
                 test(ruleName);

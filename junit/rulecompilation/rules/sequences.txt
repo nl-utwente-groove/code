@@ -1,0 +1,62 @@
+== rule count
+signature: ()
+hidden: []
+anchor: [n0:Buf, x1:int, x2:int, n0--n-->x2]
+Existential count [non-positive]
+  root: nodes [] edges []
+  lhs: nodes [n0:Buf, x1:int, x2:int, p3:intseq:size(intseq), x4:intseq] edges [n0--n-->x2, n0--xs-->x4]
+  rhs: nodes [n0:Buf, x1:int, x2:int, p3:intseq:size(intseq), x4:intseq] edges [n0--n-->x1, n0--xs-->x4]
+== rule fresh
+signature: ()
+hidden: []
+anchor: [n0:Buf, intseq:[7, 8]:intseq, int:2:int]
+Existential fresh [non-positive]
+  root: nodes [] edges []
+  lhs: nodes [n0:Buf, intseq:[7, 8]:intseq, int:2:int, x4:intseq, p5:intseq:size(intseq), x6:int, int:0:int, p8:int:eq(int,int), bool:true:bool] edges [n0--xs-->x4]
+  rhs: nodes [n0:Buf, n1:Buf, intseq:[7, 8]:intseq, int:2:int, x4:intseq, p5:intseq:size(intseq), x6:int, int:0:int, p8:int:eq(int,int), bool:true:bool] edges [n0--hit-->n0, n0--xs-->x4, n1--hit-->n1, n1--n-->int:2, n1--xs-->intseq:[7, 8]]
+  Negated fresh-[]-lhs:!(n0--hit-->n0) [non-positive]
+    root: nodes [n0:Buf] edges []
+    lhs: nodes [n0:Buf] edges [n0--hit-->n0]
+== rule head
+signature: ()
+hidden: []
+anchor: [n0:Buf, x8:int, x9:int, n0--n-->x9]
+Existential head [non-positive]
+  root: nodes [] edges []
+  lhs: nodes [n0:Buf, x1:intseq, p2:intseq:size(intseq), x3:int, int:1:int, p5:int:sub(int,int), x6:int, p7:intseq:at(intseq,int), x8:int, x9:int, int:0:int, p11:intseq:at(intseq,int), x12:int, int:1:int, p14:int:eq(int,int), bool:true:bool] edges [n0--n-->x9, n0--xs-->x1]
+  rhs: nodes [n0:Buf, x1:intseq, p2:intseq:size(intseq), x3:int, int:1:int, p5:int:sub(int,int), x6:int, p7:intseq:at(intseq,int), x8:int, x9:int, int:0:int, p11:intseq:at(intseq,int), x12:int, int:1:int, p14:int:eq(int,int), bool:true:bool] edges [n0--n-->x8, n0--xs-->x1]
+== rule lit
+signature: ()
+hidden: []
+anchor: [n0:Buf]
+Existential lit [non-positive]
+  root: nodes [] edges []
+  lhs: nodes [n0:Buf, intseq:[1, 2]:intseq] edges [n0--xs-->intseq:[1, 2]]
+  rhs: nodes [n0:Buf, intseq:[1, 2]:intseq] edges [n0--hit-->n0, n0--xs-->intseq:[1, 2]]
+  Negated lit-[]-lhs:!(n0--hit-->n0) [non-positive]
+    root: nodes [n0:Buf] edges []
+    lhs: nodes [n0:Buf] edges [n0--hit-->n0]
+== rule push
+signature: ()
+hidden: []
+anchor: [n0:Buf, x1:intseq, x5:intseq, n0--xs-->x1]
+Existential push [non-positive]
+  root: nodes [] edges []
+  lhs: nodes [n0:Buf, x1:intseq, p2:intseq:size(intseq), x3:int, p4:intseq:append(intseq,int), x5:intseq, p6:intseq:size(intseq), x7:int, int:4:int, p9:int:lt(int,int), bool:true:bool] edges [n0--xs-->x1]
+  rhs: nodes [n0:Buf, x1:intseq, p2:intseq:size(intseq), x3:int, p4:intseq:append(intseq,int), x5:intseq, p6:intseq:size(intseq), x7:int, int:4:int, p9:int:lt(int,int), bool:true:bool] edges [n0--xs-->x5]
+== rule same
+signature: ()
+hidden: []
+anchor: [n0:Buf, x1:intseq, x7:intseq, n0--xs-->x1]
+Existential same [non-positive]
+  root: nodes [] edges []
+  lhs: nodes [n0:Buf, x1:intseq, intseq:[3]:intseq, p3:intseq:concat(intseq,intseq), x4:intseq, intseq:[]:intseq, p6:intseq:concat(intseq,intseq), x7:intseq, intseq:[1, 2]:intseq, p9:intseq:eq(intseq,intseq), bool:true:bool] edges [n0--xs-->x1]
+  rhs: nodes [n0:Buf, x1:intseq, intseq:[3]:intseq, p3:intseq:concat(intseq,intseq), x4:intseq, intseq:[]:intseq, p6:intseq:concat(intseq,intseq), x7:intseq, intseq:[1, 2]:intseq, p9:intseq:eq(intseq,intseq), bool:true:bool] edges [n0--xs-->x7]
+== rule swap
+signature: ()
+hidden: []
+anchor: [n0:Buf, x1:intseq, x13:intseq, n0--xs-->x1]
+Existential swap [non-positive]
+  root: nodes [] edges []
+  lhs: nodes [n0:Buf, x1:intseq, int:0:int, int:1:int, p4:intseq:at(intseq,int), x5:int, p6:intseq:replace(intseq,int,int), x7:intseq, int:1:int, int:0:int, p10:intseq:at(intseq,int), x11:int, p12:intseq:replace(intseq,int,int), x13:intseq, p14:intseq:size(intseq), x15:int, int:2:int, p17:int:ge(int,int), bool:true:bool] edges [n0--xs-->x1]
+  rhs: nodes [n0:Buf, x1:intseq, int:0:int, int:1:int, p4:intseq:at(intseq,int), x5:int, p6:intseq:replace(intseq,int,int), x7:intseq, int:1:int, int:0:int, p10:intseq:at(intseq,int), x11:int, p12:intseq:replace(intseq,int,int), x13:intseq, p14:intseq:size(intseq), x15:int, int:2:int, p17:int:ge(int,int), bool:true:bool] edges [n0--xs-->x13]
