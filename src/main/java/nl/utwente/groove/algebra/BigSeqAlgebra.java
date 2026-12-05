@@ -99,6 +99,19 @@ public final class BigSeqAlgebra<ELEM> extends AbstractSeqAlgebra<ValueSeq,ELEM,
     }
 
     @Override
+    public Object toJavaValueExact(Object value) throws IllegalArgumentException {
+        if (value instanceof ValueSeq seq) {
+            var elementAlgebra = getElementAlgebra();
+            return JavaSeqAlgebra
+                .newSeq(getSort(),
+                        seq.getElems().stream().map(elementAlgebra::toJavaValueExact).toList());
+        } else {
+            assert value instanceof ErrorValue;
+            return value;
+        }
+    }
+
+    @Override
     public AlgebraFamily getFamily() {
         return AlgebraFamily.BIG;
     }

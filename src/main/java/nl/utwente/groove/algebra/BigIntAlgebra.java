@@ -24,6 +24,8 @@ import java.util.Set;
 import org.eclipse.jdt.annotation.Nullable;
 
 import nl.utwente.groove.algebra.syntax.Expression;
+import nl.utwente.groove.util.AIGenerated;
+import nl.utwente.groove.util.Exceptions;
 
 /**
  * Integer algebra based on the java type {@link Integer}.
@@ -192,6 +194,15 @@ public final class BigIntAlgebra extends IntAlgebra<BigInteger,BigDecimal,Boolea
             assert value instanceof ErrorValue;
             return value;
         }
+    }
+
+    @Override
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public Object toJavaValueExact(Object value) throws IllegalArgumentException {
+        if (value instanceof BigInteger bigInt && bigInt.bitLength() >= Integer.SIZE) {
+            throw Exceptions.illegalArg("Integer %s is out of the range of a Java int", bigInt);
+        }
+        return toJavaValue(value);
     }
 
     @Override

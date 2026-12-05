@@ -17,6 +17,7 @@
 package nl.utwente.groove.algebra;
 
 import nl.utwente.groove.algebra.syntax.Expression;
+import nl.utwente.groove.util.AIGenerated;
 
 /**
  * Interface of an algebra (a class implementing a {@link Signature}).
@@ -91,6 +92,21 @@ public interface Algebra<T> extends Signature {
      */
     default Object toJavaValue(Object value) {
         return value;
+    }
+
+    /**
+     * Converts a given algebra value to the corresponding Java algebra value,
+     * if there is one that stands for the same value.
+     * This differs from {@link #toJavaValue(Object)} for an algebra with values that
+     * are out of the range of the Java type: there that method yields
+     * another value, and this one fails.
+     * A loss of precision within the range of the Java type is not a failure.
+     * @param value a value from this algebra; must satisfy {@link #isValue(Object)}
+     * @throws IllegalArgumentException if the value is out of the range of the Java type
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    default Object toJavaValueExact(Object value) throws IllegalArgumentException {
+        return toJavaValue(value);
     }
 
     /**
