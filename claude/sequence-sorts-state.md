@@ -13,14 +13,16 @@ where it stands and what slice B1 settled. Start B2 from here.
   the branch in part; it is not merged into master and not pushed.
 - Slice B1 of gh #942, the sort `intseq` in all four algebra families, is on branch
   `intseq-sort`, off `sequence-sorts`, in two commits: the sort, and the fixture
-  grammar with its tests. Awaiting review, not pushed. The issue is open and has no
+  grammar with its tests; a third one has the warning for a user operation that hides
+  a sequence operator. Awaiting review, not pushed. The issue is open and has no
   comments.
 - Gates on B1: suite with slow tests, without GUI tests, 1089 run, no failures, 2
   skips (`GrammarsTest`, worktree); `GrammarsTest` against the corpus
   (`groove.grammars.dir`, `groove.samples.dir`) passes; whole-project null check 13
-  warnings, the baseline; yFiles backend 74 run, 6 Robot skips. The GUI tests were
-  not run: they need Arend's go-ahead while he is at the machine, which was asked for
-  at the end of the session.
+  warnings, the baseline; yFiles backend 74 run, 6 Robot skips; GUI tests 23 in 8
+  classes, no failures. After the commit with the warning, which is outside `gui/` and
+  off the exploration path: default suite 1051 run, no failures, 2 skips; `GrammarsTest`
+  against the corpus; null check of the touched files.
 
 ## B1 as built
 
@@ -67,21 +69,36 @@ the sequence sort.
   (351 states, 1851 transitions; 3 under the point family). The fixture is generated:
   its graphs were written by a script, not drawn, and have a grid layout.
 
-**Decisions taken while building, for Arend to confirm:**
+**Decisions taken while building.** Arend answered the first two on 2026-12-05; the
+others he has seen and not commented on.
 
-- **A user operator hides the built-in sequence operators of its name.**
+- **A user operator hides the built-in sequence operators of its name, with a
+  warning.**
   `SequenceTailTest.testUnsortedArguments` failed on `append(p,c)`, a user operation
   on fields of unknown sort, which got a second typing through the new `append`. The
   call keeps its user typing; `intseq:append(p, c)` asks for the built-in one. Where
   the sorts of the arguments are known they decide as before. This is in
   `ExprTree.toCallExprs`, and is the same idea as the element reading of B3. The test
-  passes unmodified.
+  passes unmodified. Arend: such a user operator should receive at least a warning.
+  Built: `UserSignature.addOperator` adds a warning to the result of the check of the
+  user classes for an operation that has the name of an operator of a sequence sort,
+  naming the prefixed form of the built-in one. It is per operation and not per call:
+  the typing of a call (`toCallExprs`) can only throw, it has no channel for a warning.
 - **`[]` in control.** Typed by its context like everywhere, and with one sequence
   sort that always works. Arguments are parsed before the signature of the call is
   known (`CtrlHelper.checkInArg`), and control has no sort prefix, so with a second
-  sequence sort a bare `[]` as an argument becomes "does not have a unique type". To
-  be solved in B2: type the argument against the formal parameter, or accept
-  `intseq:[]` in control.
+  sequence sort a bare `[]` as an argument becomes "does not have a unique type".
+  Arend: a sort prefix in control is the way to go. To be built in B2, where the
+  second sequence sort makes the case arise and testable: an alternative of `in_arg`
+  in `Ctrl.g` for a sort keyword, `COLON` and an argument (the keywords and `COLON`
+  are tokens already, and the text of an argument goes to `ExprTreeParser`, which
+  knows prefixes), the same in `CtrlChecker.g`, a help entry, a case in
+  `ProgramBuildTest`. On any input argument, not on literals only, as in rules. Typing
+  a bare `[]` against the formal parameter can come on top later, as a convenience;
+  it does not reach a `[]` inside an expression, which the prefix does. Also for B2:
+  the printed form of an empty sequence is `[]` whatever its sort, so a form that has
+  to parse back needs the prefix once there are more sequence sorts
+  (`ExpressionTest`, the labels of calls).
 - **No `ite` and no `toString` on sequences**: neither is in the plan.
 - **Ecore export** refuses a sequence attribute; `user` attributes still run into the
   assertion in `defaultTypeName`.
