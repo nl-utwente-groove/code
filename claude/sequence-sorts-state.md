@@ -240,9 +240,18 @@ is on master and the grammar needs phase A.
 
 ## Next
 
-1. Before B3, to be decided by Arend: user operations under the point, big and term
-   families (see the end of "B1 as built"), without which B3 and phase C hold for the
-   default family only.
+1. **User operations under all four algebra families.** Decided by Arend on
+   2026-12-05: user operations are to be supported under every family, and B3 goes
+   ahead on that understanding. It is not built: today the `userOperations` property
+   check and the algebra setting of an exploration reject every family but the
+   default one (gh #937), `AlgebraFamily` registers `UserAlgebra` for the default
+   and the term family only, and that instance computes with Java values in both.
+   What each family takes is at the end of "B1 as built": a point value of sort
+   `user` and results without invocation (point); conversion of the arguments to
+   Java values and of the results back, with the error value for what does not fit
+   (big); a term per application (term). A slice of its own, on a branch of its own
+   off `realseq-stringseq-boolseq-sorts`, before B3; the tests of gh #937 that pin
+   the rejections go with it, and the manual says the default family only.
 2. B3, user operations with sequence types in any position (plan, section 4). The
    element reading of a tail argument is in `ExprTree.toCallExprs`, next to the
    hiding of sequence operators by a user operator.
