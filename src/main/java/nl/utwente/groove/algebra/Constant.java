@@ -76,7 +76,7 @@ public final class Constant extends Expression {
         super(true);
         this.sort = Sort.REAL;
         var symbol = value.toString();
-        if (value.stripTrailingZeros().scale() <= 0) {
+        if (value.scale() <= 0) {
             symbol += StringHandler.PERIOD;
         }
         this.symbol = symbol;
