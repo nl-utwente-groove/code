@@ -25,7 +25,7 @@ Gates on a trial merge of master into the branch tip (detached, thrown away agai
 | Suite with slow tests, without GUI tests | 1067 run, 1 failure, 2 skips (`GrammarsTest`, worktree) |
 | Null check, whole project | 13 warnings, the baseline |
 | yFiles backend | 74 run, 6 Robot skips |
-| GUI tests | not run; last run for slice A2 |
+| GUI tests | not run on the trial merge; run on the branch on 2026-12-04, at 660cfb869: 23 in 8 classes, no failures |
 
 **The failure is master's.** `ImagerTest.testUnavailableBackend` fails on plain master
 at ba3e99951 too (1033 run, 1 failure), and passes when the class runs alone. The
@@ -35,9 +35,9 @@ and that view holds a user value whose classes the imager's grammar has unloaded
 `AlgebraFamily.getOperation` returns null and `compute` dereferences it. The view is
 the preview canvas of `UserDisplayViewTest`. On the branch alone the suite is green (1058 run,
 2026-11-25): the display of user values in the imager came with gh #948, on master.
-Not fixed here, as it is not this branch's concern: the fix is on branch
-`imager-stale-view-refresh`, off master (the test detaches its canvases, and a graph
-preview dialog detaches its canvas when closed), awaiting review since 2026-11-30.
+Not fixed here, as it is not this branch's concern: the fix went to master on
+2026-12-04 (the test detaches its canvases, and a graph preview dialog detaches its
+canvas when closed), and reaches this branch with the merge of master.
 
 **Decisions that B1 needs.** Section 7 of the plan says none is needed before phase B.
 That is wrong for three of them:
@@ -60,10 +60,11 @@ Decision 2 (release) decides the grammar version only: 3.13 is the current one s
 A2, so sequences released together with phase A need no new version. Decision 6
 (equality on `realseq`) comes up in B2, 5 in B5, 8 in phase C.
 
-**Open from phase A**, none of it in the way of B1: the review of the branch; the GUI
-tests, not run since A2 although A3 changed what `AspectEdge.toLine` shows; `CHANGES`
-and the web manual. The deviation of A4 from the design note (declared type not in
-`CtrlVar`) is settled: Arend confirmed it on 2026-11-30.
+**Open from phase A**, none of it in the way of B1: the review of the branch;
+`CHANGES` and the web manual. The deviation of A4 from the design note (declared type
+not in `CtrlVar`) is settled: Arend confirmed it on 2026-11-30. The GUI tests, which
+had not been run since A2, were run on 2026-12-04, after the display of a declared
+type was changed to `user<Stack>` (section 9 of the design note).
 
 ## Sample grammar for phase A
 
