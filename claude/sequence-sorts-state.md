@@ -204,9 +204,11 @@ Built on 2026-12-05, the replication by an Opus sub-agent. Three commits on
   and with the corpus (`groove.grammars.dir`, `groove.samples.dir`), 1124 run, no
   failures, no skips; whole-project null check 13 warnings, the baseline; yFiles
   backend 74 run, 6 Robot skips. The second commit was not built on its own. GUI
-  tests (the slice touches `CtrlTokenMaker` and `Look`, a line per sort each): not
-  run when this was written, pending Arend's go-ahead, since they take over the
-  screen.
+  tests (the slice touches `CtrlTokenMaker` and `Look`, a line per sort each): 23 in
+  8 classes. The first run had five timeouts of 60 seconds in `LTSBackgroundGuiTest`
+  (1) and `SimulatorGuiTest` (4), with no exception in the log; a rerun of those two
+  classes passed in seconds. So every class has passed on the final tree, but not in
+  one run, and the cause of the timeouts is not established (the desktop was in use).
 
 ## Sample grammar for phase A
 
