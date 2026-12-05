@@ -33,6 +33,7 @@ import nl.utwente.groove.algebra.Operation;
 import nl.utwente.groove.algebra.Operator;
 import nl.utwente.groove.algebra.Sort;
 import nl.utwente.groove.algebra.syntax.Expression;
+import nl.utwente.groove.annotation.IntSeq;
 import nl.utwente.groove.util.AIGenerated;
 
 /**
@@ -117,6 +118,7 @@ public class OperationTest {
         case INT -> 2;
         case REAL -> 1.5;
         case STRING -> "1";
+        case INTSEQ -> IntSeq.of(1, 2, 3);
         default -> throw new IllegalStateException("unexpected sort " + sort);
         };
         return family.getAlgebra(sort).toValueFromJava(javaValue);

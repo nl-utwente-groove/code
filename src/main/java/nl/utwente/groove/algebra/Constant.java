@@ -20,9 +20,11 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.Arrays;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import org.eclipse.jdt.annotation.NonNull;
 import org.eclipse.jdt.annotation.Nullable;
@@ -30,6 +32,7 @@ import org.eclipse.jdt.annotation.Nullable;
 import nl.utwente.groove.algebra.syntax.CallExpr;
 import nl.utwente.groove.algebra.syntax.Expression;
 import nl.utwente.groove.algebra.syntax.Variable;
+import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.line.Line;
 import nl.utwente.groove.util.parse.OpKind;
 import nl.utwente.groove.util.parse.StringHandler;
@@ -48,6 +51,7 @@ public final class Constant extends Expression {
         this.intRepr = null;
         this.realRepr = null;
         this.userRepr = null;
+        this.seqRepr = null;
     }
 
     /**
@@ -62,6 +66,7 @@ public final class Constant extends Expression {
         this.intRepr = null;
         this.realRepr = null;
         this.userRepr = null;
+        this.seqRepr = null;
     }
 
     /**
@@ -80,6 +85,7 @@ public final class Constant extends Expression {
         this.intRepr = null;
         this.stringRepr = null;
         this.userRepr = null;
+        this.seqRepr = null;
     }
 
     /**
@@ -94,6 +100,7 @@ public final class Constant extends Expression {
         this.stringRepr = null;
         this.realRepr = null;
         this.userRepr = null;
+        this.seqRepr = null;
     }
 
     /**
@@ -109,6 +116,28 @@ public final class Constant extends Expression {
         this.stringRepr = null;
         this.realRepr = null;
         this.userRepr = expr;
+        this.seqRepr = null;
+    }
+
+    /**
+     * Constructs a new constant of a sequence sort from the constants for its elements.
+     * @param sort the sequence sort
+     * @param elems the elements, which are valid constants of the element sort of {@code sort}
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    Constant(Sort sort, List<Constant> elems) {
+        super(true);
+        assert sort.isSequence();
+        assert elems
+            .stream()
+            .allMatch(e -> e.getSort() == sort.getElementSort() && !e.isError());
+        this.sort = sort;
+        this.intRepr = null;
+        this.boolRepr = null;
+        this.stringRepr = null;
+        this.realRepr = null;
+        this.userRepr = null;
+        this.seqRepr = List.copyOf(elems);
     }
 
     /** Constructs a new error constant for a given sort. */
@@ -121,6 +150,7 @@ public final class Constant extends Expression {
         this.stringRepr = null;
         this.realRepr = null;
         this.userRepr = null;
+        this.seqRepr = null;
     }
 
     @Override
@@ -221,6 +251,19 @@ public final class Constant extends Expression {
     /** Internal representation in case this is a {@link Sort#USER} constant. */
     private final CallExpr userRepr;
 
+    /**
+     * Returns the constants for the elements, if this is a constant of a sequence sort.
+     * @see Sort#isSequence()
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public List<Constant> getSeqRepr() {
+        assert getSort().isSequence();
+        return this.seqRepr;
+    }
+
+    /** Internal representation in case this is a constant of a sequence sort. */
+    private final List<Constant> seqRepr;
+
     /** Returns the representational object of this constant. */
     private Object getRepr() {
         return switch (getSort()) {
@@ -229,6 +272,7 @@ public final class Constant extends Expression {
         case REAL -> getRealRepr();
         case STRING -> getStringRepr();
         case USER -> getUserRepr();
+        case INTSEQ -> getSeqRepr();
         };
     }
 
@@ -239,6 +283,11 @@ public final class Constant extends Expression {
             this.symbol = result = switch (getSort()) {
             case STRING -> StringHandler.toQuoted(getStringRepr(), '"');
             case USER -> getUserRepr().toDisplayString();
+            case INTSEQ -> getSeqRepr()
+                .stream()
+                .map(Constant::getSymbol)
+                .collect(Collectors
+                    .joining(Sort.SEQ_SEPARATOR + " ", Sort.SEQ_START, Sort.SEQ_END));
             default -> getRepr().toString();
             };
         }
@@ -306,6 +355,16 @@ public final class Constant extends Expression {
     /** Returns a user constant containing the given constructor and constant arguments. */
     public static Constant instance(Operator op, Constant... args) {
         return new Constant(op, args);
+    }
+
+    /**
+     * Returns a constant of a given sequence sort with given elements.
+     * @param sort the sequence sort
+     * @param elems the elements, which are valid constants of the element sort of {@code sort}
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public static Constant instance(Sort sort, List<Constant> elems) {
+        return new Constant(sort, elems);
     }
 
     /** Returns a (unique) constant representing the error value of a given sort. */

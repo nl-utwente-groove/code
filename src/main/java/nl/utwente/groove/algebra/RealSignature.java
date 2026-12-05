@@ -28,7 +28,7 @@ import java.util.List;
  * @version $Revision$
  */
 public sealed abstract class RealSignature<INT,REAL,BOOL,STRING>
-    implements GSignature<REAL,INT,REAL,BOOL,STRING> permits RealAlgebra {
+    implements GSignature<REAL,Void,INT,REAL,BOOL,STRING> permits RealAlgebra {
     @Override
     public abstract REAL abs(REAL arg);
 

@@ -20,6 +20,7 @@ import java.lang.reflect.Type;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.Collections;
+import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.Map;
@@ -31,6 +32,7 @@ import org.eclipse.jdt.annotation.Nullable;
 
 import nl.utwente.groove.algebra.Signature.OpValue;
 import nl.utwente.groove.algebra.syntax.ExprTreeParser;
+import nl.utwente.groove.annotation.IntSeq;
 import nl.utwente.groove.annotation.Syntax;
 import nl.utwente.groove.annotation.ToolTipBody;
 import nl.utwente.groove.annotation.ToolTipHeader;
@@ -200,16 +202,47 @@ public enum Sort {
                 return denotesError(symbol);
             }
         }
+    },
+    /** Sort of the sequences of integers. */
+    @Syntax("LSQUARE.elems.RSQUARE")
+    @ToolTipHeader("Integer sequence literal")
+    @ToolTipBody("Representation of an INTSEQ constant.")
+    @ToolTipPars("comma-separated list of INT literals, which may be empty")
+    INTSEQ(Keywords.INTSEQ, IntSeqSignature.class, EnumSet.allOf(IntSeqSignature.Op.class),
+        Keywords.NAIS, INT) {
+        @Override
+        public Constant getDefaultValue() {
+            return IntSeqSignature.EMPTY;
+        }
+
+        @Override
+        public Constant createValidConstant(String symbol) throws FormatException {
+            return createSeqConstant(symbol);
+        }
+
+        @Override
+        public boolean denotesValidValue(String symbol) {
+            return denotesSeq(symbol);
+        }
     };
 
-    /** Constructs a sort with a given name. */
+    /** Constructs a sort with a given name, whose values are not sequences. */
     private Sort(String name, Class<? extends Signature> sigClass, Set<? extends OpValue> opValues,
                  String errorSymbol) {
+        this(name, sigClass, opValues, errorSymbol, null);
+    }
+
+    /** Constructs a sort with a given name.
+     * @param elementSort the sort of the elements, if this is a sequence sort, and {@code null} otherwise
+     */
+    private Sort(String name, Class<? extends Signature> sigClass, Set<? extends OpValue> opValues,
+                 String errorSymbol, @Nullable Sort elementSort) {
         assert name != null;
         this.name = name;
         this.sigClass = sigClass;
         this.opValues = opValues;
         this.errorSymbol = errorSymbol;
+        this.elementSort = elementSort;
     }
 
     /** Returns the name of this sort. */
@@ -308,6 +341,74 @@ public enum Sort {
     }
 
     /**
+     * Tests if this is a sequence sort, of which every value is a finite sequence
+     * of values of one other sort (gh #942).
+     * @see #getElementSort()
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public boolean isSequence() {
+        return this.elementSort != null;
+    }
+
+    /**
+     * Returns the sort of the elements of the values of this sort, if this is a sequence sort.
+     * @return the element sort, or {@code null} if this is not a sequence sort
+     * @see #isSequence()
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public @Nullable Sort getElementSort() {
+        return this.elementSort;
+    }
+
+    /** The sort of the elements, if this is a sequence sort. */
+    private final @Nullable Sort elementSort;
+
+    /**
+     * Returns the sort of the sequences of values of this sort.
+     * @return the sequence sort that has this sort as its element sort,
+     * or {@code null} if there is none
+     * @see #getElementSort()
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public @Nullable Sort getSeqSort() {
+        return seqSortMap.get(this);
+    }
+
+    /**
+     * Creates a valid constant of this sequence sort from its symbolic representation,
+     * which is a comma-separated list of constants of the element sort between square brackets.
+     * The symbol is parsed as an expression with this sort as prefix, since the
+     * empty sequence {@code []} has no sort of its own.
+     * @throws FormatException if {@code symbol} does not represent a valid value of this sort
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    Constant createSeqConstant(String symbol) throws FormatException {
+        assert isSequence();
+        if (!symbol.stripLeading().startsWith(SEQ_START)) {
+            throw new FormatException("'%s' does not denote a sequence: it should start with '%s'",
+                symbol, SEQ_START);
+        }
+        return ExprTreeParser.parseExpr(getName() + ":" + symbol, false).toConstant();
+    }
+
+    /** Indicates if a given symbol represents a valid value of this sequence sort.
+     * @see #createSeqConstant(String)
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    boolean denotesSeq(String symbol) {
+        // the scanner asks this for every name it finds, which should not cost an exception
+        if (!symbol.stripLeading().startsWith(SEQ_START)) {
+            return false;
+        }
+        try {
+            createSeqConstant(symbol);
+            return true;
+        } catch (FormatException exc) {
+            return false;
+        }
+    }
+
+    /**
      * Creates a (valid or error) constant of this sort
      * from a given symbolic string representation.
      * @param symbol the symbolic representation; non-{@code null}
@@ -396,6 +497,15 @@ public enum Sort {
     private static Map<String,Sort> sortNameMap = new HashMap<>();
     /** Inverse mapping from Java types to sorts. */
     private static Map<Type,Sort> sortTypeMap = new HashMap<>();
+    /** Mapping from element sorts to the corresponding sequence sorts. */
+    private static Map<Sort,@Nullable Sort> seqSortMap = new EnumMap<>(Sort.class);
+
+    /** The text with which a sequence constant starts. */
+    public static final String SEQ_START = "[";
+    /** The text with which a sequence constant ends. */
+    public static final String SEQ_END = "]";
+    /** The text that separates the elements of a sequence constant. */
+    public static final String SEQ_SEPARATOR = ",";
 
     static {
         for (Sort kind : Sort.values()) {
@@ -405,8 +515,13 @@ public enum Sort {
             case INT -> int.class;
             case REAL -> double.class;
             case STRING -> String.class;
+            case INTSEQ -> IntSeq.class;
             default -> null;
             }, kind);
+            var elementSort = kind.getElementSort();
+            if (elementSort != null) {
+                seqSortMap.put(elementSort, kind);
+            }
         }
     }
 }

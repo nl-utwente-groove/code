@@ -33,7 +33,7 @@ import nl.utwente.groove.algebra.Constant;
 import nl.utwente.groove.algebra.Operator;
 import nl.utwente.groove.algebra.Sort;
 import nl.utwente.groove.algebra.syntax.ExprTree.ExprOp;
-import nl.utwente.groove.util.Exceptions;
+import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.Factory;
 import nl.utwente.groove.util.QualName;
 import nl.utwente.groove.util.parse.FormatError;
@@ -195,13 +195,13 @@ public class ExprTreeParser extends ATermTreeParser<ExprTree.ExprOp,ExprTree> {
         // contract unary minus followed by a constant into a negated constant
         if (opToken.has(TokenClaz.MINUS)) {
             var constant = result.getArg(0).getConstant();
-            if (constant != null) {
+            // a constant of another sort, such as a sequence, is left for the typing to reject
+            if (constant != null && constant.getSort() == Sort.INT) {
                 result = createTree(getAtomOp());
-                result.setConstant(switch (constant.getSort()) {
-                case INT -> Constant.instance(constant.getIntRepr().negate());
-                case REAL -> Constant.instance(constant.getRealRepr().negate());
-                default -> throw Exceptions.unreachable();
-                });
+                result.setConstant(Constant.instance(constant.getIntRepr().negate()));
+            } else if (constant != null && constant.getSort() == Sort.REAL) {
+                result = createTree(getAtomOp());
+                result.setConstant(Constant.instance(constant.getRealRepr().negate()));
             }
         }
         return result;
@@ -213,6 +213,31 @@ public class ExprTreeParser extends ATermTreeParser<ExprTree.ExprOp,ExprTree> {
         Token constToken = consume(CONST);
         result.setConstant(constToken.createConstant());
         setParseString(result, constToken);
+        return result;
+    }
+
+    /**
+     * Parses a sequence constant: a comma-separated list of constants between
+     * square brackets (gh #942).
+     */
+    @Override
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    protected @NonNull ExprTree parseSequence() throws FormatException {
+        Token startToken = consume(TokenClaz.LSQUARE);
+        assert startToken != null;
+        var elems = new ArrayList<ExprTree>();
+        if (consume(TokenClaz.RSQUARE) == null) {
+            elems.add(parse(OpKind.NONE));
+            while (consume(TokenClaz.COMMA) != null) {
+                elems.add(parse(OpKind.NONE));
+            }
+            if (consume(TokenClaz.RSQUARE) == null) {
+                throw expectedToken(TokenClaz.RSQUARE, next());
+            }
+        }
+        ExprTree result = createTree(ExprOp.atom());
+        result.setSeqElems(elems);
+        setParseString(result, startToken);
         return result;
     }
 

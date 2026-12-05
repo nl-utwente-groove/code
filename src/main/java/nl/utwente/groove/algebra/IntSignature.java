@@ -30,7 +30,7 @@ import java.util.Set;
  * @version $Revision$
  */
 public sealed abstract class IntSignature<INT,REAL,BOOL,STRING>
-    implements GSignature<INT,INT,REAL,BOOL,STRING> permits IntAlgebra {
+    implements GSignature<INT,Void,INT,REAL,BOOL,STRING> permits IntAlgebra {
     @Override
     public abstract INT abs(INT arg);
 

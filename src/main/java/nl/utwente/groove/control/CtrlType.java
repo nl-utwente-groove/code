@@ -41,6 +41,8 @@ public enum CtrlType {
     REAL(Sort.REAL),
     /** String type. */
     STRING(Sort.STRING),
+    /** Integer sequence type. */
+    INTSEQ(Sort.INTSEQ),
     /** User-defined type. */
     USER(Sort.USER);
 

@@ -24,7 +24,7 @@ import java.util.List;
  * @author Arend Rensink
  * @version $Revision$
  */
-public sealed abstract class BoolSignature<BOOL> implements GSignature<BOOL,Void,Void,BOOL,Void>
+public sealed abstract class BoolSignature<BOOL> implements GSignature<BOOL,Void,Void,Void,BOOL,Void>
     permits BoolAlgebra {
     @Override
     public abstract BOOL not(BOOL arg);

@@ -478,6 +478,15 @@ literal
   | //@S arg: number DOT number
     //@B Real number constant.
     REAL_LIT
+  | //@S arg: LSQUARE [number (COMMA number)*] RSQUARE
+    //@B Integer sequence constant, consisting of a possibly empty, comma-separated
+    //@B list of (possibly negative) integer constants.
+    LSQUARE^ (seq_elem (COMMA! seq_elem)*)? RSQUARE
+  ;
+
+// Element of a sequence constant
+seq_elem
+  : MINUS? INT_LIT
   ;
 
 /** @H Variable type. */
@@ -497,6 +506,9 @@ var_type
 	| //@S REAL
 	  //@B The type of real number values.
 	  REAL
+	| //@S INTSEQ
+	  //@B The type of integer sequence values.
+	  INTSEQ
 	| //@S USER
 	  //@B User-defined type.
 	  //@S USER.LANGLE.id.RANGLE
@@ -522,6 +534,7 @@ HALT     : 'halt';
 IF       : 'if';
 IMPORT   : 'import';
 INT      : 'int';
+INTSEQ   : 'intseq';
 NODE     : 'node';
 OR       : 'or';
 OTHER    : 'other';
@@ -606,6 +619,8 @@ EQ        : '==' ;
 NEQ       : '!=' ;
 LCURLY    : '{' ;
 RCURLY    : '}' ;
+LSQUARE   : '[' ;
+RSQUARE   : ']' ;
 	
 ML_COMMENT : '/*' ( options {greedy=false;} : . )* '*/' { $channel=HIDDEN; };
 SL_COMMENT : '//' ~('\n')* { $channel=HIDDEN; };

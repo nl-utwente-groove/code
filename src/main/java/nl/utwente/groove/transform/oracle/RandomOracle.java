@@ -16,6 +16,7 @@
  */
 package nl.utwente.groove.transform.oracle;
 
+import java.util.ArrayList;
 import java.util.Random;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
@@ -94,6 +95,14 @@ public class RandomOracle implements ValueOracle {
                 text.append((char) ('0' + random.nextInt(36)));
             }
             result = Constant.instance(text.toString());
+            break;
+        case INTSEQ:
+            var elems = new ArrayList<Constant>();
+            int size = random.nextInt(10);
+            for (int i = 0; i < size; i++) {
+                elems.add(Constant.instance(random.nextInt()));
+            }
+            result = Constant.instance(sort, elems);
             break;
         default:
             throw Exceptions.unreachable();

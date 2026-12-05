@@ -235,6 +235,10 @@ public sealed interface AspectContent
          */
         REAL(Sort.REAL),
         /**
+         * Integer sequence constant or operation, used in a typed value aspect.
+         */
+        INTSEQ(Sort.INTSEQ),
+        /**
          * User-defined operation, used in a typed value aspect.
          */
         USER(Sort.USER),

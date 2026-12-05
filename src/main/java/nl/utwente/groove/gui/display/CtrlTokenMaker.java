@@ -162,6 +162,7 @@ public class CtrlTokenMaker extends AbstractTokenMaker {
         int dataType = Token.DATA_TYPE;
         tokenMap.put("bool", dataType);
         tokenMap.put("int", dataType);
+        tokenMap.put("intseq", dataType);
         tokenMap.put("node", dataType);
         tokenMap.put("out", dataType);
         tokenMap.put("real", dataType);

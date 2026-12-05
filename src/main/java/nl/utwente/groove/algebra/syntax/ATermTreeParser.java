@@ -46,6 +46,7 @@ import org.eclipse.jdt.annotation.Nullable;
 
 import nl.utwente.groove.algebra.Constant;
 import nl.utwente.groove.algebra.Sort;
+import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.Exceptions;
 import nl.utwente.groove.util.Factory;
 import nl.utwente.groove.util.QualName;
@@ -340,6 +341,8 @@ abstract public class ATermTreeParser<O extends Op,X extends ATermTree<O,X>>
             }
         } else if (nextToken.has(CONST)) {
             result = parseConst();
+        } else if (nextToken.has(TokenClaz.LSQUARE)) {
+            result = parseSequence();
         } else {
             throw unexpectedToken(nextToken);
         }
@@ -395,6 +398,18 @@ abstract public class ATermTreeParser<O extends Op,X extends ATermTree<O,X>>
         }
         setParseString(result, lparToken);
         return result;
+    }
+
+    /**
+     * Attempts to parse the string as a sequence, written as a comma-separated
+     * list of elements between square brackets.
+     * The next token is known to be a left square bracket.
+     * This implementation throws an exception, as there are no sequences in terms in general;
+     * to be overridden by a parser of terms that have them.
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    protected @NonNull X parseSequence() throws FormatException {
+        throw unexpectedToken(next());
     }
 
     /**
@@ -1177,6 +1192,10 @@ abstract public class ATermTreeParser<O extends Op,X extends ATermTree<O,X>>
         RPAR(")"),
         /** A static token, representing a comma. */
         COMMA(","),
+        /** A static token, representing a left square bracket, which starts a sequence. */
+        LSQUARE(Sort.SEQ_START),
+        /** A static token, representing a right square bracket, which ends a sequence. */
+        RSQUARE(Sort.SEQ_END),
         /** A static token, representing an underscore. */
         UNDER("_"),
         /** A static token, representing the end of the input text. */

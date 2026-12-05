@@ -125,7 +125,10 @@ public class Algebras {
                     if (sortName.endsWith("List")) {
                         sortName = "%1$s";
                     }
-                    help.addPar(sortName + "-typed expression");
+                    help
+                        .addPar(sortName.equals(ELEM_NAME)
+                            ? "expression of the type of the elements of %1$s"
+                            : sortName + "-typed expression");
                 }
                 result.add(help);
             }
@@ -225,6 +228,9 @@ public class Algebras {
         }
         return result;
     }
+
+    /** Name of the type variable of {@link GSignature} for the elements of a sequence. */
+    static private final String ELEM_NAME = "ELEM";
 
     /** Parameter name for the receiving object of a non-static user operation. */
     static private final String SELF_NAME = "self";
@@ -409,6 +415,8 @@ public class Algebras {
         tokenMap.put("LPAR", "(");
         tokenMap.put("BAR", " | ");
         tokenMap.put("RPAR", ")");
+        tokenMap.put("LSQUARE", Sort.SEQ_START);
+        tokenMap.put("RSQUARE", Sort.SEQ_END);
         tokenMap.put("COMMA", ",");
         tokenMap.put("COLON", ":");
         tokenMap.put("QUOTE", "\"");
@@ -416,6 +424,7 @@ public class Algebras {
         tokenMap.put("TRUE", "true");
         tokenMap.put("FALSE", "false");
         tokenMap.put("MAIN", "%1$s");
+        tokenMap.put(ELEM_NAME, "element");
         for (var sort : Sort.values()) {
             tokenMap.put(sort.name(), sort.getName());
         }

@@ -44,6 +44,7 @@ import nl.utwente.groove.grammar.Callable;
 import nl.utwente.groove.grammar.Grammar;
 import nl.utwente.groove.grammar.Rule;
 import nl.utwente.groove.io.Groove;
+import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.QualName;
 import nl.utwente.groove.util.parse.FormatErrorSet;
 import nl.utwente.groove.util.parse.FormatException;
@@ -114,6 +115,18 @@ public class ProgramBuildTest {
         build("funpars", "function f(int x) { iInt(x); } f(1);");
         buildWrong("funpars", "function f(int x) { iInt(x); } f(1.0);");
         buildWrong("funpars", "function f(int x) { iInt(x); } node y; oNode(out y); f(y);");
+    }
+
+    /** Tests integer sequence parameters and sequence literals as arguments (gh #942). */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    @Test
+    public void testIntSeqArgs() {
+        build("seqpars", "function f(intseq x) { a; } f([1, 2, -3]);");
+        build("seqpars", "function f(intseq x) { a; } f([ ]);");
+        build("seqpars", "function f(intseq x) { a; } function g(intseq y) { f(y); } g([4]);");
+        buildWrong("seqpars", "function f(intseq x) { a; } f(1);");
+        buildWrong("seqpars", "function f(int x) { iInt(x); } f([1]);");
+        buildWrong("seqpars", "function f(intseq x) { a; } f([1.0]);");
     }
 
     @Test

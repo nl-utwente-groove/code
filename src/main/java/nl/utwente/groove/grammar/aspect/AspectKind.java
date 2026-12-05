@@ -72,6 +72,8 @@ public enum AspectKind {
     REAL(Category.SORT, Keywords.REAL, ContentKind.REAL),
     /** Indicates a string value or operator. */
     STRING(Category.SORT, Keywords.STRING, ContentKind.STRING),
+    /** Indicates an integer sequence value or operator. */
+    INTSEQ(Category.SORT, Keywords.INTSEQ, ContentKind.INTSEQ),
     /** Indicates a user-defined value or operator. */
     USER(Category.SORT, Keywords.USER, ContentKind.USER),
 
@@ -854,6 +856,11 @@ public enum AspectKind {
             // covered by the general help of BOOL
             break;
 
+        case INTSEQ:
+            // covered by the general help of BOOL;
+            // the syntax of a constant, as in intseq:[1, 2, 3], is that of Sort.INTSEQ
+            break;
+
         case LET:
             if (role == GraphRole.RULE) {
                 s = "%s.COLON.field.EQUALS.expr";
@@ -1194,24 +1201,25 @@ public enum AspectKind {
             Set<AspectKind> nodeKinds, edgeKinds;
             switch (role) {
             case HOST:
-                nodeKinds = EnumSet.of(REMARK, INT, BOOL, REAL, STRING, USER, COLOR, ID);
+                nodeKinds = EnumSet.of(REMARK, INT, BOOL, REAL, STRING, INTSEQ, USER, COLOR, ID);
                 edgeKinds = EnumSet.of(REMARK, ATOM, LITERAL, LET, MULT);
                 break;
             case RULE:
                 nodeKinds = EnumSet
                     .of(REMARK, READER, ERASER, CREATOR, ADDER, EMBARGO, BOOL, INT, REAL, STRING,
-                        USER, PRODUCT, PARAM_BI, PARAM_IN, PARAM_OUT, PARAM_ASK, FORALL, FORALL_POS,
+                        INTSEQ, USER, PRODUCT, PARAM_BI, PARAM_IN, PARAM_OUT, PARAM_ASK, FORALL, FORALL_POS,
                         EXISTS, EXISTS_OPT, ID, COLOR);
                 edgeKinds = EnumSet
                     .of(REMARK, READER, ERASER, CREATOR, ADDER, EMBARGO, CONNECT, BOOL, INT, REAL,
-                        STRING, USER, ARGUMENT, ATOM, PATH, LITERAL, FORALL, FORALL_POS, EXISTS,
+                        STRING, INTSEQ, USER, ARGUMENT, ATOM, PATH, LITERAL, FORALL, FORALL_POS, EXISTS,
                         EXISTS_OPT, NESTED, LET, TEST);
                 break;
             case TYPE:
                 nodeKinds
-                    = EnumSet.of(REMARK, INT, BOOL, REAL, STRING, ABSTRACT, IMPORT, COLOR, EDGE);
+                    = EnumSet.of(REMARK, INT, BOOL, REAL, STRING, INTSEQ, ABSTRACT, IMPORT, COLOR,
+                        EDGE);
                 edgeKinds = EnumSet
-                    .of(REMARK, ATOM, INT, BOOL, REAL, STRING, USER, ABSTRACT, SUBTYPE, MULT_IN,
+                    .of(REMARK, ATOM, INT, BOOL, REAL, STRING, INTSEQ, USER, ABSTRACT, SUBTYPE, MULT_IN,
                         MULT_OUT, COMPOSITE);
                 break;
             default:

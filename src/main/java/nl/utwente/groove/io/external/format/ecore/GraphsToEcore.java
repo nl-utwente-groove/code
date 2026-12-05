@@ -614,6 +614,12 @@ public class GraphsToEcore {
                     .add("Feature '%s.%s' has no type", ownerLabel, descriptor.name());
                 return null;
             }
+            if (sort.isSequence()) {
+                this.errors
+                    .add("Feature '%s.%s' of sort %s cannot be exported: Ecore has no sequence attribute type",
+                         ownerLabel, descriptor.name(), sort);
+                return null;
+            }
             EAttribute attribute = FACTORY.createEAttribute();
             attribute.setEType(dataTypeOf(sort, data));
             result = attribute;
@@ -937,6 +943,7 @@ public class GraphsToEcore {
         case BOOL -> constant.getBoolRepr().toString();
         case INT -> constant.getIntRepr().toString();
         case REAL -> constant.getRealRepr().toPlainString();
+        case INTSEQ -> constant.getSymbol();
         default -> constant.getStringRepr();
         };
         try {

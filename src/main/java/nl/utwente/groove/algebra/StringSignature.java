@@ -26,7 +26,7 @@ package nl.utwente.groove.algebra;
  * @version $Revision$
  */
 public sealed abstract class StringSignature<INT,REAL,BOOL,STRING>
-    implements GSignature<STRING,INT,REAL,BOOL,STRING> permits StringAlgebra {
+    implements GSignature<STRING,Void,INT,REAL,BOOL,STRING> permits StringAlgebra {
     @Override
     public abstract STRING concat(STRING arg0, STRING arg1);
 

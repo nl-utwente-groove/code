@@ -65,11 +65,11 @@ public enum AlgebraFamily implements DocumentedEnum {
     DEFAULT("default",
         "Java-based values (<tt>int</tt>, <tt>boolean</tt>, <tt>String</tt>, <tt>double</tt>)",
         JavaIntAlgebra.instance, JavaBoolAlgebra.instance, JavaStringAlgebra.instance,
-        JavaRealAlgebra.instance, UserAlgebra.instance),
+        JavaRealAlgebra.instance, UserAlgebra.instance, JavaSeqAlgebra.INTSEQ),
     /** Point algebra family: every sort has a single value. */
     POINT("point", "A single value for every type (so all values are equal)",
         PointIntAlgebra.instance, PointBoolAlgebra.instance, PointStringAlgebra.instance,
-        PointRealAlgebra.instance),
+        PointRealAlgebra.instance, PointSeqAlgebra.INTSEQ),
     /** High-precision algebra family:
      * {@link BigInteger} for {@code int},
      * {@link Boolean} for {@code bool},
@@ -79,10 +79,11 @@ public enum AlgebraFamily implements DocumentedEnum {
     BIG("big",
         "High-precision values (<tt>BigInteger</tt>, <tt>boolean</tt>, <tt>String</tt>, <tt>BigDecimal</tt>)",
         BigIntAlgebra.instance, BigBoolAlgebra.instance, BigStringAlgebra.instance,
-        BigRealAlgebra.instance),
+        BigRealAlgebra.instance, BigSeqAlgebra.INTSEQ),
     /** Term algebra: symbolic representations for all values. */
     TERM("term", "Symbolic term representations", TermIntAlgebra.instance, TermBoolAlgebra.instance,
-        TermStringAlgebra.instance, TermRealAlgebra.instance, UserAlgebra.instance);
+        TermStringAlgebra.instance, TermRealAlgebra.instance, UserAlgebra.instance,
+        TermSeqAlgebra.INTSEQ);
 
     /**
      * Constructs a new register, loaded with a given set of algebras.

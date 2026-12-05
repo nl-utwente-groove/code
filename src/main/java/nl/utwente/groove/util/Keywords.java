@@ -57,6 +57,12 @@ public class Keywords {
      */
     @Reserved
     public static final String INT = "int";
+    /** The type of sequences of integers.
+     * @see Sort#INTSEQ
+     * @see AspectKind#INTSEQ
+     */
+    @Reserved
+    public static final String INTSEQ = "intseq";
 
     /** Error value denotation of {@link Sort#BOOL}. */
     @Reserved
@@ -65,6 +71,10 @@ public class Keywords {
     /** Error value denotation of {@link Sort#INT}. */
     @Reserved
     public static final String NAI = "NaI";
+
+    /** Error value denotation of {@link Sort#INTSEQ}. */
+    @Reserved
+    public static final String NAIS = "NaIS";
 
     /** Error value denotation of {@link Sort#REAL}. */
     @Reserved
