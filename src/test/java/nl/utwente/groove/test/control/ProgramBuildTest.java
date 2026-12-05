@@ -159,6 +159,47 @@ public class ProgramBuildTest {
         buildWrong("seqpars", "function f(bool x) { a; } f([true]);");
     }
 
+    /**
+     * Tests sort prefixes on input arguments, which the empty sequence needs
+     * as an argument on its own (gh #942).
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    @Test
+    public void testSortPrefixArgs() {
+        // the empty sequence as an argument has no sort of its own
+        buildWrong("seqpars", "function f(intseq x) { a; } f([ ]);");
+        build("seqpars", "function f(intseq x) { a; } f(intseq:[]);");
+        build("seqpars", "function f(intseq x) { a; } f(intseq : [ ]);");
+        build("seqpars", "function f(realseq x) { a; } f(realseq:[]);");
+        build("seqpars", "function f(stringseq x) { a; } f(stringseq:[]);");
+        build("seqpars", "function f(boolseq x) { a; } f(boolseq:[]);");
+        buildWrong("seqpars", "function f(intseq x) { a; } f(realseq:[]);");
+        buildWrong("seqpars", "function f(intseq x) { a; } f(int:[]);");
+        buildWrong("seqpars", "function f(intseq x) { a; } f(intseq:intseq:[]);");
+        // inside an argument it is typed by its context, or by a prefix
+        build("seqpars", "function f(intseq x) { a; } f(append([], 1));");
+        build("seqpars", "function f(intseq x) { a; } f([] + [1]);");
+        build("seqpars", "function f(intseq x) { a; } f(intseq:[] + [1]);");
+        build("seqpars", "function f(intseq x) { a; } f(concat(intseq:[], []));");
+        build("seqpars", "function f(int x) { iInt(x); } f(size(stringseq:[]));");
+        buildWrong("seqpars", "function f(intseq x) { a; } f(concat([], []));");
+        buildWrong("seqpars", "function f(int x) { iInt(x); } f(size([]));");
+        buildWrong("seqpars", "function f(intseq x) { a; } f(append(realseq:[], 1));");
+        // a prefix goes on any input argument
+        build("seqpars", "function f(int x) { iInt(x); } f(int:1);");
+        build("seqpars", "function f(int x) { iInt(x); } f(int:(1 + 2) + int:3);");
+        build("seqpars", "function f(intseq x) { a; } f(intseq:append([1], 2));");
+        build("seqpars",
+            "function f(intseq x) { a; } function g(intseq y) { f(intseq:y); } g([4]);");
+        buildWrong("seqpars", "function f(int x) { iInt(x); } f(real:1);");
+        buildWrong("seqpars",
+            "function f(intseq x) { a; } function g(intseq y) { f(realseq:y); } g([4]);");
+        // an uninitialised variable is found under a prefix as well
+        buildWrong("seqpars", "function f(int x) { iInt(x); } int y; f(int:y);");
+        // a cast is not a prefix
+        build("seqpars", "function f(real x) { a; } f((real) 1);");
+    }
+
     @Test
     public void testEndAmbiguous() {
         // termination of a function or recipe may be ambiguous

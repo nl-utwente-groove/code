@@ -581,11 +581,30 @@ public class CtrlHelper {
     }
 
     void checkInArg(CtrlTree argTree) {
+        if (argTree.getType() == CtrlChecker.ARG_LIT && isNestedArg(argTree)) {
+            // a constant inside an argument is typed as a part of that argument:
+            // the empty sequence has no sort without its context (gh #942)
+            return;
+        }
         try {
             argTree.setCtrlArg(CtrlArg.expr(parseExpr(argTree)));
         } catch (FormatException e) {
             emitErrorMessage(argTree, e.getMessage());
         }
+    }
+
+    /**
+     * Tests if a given input argument tree is a part of another input argument,
+     * rather than an argument of a rule, procedure or group call.
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private boolean isNestedArg(CtrlTree argTree) {
+        var parent = argTree.getParent();
+        return switch (parent.getType()) {
+        case CtrlChecker.ARG_OP, CtrlChecker.ARG_SORT -> true;
+        case CtrlChecker.ARGS -> parent.getParent().getType() == CtrlChecker.ARG_CALL;
+        default -> false;
+        };
     }
 
     /** Parses the input string of a given control tree node as an expression. */

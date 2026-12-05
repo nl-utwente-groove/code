@@ -15,6 +15,7 @@ tokens {
   ARG_CALL;
   ARG_OP;
   ARG_LIT;
+  ARG_SORT;
   ARGS;
   PAR;
   PARS;
@@ -442,6 +443,13 @@ in_atom
        | -> ^(ARG_ID ID)
        )
   | literal -> ^(ARG_LIT literal)
+  | //@S in_arg: sort COLON in_arg
+    //@H Typed input argument
+    //@B Declares %2$s to be of type %1$s. This is needed where the type cannot
+    //@B be derived, as for the empty sequence: INTSEQ COLON LSQUARE RSQUARE.
+    //@P the type: BOOL, INT, REAL, STRING, USER or a sequence type such as INTSEQ
+    //@P the typed argument: a variable, constant, operator invocation or parenthesised argument
+    sort_prefix COLON in_atom -> ^(ARG_SORT sort_prefix in_atom)
   | //@S in_arg: LPAR in_arg RPAR
     //@H Parenthesised input argument
     LPAR ( // parenthesised expression
@@ -449,6 +457,11 @@ in_atom
          | // unary cast operator; put LPAR as the operator to ensure the ExprParser has the full text
            (REAL | INT | STRING) RPAR in_arg -> ^(ARG_OP LPAR in_arg)
          )
+  ;
+
+// Type of a typed input argument
+sort_prefix
+  : BOOL | INT | REAL | STRING | INTSEQ | REALSEQ | STRINGSEQ | BOOLSEQ | USER
   ;
 
 // Unary operator

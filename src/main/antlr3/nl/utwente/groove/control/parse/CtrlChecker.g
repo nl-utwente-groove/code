@@ -213,6 +213,11 @@ arg
   | ^( ARG_LIT literal { helper.checkInArg($ARG_LIT); } )
   | ^( ARG_OP operator arg arg? { helper.checkInArg($ARG_OP); } )
   | ^( ARG_CALL ID arg_list { helper.checkInArg($ARG_CALL); } )
+  | ^( ARG_SORT sort_prefix arg { helper.checkInArg($ARG_SORT); } )
+  ;
+
+sort_prefix
+  : BOOL | INT | REAL | STRING | INTSEQ | REALSEQ | STRINGSEQ | BOOLSEQ | USER
   ;
 
 literal
