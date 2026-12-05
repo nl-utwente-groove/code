@@ -182,6 +182,13 @@ phase B, except that 2 has to agree with grammar version 3.13 coming in with A2.
 Corrected on 2026-11-30: none was needed before phase *A*; slice B1 needs 3, 4 and 7,
 on which the state note has new facts.
 
+**Taken on 2026-12-05:** 4, the constant syntax `[1, 2, 3]`; 7, all four algebra
+families; and of 3, that `concat` keeps its name, with the help text reworded for
+strings and sequences. On the rest of 3 the proposal is to keep `size` and `at` in
+the signatures of the sequence sorts, which awaits Arend's answer. The state note has
+the reasons and what was asked. Open beyond that: 2, 5, 6 and 8, none of which B1
+needs.
+
 New with this plan:
 
 1. **Order.** A, B, C (recommended, taken), or B first.

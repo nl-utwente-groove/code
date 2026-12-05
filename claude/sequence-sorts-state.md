@@ -1,20 +1,22 @@
 # Sequence sorts (gh #942): state before phase B
 
-Handoff state of 2026-11-30, on branch `sequence-sorts`. The plan is
+Handoff state of 2026-11-30, brought up to date on 2026-12-05, on branch `sequence-sorts`. The plan is
 [sequence-sorts-user-typing-plan.md](sequence-sorts-user-typing-plan.md); this file says
 where it stands, what a readiness check found, and corrects the plan's facts for
 slice B1. Start phase B from here.
 
 ## Where things stand
 
-- Phase A (gh #944, slices A1 to A4 and the checks on the names of user classes) is
-  built on this branch, tip 74bc636c8; recorded in section 9 of
-  [user-value-typing.md](user-value-typing.md). gh #944 is closed. The branch is not
-  reviewed, not merged and not pushed.
+- Phase A (gh #944, slices A1 to A4, the checks on the names of user classes and the
+  display of declared types as `user<Stack>`) is built on this branch; recorded in
+  section 9 of [user-value-typing.md](user-value-typing.md). gh #944 is closed. Arend
+  has reviewed the branch in part; it is not merged into master and not pushed.
 - Nothing of gh #942 is built. The issue is open and has no comments.
-- The branch is cut from master at 4ecad2453 and is ten commits behind it (master at
-  ba3e99951). A merge of master is clean: one file in common, `gui/look/LabelValue.java`,
-  merged automatically.
+- Master (ecdd4dcf4) was merged into the branch on 2026-12-05, without conflicts. Gates
+  on the merge: suite with slow tests and the grammar corpus (`groove.samples.dir`,
+  `groove.grammars.dir`) 1070 run, no failures, no skips; whole-project null check 13
+  warnings, the baseline; yFiles backend 74 run, 6 Robot skips. The GUI tests were not
+  run on the merge; they passed on the branch and on master before it.
 
 ## Readiness check, 2026-11-30
 
@@ -40,25 +42,76 @@ Not fixed here, as it is not this branch's concern: the fix went to master on
 canvas when closed), and reaches this branch with the merge of master.
 
 **Decisions that B1 needs.** Section 7 of the plan says none is needed before phase B.
-That is wrong for three of them:
+That was wrong for three of them, which Arend took up on 2026-12-05. On `concat`, the
+constant syntax and the families the decision is his; on where `size` and `at` are
+declared he asked for a proposal, which is below and awaits his answer.
 
-- 3, operator names. New facts: `concat` exists in `GSignature` as the string
-  concatenation, with the symbol `+` and a help text about strings; an operator of that
-  name on sequences gets both, since the annotations are per method of `GSignature` and
-  not per sort. And `size` and `at` on four sorts all yield the same result sort for an
-  argument of unknown sort, which the typing reports as ambiguous (it keys the
-  candidates by result sort, `ExprTree.toCallExprs`).
-- 4, constant syntax. Neither the expression scanner (`ATermTreeParser`) nor `Ctrl.g`
-  has a bracket token, so `[1, 2, 3]` is scanner work in both, and `Constant` needs a
-  representation for it.
-- 7, algebra families. All four are forced: `AlgebraFamily.checkCompleteness` throws at
-  class initialisation unless every family has an algebra for every sort, `user`
-  outside the default family being the one exemption. Leaving a family out means
-  widening that exemption.
+- **3, operator names: `size`, `at`, `append`, `replace`, `concat`, each declared in
+  the signature of its sequence sort.** `concat` exists in `GSignature` as the string
+  concatenation, with the symbol `+` and a help text about strings; the annotations
+  are per method of `GSignature` and not per sort, so sequences get the `+` as well,
+  and the help text is to be reworded to cover both.
+  `size` has the result sort `int` for all four sequence sorts. A call is typed by
+  trying every operator of that name and keeping one typing per result sort
+  (`ExprTree.toCallExprs`), so `size(xs)` is "ambiguous: add type prefixes" when the
+  sort of `xs` is not known, which is a field in a grammar without type graph. That is
+  what `==`, `<` and `toString` do today, which have one result sort over all sorts,
+  and it is cured the same way, by a type graph or by `intseq:size(xs)`. `at` has the
+  element sort as its result, a different one per sequence sort, and is not ambiguous
+  in this sense: an earlier version of this note had that wrong.
+  Declaring `size` in `int` and `at` in the element sorts, which Arend asked about, is
+  not proposed. A signature class declares an operator name once ("Operator
+  overloading for 'int:size' not allowed", `Operator.getOperatorMethod`) and an
+  operator is identified by declaring sort and name, so `int` cannot hold four `size`s.
+  `at` could go to the element sorts, one each, but nothing is gained: the candidates
+  are collected by name over all sorts wherever they are declared, the prefix that
+  disambiguates is the declaring sort and would then read `int:at(xs, i)`, the help
+  would list `at` under `int`, and the implementation would move from one sequence
+  algebra per family into the sixteen algebra classes of the element sorts.
+- **4, constant syntax: `[1, 2, 3]` and `[]` after the prefix**, also as the printed
+  form of a sequence outside a tail. Neither the expression scanner (`ATermTreeParser`)
+  nor `Ctrl.g` has a bracket token, so it is scanner work in both, and `Constant` needs
+  a representation for it. `[]` has no sort of its own: like an identifier of unknown
+  sort it is typed by its context or by a prefix.
+- **7, algebra families: all four, from B1 on.** They are forced anyway:
+  `AlgebraFamily.checkCompleteness` throws at class initialisation unless every family
+  has an algebra for every sort, `user` outside the default family being the one
+  exemption. The carriers `IntSeq` and so on hold Java values, so they serve the
+  default family only: the big family needs sequences of its own values, the point
+  family a point value of its own per sequence sort, and the term family builds terms.
 
 Decision 2 (release) decides the grammar version only: 3.13 is the current one since
 A2, so sequences released together with phase A need no new version. Decision 6
 (equality on `realseq`) comes up in B2, 5 in B5, 8 in phase C.
+
+**User operations and the algebra families.** Arend asked where the claim came from
+that some families are not supported. It is not a claim of infeasibility; it is what
+the code says, and the sessions repeated it:
+
+- 2024-01 and 02, the first version of user operations: `AlgebraFamily` exempts `user`
+  from the completeness check outside the default family, and a check on the
+  `userOperations` property refuses families ("User-defined operations cannot be used
+  with ..."). As gh #937 found it, the term and big families were refused and the
+  point family passed.
+- 2026-02: the user algebra is registered for the term family as well. It is the same
+  object as in the default family and computes with Java values.
+- 2026-11-13, gh #937: under the point family a grammar with user values failed with a
+  null pointer, there being no user algebra. The issue named two fixes, to reject the
+  point family or to give it a user algebra, and the session took the first: the
+  property check and the algebra setting of an exploration now reject every family but
+  the default one, term included, "as the manual and the property check say".
+- The plan then wrote "`userseq` exists in the default family only, as `user` does",
+  and offered in decision 7 to leave a family out.
+
+Nothing stands in the way of the other families. Point: one point value of sort
+`user`, and a user operation yields the point value of its result sort without being
+invoked. Big: the arguments are converted to Java values where a user operation or
+constructor is called, and results back; a user value holds Java values in its
+components whatever the family, so precision ends there, and a value that does not
+fit should give the error value. Term: an application builds a term, as for the other
+sorts. None of this is part of B1 or B2, which do not touch user classes. It is the
+precondition for B3 and phase C to hold in all four families; left as it is, the
+sequence sorts exist in every family and user operations on them in the default one.
 
 **Open from phase A**, none of it in the way of B1: the review of the branch;
 `CHANGES` and the web manual. The deviation of A4 from the design note (declared type
@@ -149,9 +202,9 @@ references; the ones marked * I reread myself.
 
 ## Next
 
-1. Arend: decisions 3, 4 and 7; whether master is merged into the branch before B1.
-2. The review and merge of `imager-stale-view-refresh`, which fixes the failure of
-   `ImagerTest` on master.
-3. B1, the `intseq` pilot. Its first step is the signature shape above, tried in code:
-   the element type variable on `GSignature`, one thin signature, one algebra class
-   for the default family.
+1. Arend: whether `size` and `at` stay in the sequence signatures, as proposed above.
+2. B1, the `intseq` pilot, in all four families. Its first step is the signature shape
+   below, tried in code: the element type variable on `GSignature`, one thin
+   signature, one algebra class for the default family.
+3. Before B3, to be decided: user operations under the point, big and term families,
+   without which B3 and phase C hold for the default family only.
