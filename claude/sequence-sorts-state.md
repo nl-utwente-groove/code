@@ -1,88 +1,110 @@
-# Sequence sorts (gh #942): state before phase B
+# Sequence sorts (gh #942): state after slice B1
 
-Handoff state of 2026-11-30, brought up to date on 2026-12-05, on branch `sequence-sorts`. The plan is
+Handoff state of 2026-12-05. The plan is
 [sequence-sorts-user-typing-plan.md](sequence-sorts-user-typing-plan.md); this file says
-where it stands, what a readiness check found, and corrects the plan's facts for
-slice B1. Start phase B from here.
+where it stands and what slice B1 settled. Start B2 from here.
 
 ## Where things stand
 
 - Phase A (gh #944, slices A1 to A4, the checks on the names of user classes and the
-  display of declared types as `user<Stack>`) is built on this branch; recorded in
-  section 9 of [user-value-typing.md](user-value-typing.md). gh #944 is closed. Arend
-  has reviewed the branch in part; it is not merged into master and not pushed.
-- Nothing of gh #942 is built. The issue is open and has no comments.
-- Master (ecdd4dcf4) was merged into the branch on 2026-12-05, without conflicts. Gates
-  on the merge: suite with slow tests and the grammar corpus (`groove.samples.dir`,
-  `groove.grammars.dir`) 1070 run, no failures, no skips; whole-project null check 13
-  warnings, the baseline; yFiles backend 74 run, 6 Robot skips. The GUI tests were not
-  run on the merge; they passed on the branch and on master before it.
+  display of declared types as `user<Stack>`) is on branch `sequence-sorts`
+  (d8c2bbfbe, master ecdd4dcf4 merged in); recorded in section 9 of
+  [user-value-typing.md](user-value-typing.md). gh #944 is closed. Arend has reviewed
+  the branch in part; it is not merged into master and not pushed.
+- Slice B1 of gh #942, the sort `intseq` in all four algebra families, is on branch
+  `intseq-sort`, off `sequence-sorts`, in two commits: the sort, and the fixture
+  grammar with its tests. Awaiting review, not pushed. The issue is open and has no
+  comments.
+- Gates on B1: suite with slow tests, without GUI tests, 1089 run, no failures, 2
+  skips (`GrammarsTest`, worktree); `GrammarsTest` against the corpus
+  (`groove.grammars.dir`, `groove.samples.dir`) passes; whole-project null check 13
+  warnings, the baseline; yFiles backend 74 run, 6 Robot skips. The GUI tests were
+  not run: they need Arend's go-ahead while he is at the machine, which was asked for
+  at the end of the session.
 
-## Readiness check, 2026-11-30
+## B1 as built
 
-Gates on a trial merge of master into the branch tip (detached, thrown away again):
+Decided by Arend on 2026-12-05: constants `[1, 2, 3]`, all four families, `concat`
+keeps name and symbol with a reworded help text, `size` and `at` in the signature of
+the sequence sort.
 
-| Gate | Result |
-|---|---|
-| Suite with slow tests, without GUI tests | 1067 run, 1 failure, 2 skips (`GrammarsTest`, worktree) |
-| Null check, whole project | 13 warnings, the baseline |
-| yFiles backend | 74 run, 6 Robot skips |
-| GUI tests | not run on the trial merge; run on the branch on 2026-12-04, at 660cfb869: 23 in 8 classes, no failures |
+- **Signature.** `GSignature` has a type variable `ELEM` after `MAIN`, and the
+  operators `size`, `at`, `append`, `replace` as throwing defaults next to `concat`.
+  Per sequence sort a thin signature interface (`IntSeqSignature`): the abstract
+  redeclarations of the seven operators (`eq` and `neq` included), `getSort`, the
+  constant `EMPTY` and the `Op` enum. The four older signature classes pass `Void`
+  for `ELEM`. `Algebras` knows `ELEM` for the help texts.
+- **Sort.** A sort has an optional element sort (`isSequence`, `getElementSort`,
+  `getSeqSort`); `createSeqConstant` and `denotesSeq` serve every sequence sort.
+  `Sort.toSort(IntSeq.class)` is `INTSEQ`. New sorts go at the end of the enum:
+  `ExprTree.toCallExprs` relies on the sequence sorts coming after `USER`.
+- **Algebras.** Generic, one class per family, an instance per sort: `SeqAlgebra`
+  (sealed; name, sort, element algebra looked up through the family),
+  `AbstractSeqAlgebra` (the operators over five hooks) with `JavaSeqAlgebra` and
+  `BigSeqAlgebra`, `PointSeqAlgebra`, `TermSeqAlgebra`. The one place that knows which
+  carrier belongs to which sort is `JavaSeqAlgebra.newSeq` and `isSeq`; the point
+  value is in `PointSeqAlgebra`. Values: `IntSeq` (default), `ValueSeq` (big; a
+  sort-tagged list), `IntSeq.of()` (point), terms. Names `intseq`, `bintseq`,
+  `pintseq`, `tintseq`. Error symbol `NaIS`.
+- **Constants and syntax.** `Constant` holds a list of element constants; the symbol
+  is `[1, 2, 3]`. The scanner has `LSQUARE` and `RSQUARE`; `ExprTreeParser.parseSequence`
+  builds the tree and `ExprTree.setSeqElems` the constant. Elements have to be
+  constants of one sort (B5 lifts that). `[]` is typed by a prefix or by its context:
+  `ExprTree.toExpressions` offers the empty constant of every sequence sort.
+- **Per-sort sites**, done by an Opus sub-agent: `AspectKind` (kind, allowed kinds per
+  role, `computeHelp`), `AspectContent.ContentKind`, `CtrlType`, `Ctrl.g` and
+  `CtrlChecker.g` (type `intseq`, literal `[1, -2]`), `CtrlTokenMaker`, `Look`,
+  `RandomOracle` (length under 10, random elements), `Predicate_convert_valuenode` (a
+  Prolog list of integers), `GraphsToEcore` (a sequence attribute is an export error).
+  `EcoreToGraphs` needed nothing. Tests with per-sort code: `ExpressionTest`,
+  `OperationTest`, `RegExprTyperTest` (lists the data type nodes), and the golden of
+  `rules/varTypes`, see below. `AlgebrasTest` and `PointAlgebraTest` loop over the
+  sorts.
+- **Tests.** `SequenceSortTest` (sort, constants, typing, printing, the four
+  families, error values), `AspectGraphTest.testIntSeqAspect`,
+  `ProgramBuildTest.testIntSeqArgs`, the fixture `junit/rules/sequences` under
+  `RuleApplicationTest` (default and big family) and `SequenceExplorationTest`
+  (351 states, 1851 transitions; 3 under the point family). The fixture is generated:
+  its graphs were written by a script, not drawn, and have a grid layout.
 
-**The failure is master's.** `ImagerTest.testUnavailableBackend` fails on plain master
-at ba3e99951 too (1033 run, 1 failure), and passes when the class runs alone. The
-imager changes a display option (`Imager.toExportable`), the option's
-`OptionRefreshListener` refreshes a graph view that an earlier test left registered,
-and that view holds a user value whose classes the imager's grammar has unloaded since:
-`AlgebraFamily.getOperation` returns null and `compute` dereferences it. The view is
-the preview canvas of `UserDisplayViewTest`. On the branch alone the suite is green (1058 run,
-2026-11-25): the display of user values in the imager came with gh #948, on master.
-Not fixed here, as it is not this branch's concern: the fix went to master on
-2026-12-04 (the test detaches its canvases, and a graph preview dialog detaches its
-canvas when closed), and reaches this branch with the merge of master.
+**Decisions taken while building, for Arend to confirm:**
 
-**Decisions that B1 needs.** Section 7 of the plan says none is needed before phase B.
-That was wrong for three of them, which Arend took up on 2026-12-05. On `concat`, the
-constant syntax and the families the decision is his; on where `size` and `at` are
-declared he asked for a proposal, which is below and awaits his answer.
+- **A user operator hides the built-in sequence operators of its name.**
+  `SequenceTailTest.testUnsortedArguments` failed on `append(p,c)`, a user operation
+  on fields of unknown sort, which got a second typing through the new `append`. The
+  call keeps its user typing; `intseq:append(p, c)` asks for the built-in one. Where
+  the sorts of the arguments are known they decide as before. This is in
+  `ExprTree.toCallExprs`, and is the same idea as the element reading of B3. The test
+  passes unmodified.
+- **`[]` in control.** Typed by its context like everywhere, and with one sequence
+  sort that always works. Arguments are parsed before the signature of the call is
+  known (`CtrlHelper.checkInArg`), and control has no sort prefix, so with a second
+  sequence sort a bare `[]` as an argument becomes "does not have a unique type". To
+  be solved in B2: type the argument against the formal parameter, or accept
+  `intseq:[]` in control.
+- **No `ite` and no `toString` on sequences**: neither is in the plan.
+- **Ecore export** refuses a sequence attribute; `user` attributes still run into the
+  assertion in `defaultTypeName`.
+- **B1 has a branch of its own**, so that `sequence-sorts` stays free for the review of
+  phase A.
 
-- **3, operator names: `size`, `at`, `append`, `replace`, `concat`, each declared in
-  the signature of its sequence sort.** `concat` exists in `GSignature` as the string
-  concatenation, with the symbol `+` and a help text about strings; the annotations
-  are per method of `GSignature` and not per sort, so sequences get the `+` as well,
-  and the help text is to be reworded to cover both.
-  `size` has the result sort `int` for all four sequence sorts. A call is typed by
-  trying every operator of that name and keeping one typing per result sort
-  (`ExprTree.toCallExprs`), so `size(xs)` is "ambiguous: add type prefixes" when the
-  sort of `xs` is not known, which is a field in a grammar without type graph. That is
-  what `==`, `<` and `toString` do today, which have one result sort over all sorts,
-  and it is cured the same way, by a type graph or by `intseq:size(xs)`. `at` has the
-  element sort as its result, a different one per sequence sort, and is not ambiguous
-  in this sense: an earlier version of this note had that wrong.
-  Declaring `size` in `int` and `at` in the element sorts, which Arend asked about, is
-  not proposed. A signature class declares an operator name once ("Operator
-  overloading for 'int:size' not allowed", `Operator.getOperatorMethod`) and an
-  operator is identified by declaring sort and name, so `int` cannot hold four `size`s.
-  `at` could go to the element sorts, one each, but nothing is gained: the candidates
-  are collected by name over all sorts wherever they are declared, the prefix that
-  disambiguates is the declaring sort and would then read `int:at(xs, i)`, the help
-  would list `at` under `int`, and the implementation would move from one sequence
-  algebra per family into the sixteen algebra classes of the element sorts.
-- **4, constant syntax: `[1, 2, 3]` and `[]` after the prefix**, also as the printed
-  form of a sequence outside a tail. Neither the expression scanner (`ATermTreeParser`)
-  nor `Ctrl.g` has a bracket token, so it is scanner work in both, and `Constant` needs
-  a representation for it. `[]` has no sort of its own: like an identifier of unknown
-  sort it is typed by its context or by a prefix.
-- **7, algebra families: all four, from B1 on.** They are forced anyway:
-  `AlgebraFamily.checkCompleteness` throws at class initialisation unless every family
-  has an algebra for every sort, `user` outside the default family being the one
-  exemption. The carriers `IntSeq` and so on hold Java values, so they serve the
-  default family only: the big family needs sequences of its own values, the point
-  family a point value of its own per sequence sort, and the term family builds terms.
+**Found on the way:**
 
-Decision 2 (release) decides the grammar version only: 3.13 is the current one since
-A2, so sequences released together with phase A need no new version. Decision 6
-(equality on `realseq`) comes up in B2, 5 in B5, 8 in phase C.
+- A new sort adds a data type node to every type graph (`TypeFactory`), which shifts
+  the numbers of the type nodes. The golden of `rules/varTypes` changed for that
+  reason alone: an error message lists two edge types out of a hash set
+  (`RuleGraphMorphism.varTyping`), now in the other order. B2 will shift them three
+  more times; sorting the types in that message would end it, and is not done here.
+- A unary minus before a constant that is not a number threw
+  `Exceptions.unreachable()` in `ExprTreeParser.parsePrefixed`, for `-"a"` already;
+  it is a typing error now.
+- `TermStringAlgebra.ite` passes only its first argument to `newTerm`. Not touched.
+- A fixture that is explored under the point family has to be finite there: every
+  test holds, so a rule that creates nodes under a test on a value never stops.
+
+**Open:** `CHANGES` and the web manual, together with those of phase A; the syntax
+help of the `intseq:` prefix has no entry of its own (the constant syntax is on
+`Sort.INTSEQ`); the review.
 
 **User operations and the algebra families.** Arend asked where the claim came from
 that some families are not supported. It is not a claim of infeasibility; it is what
@@ -113,12 +135,6 @@ sorts. None of this is part of B1 or B2, which do not touch user classes. It is 
 precondition for B3 and phase C to hold in all four families; left as it is, the
 sequence sorts exist in every family and user operations on them in the default one.
 
-**Open from phase A**, none of it in the way of B1: the review of the branch;
-`CHANGES` and the web manual. The deviation of A4 from the design note (declared type
-not in `CtrlVar`) is settled: Arend confirmed it on 2026-11-30. The GUI tests, which
-had not been run since A2, were run on 2026-12-04, after the display of a declared
-type was changed to `user<Stack>` (section 9 of the design note).
-
 ## Sample grammar for phase A
 
 `user-types.gps` in the samples repository next to the code checkout
@@ -147,64 +163,14 @@ is on master and the grammar needs phase A.
 - Not done: an entry in the README of the samples repository, which lists two of
   the samples only, and the zip.
 
-## Corrections to section 4 of the plan
-
-The plan's code facts were reread by a sub-agent on the trial merge, with file and line
-references; the ones marked * I reread myself.
-
-- **A generic signature is not possible; a generic algebra is.** `Sort` holds one
-  signature class, the `Op` enum of an operator has to sit in a class that declares
-  the operator method itself (`Operator.getOperatorMethod` reads `getDeclaredMethods`*),
-  and the type variables of that class have to be named after sorts
-  (`Algebras.checkSignatureConsistency`*). So there is one thin signature class per
-  sequence sort, with its abstract redeclarations and its `Op` enum. Every operator
-  also has to be declared in `GSignature`, where the annotations are looked up
-  (`Operator`, constructor*); `at`, `append` and `replace` have a position of the
-  element sort, for which `GSignature` needs a type variable of its own, which touches
-  the `implements` line of the four existing signature classes. On the algebra side
-  nothing requires an algebra to extend the signature class of its sort: the family
-  registers instances by `getSort()` and finds the operations by method name. One
-  sequence algebra class per family, instantiated per sort over
-  `getFamily().getAlgebra(elementSort)`, looked up lazily, is feasible: four thin
-  signatures and four algebra classes instead of four and sixteen. Not compiled.
-- **Equality is not inherited.** `==` and `!=` are the operators `eq` and `neq`, which
-  every signature class redeclares and every family implements.
-- **Layering fails at run time, not at compile time.** The one exhaustive switch over
-  `Sort` in the main sources is `Constant.getRepr`*; what forbids a sort without its
-  algebras and aspect kind is `checkCompleteness`*, the assertion in
-  `Aspect.getAspect(Sort)` and the `default` that throws in `AspectKind.computeHelp`.
-  The conclusion stands: slices per sort.
-- **B1 is 17 files with explicit per-sort code, not some 45**, next to the new
-  signature and algebra classes: `Sort`, `GSignature`, `AlgebraFamily`, `Constant`,
-  `util/Keywords`, `ATermTreeParser`, `AspectKind` (the kind, `computeHelp`, the
-  allowed kinds per graph role), `AspectContent.ContentKind`, `CtrlType`, `Ctrl.g`,
-  `CtrlChecker.g`, `gui/display/CtrlTokenMaker`, `gui/look/Look`, `RandomOracle`,
-  `Predicate_convert_valuenode`, `EcoreToGraphs`, `GraphsToEcore`. The data type nodes
-  of type graphs (`TypeFactory`, `TypeLabel`) and the lines of `LabelValue` follow
-  `Sort.values()` by themselves, and `AspectEditorTab` has no per-sort code. Tests with
-  per-sort code: `ExpressionTest` (exhaustive switch), `OperationTest` (sample values
-  for every operator in every family), `AlgebrasTest` (unique algebra names),
-  `PointAlgebraTest` (a point value distinct from those of the other sorts). The yFiles
-  unit has none.
-- **`Look` and `CtrlTokenMaker` are under `gui/`**, so B1 falls under the GUI test gate
-  and, for `gui/look`, the yFiles backend gate.
-- **Ecore has no refusal to copy.** A `user` attribute is not refused by the exporter:
-  it runs into an assertion in `EcoreToGraphs.defaultTypeName`. Refusing sequence
-  attributes is new code, and is missing for `user` as well.
-- **Prolog**: `convert_valuenode` ends in `assert false` for a sort it does not know,
-  `user` included.
-- **User operations** recognise a trailing `IntSeq` and so on in `Operator.getTailType`,
-  before the sort of a parameter is looked up, so letting `Sort.toSort` map the
-  carriers to the new sorts in B1 does not change them. A user operation named like a
-  built-in one is not refused; the two meet in the typing and are told apart by the
-  sorts of their arguments.
-- The carriers have `with` and `append`, and no concatenation.
-
 ## Next
 
-1. Arend: whether `size` and `at` stay in the sequence signatures, as proposed above.
-2. B1, the `intseq` pilot, in all four families. Its first step is the signature shape
-   below, tried in code: the element type variable on `GSignature`, one thin
-   signature, one algebra class for the default family.
-3. Before B3, to be decided: user operations under the point, big and term families,
+1. B2, the sorts `realseq`, `stringseq` and `boolseq` by replication. Per sort: the
+   keyword and error symbol in `Keywords`, the constant in `Sort` (at the end) with
+   its `sortTypeMap` line, a thin signature interface, a case in
+   `JavaSeqAlgebra.newSeq`/`isSeq` and a point value, an instance of each of the four
+   algebra classes in `AlgebraFamily`, `Constant.getRepr`, and the per-sort sites
+   listed above (the control literal takes elements of the sort). Decision 6 of the
+   plan (equality on `realseq`) comes up there, and `[]` in control (above).
+2. Before B3, to be decided: user operations under the point, big and term families,
    without which B3 and phase C hold for the default family only.
