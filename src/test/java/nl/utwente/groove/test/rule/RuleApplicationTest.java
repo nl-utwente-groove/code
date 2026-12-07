@@ -297,6 +297,34 @@ public class RuleApplicationTest extends TestCase {
         Assert.assertEquals(3, countRejected("userOps", AlgebraFamily.TERM));
     }
 
+    /** Tests user operations with sequence types in any position (gh #942) at the level
+     * of rules, in the two algebra families that compute with them: a variable argument
+     * tail given as one sequence and as listed elements, a sequence-valued field accessor,
+     * a sequence as result and as first argument, constructors with sequence arguments,
+     * and combinations of these. */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    @Test
+    public void testUserSeqOps() {
+        test("userSeqOps");
+        test("userSeqOps", AlgebraFamily.BIG);
+    }
+
+    /** Tests the user operations with sequence types in the point algebra family:
+     * every rule can be matched and applied. */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    @Test
+    public void testUserSeqOpsPoint() {
+        Assert.assertEquals(0, countRejected("userSeqOps", AlgebraFamily.POINT));
+    }
+
+    /** Tests the user operations with sequence types in the term algebra family:
+     * every rule can be matched and applied. */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    @Test
+    public void testUserSeqOpsTerm() {
+        Assert.assertEquals(0, countRejected("userSeqOps", AlgebraFamily.TERM));
+    }
+
     /**
      * Matches and applies every rule of a named grammar under a given algebra family,
      * in place of the one in the grammar properties, on each of the start graphs of the rule

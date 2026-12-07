@@ -1,0 +1,56 @@
+== rule construct
+signature: ()
+hidden: []
+anchor: [n0:Cell, x4:user, x7:user]
+Existential construct [non-positive]
+  root: nodes [] edges []
+  lhs: nodes [n0:Cell, string:"q":string, x2:intseq, p3:user:UserTypePoly(string,int...), x4:user, x5:intseq, p6:user:UserTypeSeqPair(intseq,int...), x7:user] edges [n0--xs-->x2, n0--ys-->x5]
+  rhs: nodes [n0:Cell, string:"q":string, x2:intseq, p3:user:UserTypePoly(string,int...), x4:user, x5:intseq, p6:user:UserTypeSeqPair(intseq,int...), x7:user] edges [n0--q-->x4, n0--s-->x7, n0--xs-->x2, n0--ys-->x5]
+== rule fieldAccessor
+signature: ()
+hidden: []
+anchor: [n0:Cell, x3:intseq]
+Existential fieldAccessor [non-positive]
+  root: nodes [] edges []
+  lhs: nodes [n0:Cell, x1:user, p2:user:coeffs(user), x3:intseq] edges [n0--p-->x1]
+  rhs: nodes [n0:Cell, x1:user, p2:user:coeffs(user), x3:intseq] edges [n0--p-->x1, n0--zs-->x3]
+== rule listedTail
+signature: ()
+hidden: []
+anchor: [n0:Cell, x5:int]
+Existential listedTail [non-positive]
+  root: nodes [] edges []
+  lhs: nodes [n0:Cell, int:2:int, x2:int, x3:int, p4:user:horner(int,int...), x5:int] edges [n0--a-->x2, n0--b-->x3]
+  rhs: nodes [n0:Cell, int:2:int, x2:int, x3:int, p4:user:horner(int,int...), x5:int] edges [n0--a-->x2, n0--b-->x3, n0--r-->x5]
+== rule nested
+signature: ()
+hidden: []
+anchor: [n0:Cell, x6:intseq]
+Existential nested [non-positive]
+  root: nodes [] edges []
+  lhs: nodes [n0:Cell, x1:intseq, x2:user, p3:user:coeffs(user), x4:intseq, p5:user:merge(intseq,int...), x6:intseq, p7:user:coeffs(user), x8:intseq, p9:intseq:size(intseq), x10:int, x11:int, p12:int:eq(int,int), bool:true:bool] edges [n0--n-->x11, n0--p-->x2, n0--xs-->x1]
+  rhs: nodes [n0:Cell, x1:intseq, x2:user, p3:user:coeffs(user), x4:intseq, p5:user:merge(intseq,int...), x6:intseq, p7:user:coeffs(user), x8:intseq, p9:intseq:size(intseq), x10:int, x11:int, p12:int:eq(int,int), bool:true:bool] edges [n0--n-->x11, n0--p-->x2, n0--xs-->x1, n0--zs-->x6]
+== rule seqFirst
+signature: ()
+hidden: []
+anchor: [n0:Cell, x4:int]
+Existential seqFirst [non-positive]
+  root: nodes [] edges []
+  lhs: nodes [n0:Cell, x1:intseq, x2:int, p3:user:pick(intseq,int), x4:int] edges [n0--i-->x2, n0--xs-->x1]
+  rhs: nodes [n0:Cell, x1:intseq, x2:int, p3:user:pick(intseq,int), x4:int] edges [n0--i-->x2, n0--r-->x4, n0--xs-->x1]
+== rule seqResult
+signature: ()
+hidden: []
+anchor: [n0:Cell, x3:intseq]
+Existential seqResult [non-positive]
+  root: nodes [] edges []
+  lhs: nodes [n0:Cell, x1:int, p2:user:evens(int), x3:intseq] edges [n0--n-->x1]
+  rhs: nodes [n0:Cell, x1:int, p2:user:evens(int), x3:intseq] edges [n0--n-->x1, n0--zs-->x3]
+== rule wholeTail
+signature: ()
+hidden: []
+anchor: [n0:Cell, x4:int]
+Existential wholeTail [non-positive]
+  root: nodes [] edges []
+  lhs: nodes [n0:Cell, int:2:int, x2:intseq, p3:user:horner(int,int...), x4:int] edges [n0--xs-->x2]
+  rhs: nodes [n0:Cell, int:2:int, x2:intseq, p3:user:horner(int,int...), x4:int] edges [n0--r-->x4, n0--xs-->x2]
