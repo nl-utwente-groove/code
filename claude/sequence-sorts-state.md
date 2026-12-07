@@ -272,17 +272,50 @@ The history of the restriction is at the end of "B1 as built".
   for the touched files. No yFiles backend and no GUI tests: nothing under `gui/` is
   touched.
 
-**For Arend to decide: the point value of sort `user` in a state.** It has no constant:
-the point values of the other sorts are values of the default family (`0`, `false`,
-the empty string and sequence), and no user type has a value that could stand for
-the others. As built its symbol is `_`, the "any value" of control, and its term a
-variable of that name, which the point family evaluates to the point value. A state
-with such a value does not convert to an aspect graph without an error
-(`Can't parse p=_`), so the state display of the Simulator will show an error there.
-Options: (1) recommended, a constant of sort `user` with a symbol of its own that
-parses, evaluating to the point value under point, to itself under term and to the
-error value under default and big; it needs a keyword and a few places in `Constant`
-and the parser. (2) Leave it. Not tried in the Simulator.
+**The user point constant `AnyU`, as built.** Decided by Arend on 2026-12-07, with
+the symbol; built that day on branch `user-point-constant`, off `sequence-sorts`
+(d77d95160, which by then held everything above: the branches `intseq-sort`,
+`realseq-stringseq-boolseq-sorts` and `user-ops-all-families` are merged into it and
+gone). It settles the point of this slice in item 2 of "Next". B3 is built in
+parallel, on a branch of its own off the same commit, so the two need a merge.
+
+- **The problem.** The point value of sort `user` had no constant: the point values
+  of the other sorts are values of the default family (`0`, `false`, the empty string
+  and sequence), and no user type has a value that could stand for the others. Its
+  symbol was `_` and its term a variable of that name, so a state with such a value
+  did not convert to an aspect graph (`Can't parse p=_`).
+- **The constant.** `Keywords.ANYU`, reserved, next to `NaU`. `Constant.userPoint()`
+  is a valid constant of sort `user` without a constructor call: `getUserRepr()` is
+  null for it, as for the error constant, so every caller tests `isUserPoint()`
+  first; it is represented by its symbol for `equals` and `hashCode`.
+  `Sort.USER.denotesValidValue` is true for the name, which is what makes the scanner
+  yield a constant for it; `createValidConstant` returns it. It reads `user:AnyU` and
+  `let:p=AnyU`, and can be an argument of a constructor call.
+- **Per family.** Point: the constant of the point value (`toTerm`, `toSymbol`).
+  Term: itself. Default and big: no value, `JavaUserAlgebra.toValueFromConstant`
+  gives the error value of the sort.
+- **Host graphs.** `HostModelMorphism.checkUserPoint` reports a value node that holds
+  the constant, by itself or nested (`Constant.hasUserPoint()`), when the family of
+  the grammar is default or big ("User value 'AnyU' has no value in the default
+  algebra family"). Not in `AspectNode`, where the error constant is reported: the
+  aspect graph does not know the family. Without a grammar the family is default.
+- **Typing.** `UserSignature.getTypeSet` gives it all user types, as it does for the
+  error constant: no declared type is checked against it.
+- **Not done.** A rule that holds the constant under default or big is not reported;
+  the constant is the error value there. A user type named `AnyU` is not reported,
+  as one named `NaU` is not. Not in control literals. No syntax help: the error
+  symbols have none either. Not tried in the Simulator.
+- **Tests.** `UserFamilyTest.testUserPointConstant` (parsing, value per family, the
+  constant as an argument, typing) and `OverridesTest.testUserPointState`
+  (poly-growth under point: the start state converts without errors and reads
+  `let:p=AnyU`; the saved state is a host graph under point and term and is refused
+  under default).
+- **Gates.** Suite with slow tests, without GUI tests and with the corpus: 1111 run
+  (1109 and the 2 new tests), no failures, no skips. Whole-project null check: no
+  errors, 13 warnings, the baseline, none in a touched file. Determinism check:
+  `DeterminismTest` 3 and `CacheReconstructionTest` 5 pass; the constant enters
+  `hashCode` by its symbol. No yFiles backend and no GUI tests: nothing under `gui/`
+  is touched.
 
 **Found on the way:**
 
