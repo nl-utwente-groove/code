@@ -25,7 +25,6 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 
 import nl.utwente.groove.grammar.Condition.Op;
@@ -36,13 +35,13 @@ import nl.utwente.groove.grammar.rule.RuleEdge;
 import nl.utwente.groove.grammar.rule.RuleGraph;
 import nl.utwente.groove.grammar.rule.RuleLabel;
 import nl.utwente.groove.grammar.rule.RuleNode;
-import nl.utwente.groove.grammar.rule.VariableNode;
 import nl.utwente.groove.grammar.type.TypeEdge;
 import nl.utwente.groove.grammar.type.TypeElement;
 import nl.utwente.groove.grammar.type.TypeGraph;
 import nl.utwente.groove.grammar.type.TypeNode;
 import nl.utwente.groove.match.automaton.RegAut;
 import nl.utwente.groove.match.automaton.RegAutCalculator;
+import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.parse.FormatException;
 
 /**
@@ -319,62 +318,80 @@ public class RuleDependencies {
         }
     }
 
+    /**
+     * Adds the types that the erasure of a given rule node consumes: the
+     * possible types of the node itself and those of the edges that go with it.
+     * Without a dangling edge check, the latter are all edge types that the
+     * node may have; with one, only its attributes, as the check leaves those out.
+     */
     private void addEraserNode(Set<TypeElement> consumed, RuleNode eraserNode, RuleGraph lhs) {
-        TypeNode eraserType = eraserNode.getType();
-        Set<TypeNode> sharpEraserTypes = new HashSet<>();
-        if (eraserNode.isSharp()) {
-            sharpEraserTypes.add(eraserType);
-        } else {
-            sharpEraserTypes.addAll(this.typeGraph.getSubtypes(eraserType));
-        }
-        addSharpEraserTypes(consumed, sharpEraserTypes);
+        Set<TypeNode> sharpEraserTypes = getSharpTypes(eraserNode);
         boolean checkDangling = this.properties.isCheckDangling();
-        lhs
-            .edgeSet(eraserNode)
-            .stream()
-            .filter(e -> !checkDangling || e.target() instanceof VariableNode)
-            .map(RuleEdge::getMatchingTypes)
-            .forEach(ts -> consumed.addAll(ts));
+        consumed.addAll(sharpEraserTypes);
+        consumed.addAll(getIncidentTypes(sharpEraserTypes, checkDangling));
+        // the edges of the node in the rule are erased as well,
+        // and are not among the eraser edges of the rule
+        for (RuleEdge eraserEdge : lhs.edgeSet(eraserNode)) {
+            consumed.addAll(getMatchingTypes(eraserEdge));
+        }
+    }
+
+    /** Returns the types that the image of a given rule node may have. */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private Set<TypeNode> getSharpTypes(RuleNode node) {
+        Set<TypeNode> result = new HashSet<>();
+        TypeNode type = node.getType();
+        if (node.isSharp()) {
+            result.add(type);
+        } else {
+            result.addAll(this.typeGraph.getSubtypes(type));
+        }
+        return result;
     }
 
     /**
-     * Adds a given set of node types to the
-     * of consumed types. If the rule does not check for dangling edges,
-     * also adds all potential incident edge types.
+     * Returns the edge types that a node of one of a given set of node types
+     * may have, either all of them or only the attributes.
+     * @param nodeTypes the node types, taken as sharp types
+     * @param attributesOnly if {@code true}, only the edge types to a data sort
+     * are returned
      */
-    private void addSharpEraserTypes(Set<TypeElement> consumed, Set<TypeNode> nodeTypes) {
-        consumed.addAll(nodeTypes);
-        boolean checkDangling = this.properties.isCheckDangling();
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private Set<TypeEdge> getIncidentTypes(Set<TypeNode> nodeTypes, boolean attributesOnly) {
         Set<TypeNode> superTypes = new HashSet<>();
         for (TypeNode type : nodeTypes) {
             superTypes.addAll(type.getSupertypes());
         }
-        Set<TypeEdge> incidentEdgeTypes = new HashSet<>();
-        superTypes
-            .stream()
-            .flatMap(n -> this.typeGraph.inEdgeSet(n).stream())
-            .filter(e -> !checkDangling)
-            .forEach(e -> incidentEdgeTypes.add(e));
-        superTypes
-            .stream()
-            .flatMap(n -> this.typeGraph.outEdgeSet(n).stream())
-            .filter(e -> !checkDangling || e.target().isSort())
-            .forEach(e -> incidentEdgeTypes.add(e));
+        Set<TypeEdge> result = new HashSet<>();
         for (TypeNode superType : superTypes) {
-            incidentEdgeTypes.addAll(this.typeGraph.inEdgeSet(superType));
-            incidentEdgeTypes.addAll(this.typeGraph.outEdgeSet(superType));
+            if (!attributesOnly) {
+                result.addAll(this.typeGraph.inEdgeSet(superType));
+            }
+            for (TypeEdge outEdge : this.typeGraph.outEdgeSet(superType)) {
+                if (!attributesOnly || outEdge.target().isSort()) {
+                    result.add(outEdge);
+                }
+            }
         }
-        consumed.addAll(incidentEdgeTypes);
+        return result;
     }
 
     /**
-     * Adds the incident edges of a merged node as well as
-     * the node type of the merge target to the produced elements.
+     * Adds the types that a given merger consumes and produces. The source
+     * node of the merger disappears, and all its edges are redirected to
+     * the target node, whether or not there is a dangling edge check: every
+     * edge type that the source node may have is therefore both consumed and
+     * produced, and not only those of the edges in the rule.
      */
     private void addMerger(Set<TypeElement> produced, Set<TypeElement> consumed, RuleGraph lhs,
                            RuleEdge merger) {
-        addEraserNode(consumed, merger.source(), lhs);
-        for (RuleEdge sourceEdge : lhs.edgeSet(merger.source())) {
+        RuleNode source = merger.source();
+        Set<TypeNode> sharpSourceTypes = getSharpTypes(source);
+        consumed.addAll(sharpSourceTypes);
+        Set<TypeEdge> redirected = getIncidentTypes(sharpSourceTypes, false);
+        consumed.addAll(redirected);
+        produced.addAll(redirected);
+        for (RuleEdge sourceEdge : lhs.edgeSet(source)) {
             Set<TypeElement> types = getMatchingTypes(sourceEdge);
             consumed.addAll(types);
             produced.addAll(types);
@@ -434,33 +451,22 @@ public class RuleDependencies {
                 isolatedNodes.remove(edge.target());
             }
         }
-        // if there is a dangling edge check, dangling edge types are negative conditions
+        // if there is a dangling edge check, an erased node may have no edges
+        // but its attributes and the edges that the rule erases with it. All
+        // edge types that the node may have are therefore negative conditions,
+        // those of the erased edges included: a second edge of such a type
+        // dangles just the same
         if (this.properties.isCheckDangling() && cond.hasRule()) {
             var rule = cond.getRule();
             assert rule != null;
             RuleGraph rhs = rule.rhs();
             for (RuleNode lhsNode : pattern.nodeSet()) {
                 if (!rhs.containsNode(lhsNode)) {
-                    Set<TypeEdge> danglingEdges = new HashSet<>();
-                    // add all incoming edge types
-                    this.typeGraph
-                        .inEdgeSet(lhsNode.getType())
-                        .stream()
-                        .forEach(e -> danglingEdges.add(e));
-                    // add all non-attribute outgoing edge types
-                    this.typeGraph
-                        .outEdgeSet(lhsNode.getType())
-                        .stream()
-                        .filter(e -> !e.target().isSort())
-                        .forEach(e -> danglingEdges.add(e));
-                    // remove all edges that are explicitly removed
-                    pattern
-                        .edgeSet(lhsNode)
-                        .stream()
-                        .map(RuleEdge::getType)
-                        .filter(Objects::nonNull)
-                        .forEach(e -> danglingEdges.remove(e));
-                    negative.addAll(danglingEdges);
+                    for (TypeEdge edgeType : getIncidentTypes(getSharpTypes(lhsNode), false)) {
+                        if (!edgeType.target().isSort()) {
+                            negative.add(edgeType);
+                        }
+                    }
                 }
             }
         }
