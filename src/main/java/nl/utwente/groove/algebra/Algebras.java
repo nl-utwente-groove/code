@@ -171,11 +171,16 @@ public class Algebras {
                 for (int i = 0; i < parSorts.size(); i++) {
                     int userIx = i - receiverCount;
                     boolean isTail = e.getKey().hasTail() && i == parSorts.size() - 1;
+                    // a tail of system values may also be given as one sequence
+                    var seqSort = e.getKey().getTailSeqSort();
                     help
                         .addPar(0 <= userIx && userIx < userDocs.length
                             ? userDocs[userIx]
                             : isTail
                                 ? "any number of " + parSorts.get(i).name() + "-typed expressions"
+                                    + (seqSort == null
+                                        ? ""
+                                        : ", or one " + seqSort.name() + "-typed expression")
                                 : parSorts.get(i).name() + "-typed expression");
                 }
                 result.add(help);

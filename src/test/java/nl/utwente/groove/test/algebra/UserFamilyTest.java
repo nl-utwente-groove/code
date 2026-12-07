@@ -46,11 +46,13 @@ import nl.utwente.groove.algebra.PointUserAlgebra;
 import nl.utwente.groove.algebra.Sort;
 import nl.utwente.groove.algebra.TermUserAlgebra;
 import nl.utwente.groove.algebra.UserSignature;
+import nl.utwente.groove.algebra.ValueSeq;
 import nl.utwente.groove.algebra.syntax.CallExpr;
 import nl.utwente.groove.algebra.syntax.Expression;
 import nl.utwente.groove.annotation.IntSeq;
 import nl.utwente.groove.test.algebra.user.UserTypeIntBool;
 import nl.utwente.groove.test.algebra.user.UserTypePoly;
+import nl.utwente.groove.test.algebra.user.UserTypeSeqPair;
 import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.QualName;
 import nl.utwente.groove.util.parse.FormatException;
@@ -255,6 +257,70 @@ public class UserFamilyTest {
         var set = UserSignature.getValueSet(constant);
         assertNotNull(set);
         assertEquals(UserSignature.getValueSet(value), set);
+    }
+
+    /**
+     * In the big family, a sequence argument or a tail given as a whole is converted to
+     * the Java sequence, and a sequence result to the sequence of big values (gh #942).
+     */
+    @Test
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    public void testBigSequences() throws FormatException {
+        loadSequenceClasses();
+        var family = AlgebraFamily.BIG;
+        assertEquals(BigInteger.valueOf(17), value(family, "horner(2,[1,2,3])"));
+        var evens = assertInstanceOf(ValueSeq.class, value(family, "evens(3)"));
+        assertEquals(family.toValue(Sort.INTSEQ.createConstant("[0, 2, 4]")), evens);
+        assertInstanceOf(BigInteger.class, evens.getElems().get(0));
+        assertEquals(family.toValue(Sort.INTSEQ.createConstant("[1, 2, 3]")),
+                     value(family, "coeffs(UserTypePoly(\"p\",1,2,3))"));
+        // an element out of the range of int
+        checkError(family, Sort.INT, "pick([100000000000000000000],0)");
+        assertEquals(new UserTypeSeqPair(IntSeq.of(1, 2), IntSeq.of(3, 4)),
+                     value(family, "UserTypeSeqPair([1,2],3,4)"));
+    }
+
+    /** In the point family, a user operation with a sequence in any position yields
+     * the point value of its result sort (gh #942).
+     */
+    @Test
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    public void testPointSequences() throws FormatException {
+        loadSequenceClasses();
+        var family = AlgebraFamily.POINT;
+        assertEquals(pointOf(Sort.INTSEQ), value(family, "evens(3)"));
+        assertEquals(pointOf(Sort.INTSEQ), value(family, "coeffs(UserTypePoly(\"p\",1,2,3))"));
+        assertEquals(pointOf(Sort.INT), value(family, "horner(2,[1,2,3])"));
+    }
+
+    /** In the term family, a constructor with its tail as a whole is the constant that lists
+     * the elements, and any other application of a user operation with a sequence is a call (gh #942).
+     */
+    @Test
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    public void testTermSequences() throws FormatException {
+        loadSequenceClasses();
+        var family = AlgebraFamily.TERM;
+        var whole = assertInstanceOf(Constant.class, value(family, "UserTypePoly(\"p\",[1,2,3])"));
+        assertEquals(value(family, "UserTypePoly(\"p\",1,2,3)"), whole);
+        var evens = assertInstanceOf(CallExpr.class, value(family, "evens(3)"));
+        assertEquals(Sort.INTSEQ, evens.getSort());
+        var coeffs = assertInstanceOf(CallExpr.class,
+                                      value(family, "coeffs(UserTypePoly(\"p\",1,2,3))"));
+        assertEquals(Sort.INTSEQ, coeffs.getSort());
+        var horner = assertInstanceOf(CallExpr.class, value(family, "horner(2,[1,2,3])"));
+        assertEquals(Sort.INT, horner.getSort());
+    }
+
+    /** Loads the user classes of this test plus those with sequences in any position. */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    private void loadSequenceClasses() {
+        UserSignature
+            .setUserClass(Stream
+                .of("UserOpsExample", "UserTypeIntBool", "UserTypePoly", "UserOpsSeq",
+                    "UserTypeSeqPair", "UserOpsSeqAny")
+                .map(PACKAGE_NAME::extend)
+                .toList());
     }
 
     /** Tests that an expression has the error value of a given sort under a given family. */

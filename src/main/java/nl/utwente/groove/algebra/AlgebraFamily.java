@@ -436,6 +436,12 @@ public enum AlgebraFamily implements DocumentedEnum {
             var javaArgs = new ArrayList<>(args.size());
             for (int i = 0; i < args.size(); i++) {
                 var algebra = getAlgebra(op.getParamSort(i));
+                var seqSort = op.getTailSeqSort();
+                if (seqSort != null && op.isWholeTail(i, args.size())
+                    && getAlgebra(seqSort).isValidValue(args.get(i))) {
+                    // the tail as a whole rather than its only element
+                    algebra = getAlgebra(seqSort);
+                }
                 javaArgs.add(algebra.toJavaValueExact(args.get(i)));
             }
             var result = invokeJava(javaArgs);
@@ -537,6 +543,8 @@ public enum AlgebraFamily implements DocumentedEnum {
          * Converts the arguments of an operator with a variable argument tail
          * into the arguments of its executable, by collecting the tail arguments
          * into a single sequence of the type of the last parameter.
+         * A single tail argument that is itself a sequence of that type is the tail
+         * as a whole (see {@link Operator#getTailSeqSort()}), and is passed on as it is.
          * @throws IllegalArgumentException if there are too few arguments, or
          * the tail arguments are not of the element type of the sequence
          * @see Operator#hasTail()
@@ -553,6 +561,11 @@ public enum AlgebraFamily implements DocumentedEnum {
             var tail = args.subList(fixed, args.size());
             var parTypes = executable.getParameterTypes();
             var seqType = parTypes[parTypes.length - 1];
+            if (getOperator().getTailSeqSort() != null && tail.size() == 1
+                && seqType.isInstance(tail.get(0))) {
+                // no element of a tail of system values is a sequence
+                return result;
+            }
             try {
                 Seq<?> seq;
                 if (seqType == IntSeq.class) {

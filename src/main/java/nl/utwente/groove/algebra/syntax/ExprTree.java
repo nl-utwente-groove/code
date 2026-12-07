@@ -219,11 +219,47 @@ public class ExprTree extends AExprTree<ExprTree.ExprOp,ExprTree> {
         var result = super.getConstant();
         var userConstArgs = this.userConstArgs;
         if (result == null && userConstArgs != null) {
-            setConstant(result = Constant
-                .instance(getOp().getOperator(Sort.USER), userConstArgs.toArray(new Constant[0])),
-                        true);
+            var op = getOp().getOperator(Sort.USER);
+            int argCount = userConstArgs.size();
+            var args = new Constant[argCount];
+            for (int i = 0; i < argCount; i++) {
+                var arg = userConstArgs.get(i);
+                if (arg == null) {
+                    // the empty sequence, of the sort that the constructor takes here
+                    var sort = getEmptySeqSort(op, i, argCount);
+                    if (sort == null) {
+                        // not a constant after all
+                        this.userConstArgs = null;
+                        return null;
+                    }
+                    arg = Constant.instance(sort, List.of());
+                }
+                args[i] = arg;
+            }
+            setConstant(result = Constant.instance(op, args), true);
         }
         return result;
+    }
+
+    /**
+     * Returns the sequence sort that a given operator takes at a given position
+     * of a call with a given number of arguments: the sort of the empty sequence there,
+     * which has no sort of its own (gh #942).
+     * @return the sequence sort, or {@code null} if the operator takes no sequence
+     * at the position or does not allow the number of arguments
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private static @Nullable Sort getEmptySeqSort(Operator op, int index, int argCount) {
+        if (!op.allowsArgCount(argCount)) {
+            return null;
+        }
+        if (op.isWholeTail(index, argCount)) {
+            return op.getTailSeqSort();
+        }
+        var result = op.getParamSort(index);
+        return result.isSequence()
+            ? result
+            : null;
     }
 
     @Override
@@ -234,6 +270,9 @@ public class ExprTree extends AExprTree<ExprTree.ExprOp,ExprTree> {
             var constArg = arg.getConstant();
             if (constArg != null && constArg.getSort() != Sort.USER) {
                 userConstArgs.add(constArg);
+            } else if (constArg == null && arg.emptySeq) {
+                // typed by its position, once all arguments are there
+                userConstArgs.add(null);
             } else {
                 this.userConstArgs = null;
             }
@@ -241,8 +280,10 @@ public class ExprTree extends AExprTree<ExprTree.ExprOp,ExprTree> {
         super.addArg(arg);
     }
 
-    /** List of constructor arguments, if this expression tree represents a user type constant. */
-    private @Nullable List<Constant> userConstArgs;
+    /** List of constructor arguments, if this expression tree represents a user type constant.
+     * An empty sequence without a sort of its own is {@code null} in this list.
+     */
+    private @Nullable List<@Nullable Constant> userConstArgs;
 
     /**
      * Makes this tree a sequence constant with given elements (gh #942).
@@ -472,6 +513,10 @@ public class ExprTree extends AExprTree<ExprTree.ExprOp,ExprTree> {
      * @param op the operator of the new expression
      * @param args operator arguments. Each argument is a map from
      * possible types to corresponding expressions
+     * For an operator with a variable argument tail, a single argument in the position
+     * of the tail is an element of the tail if it can be typed as one, and otherwise
+     * the tail as a whole, if it can be typed as a sequence (gh #942): the element reading wins,
+     * so that an argument of unknown sort is typed as it was before sequences were values.
      * @throws FormatException if {@code args} does not have values
      * for the required operator types
      */
@@ -494,6 +539,10 @@ public class ExprTree extends AExprTree<ExprTree.ExprOp,ExprTree> {
                 ? parTypes.get(0)
                 : op.getParamSort(i);
             Expression arg = args.get(i).get(sort);
+            if (arg == null && op.isWholeTail(i, args.size())) {
+                // there is no element typing, so the argument may be the tail as a whole
+                arg = args.get(i).get(op.getTailSeqSort());
+            }
             if (arg == null) {
                 throw new FormatException("Parameter %s of '%s' should have type %s", i,
                     getParseString(), sort);

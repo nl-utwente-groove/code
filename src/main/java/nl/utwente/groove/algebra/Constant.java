@@ -352,8 +352,22 @@ public final class Constant extends Expression {
         return new Constant(BigInteger.valueOf(value));
     }
 
-    /** Returns a user constant containing the given constructor and constant arguments. */
+    /** Returns a user constant containing the given constructor and constant arguments.
+     * A sequence constant that is the variable argument tail of the constructor as a whole
+     * (see {@link Operator#getTailSeqSort()}) is replaced by its elements, so that
+     * a user value has one constant, whichever way its tail is written (gh #942).
+     */
     public static Constant instance(Operator op, Constant... args) {
+        int last = args.length - 1;
+        if (last >= 0 && op.isWholeTail(last, args.length)
+            && args[last].getSort() == op.getTailSeqSort() && !args[last].isError()) {
+            var elems = args[last].getSeqRepr();
+            var flatArgs = Arrays.copyOf(args, last + elems.size());
+            for (int i = 0; i < elems.size(); i++) {
+                flatArgs[last + i] = elems.get(i);
+            }
+            args = flatArgs;
+        }
         return new Constant(op, args);
     }
 
