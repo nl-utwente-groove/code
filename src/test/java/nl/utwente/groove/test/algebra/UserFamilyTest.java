@@ -296,9 +296,8 @@ public class UserFamilyTest {
             checkError(family, Sort.USER, "AnyU");
             checkError(family, Sort.INT, "getInt(AnyU)");
         }
-        // it is typed as the error constant is: it stands for no value of any user type
-        assertEquals(UserSignature.getValueSet(Constant.error(Sort.USER)),
-                     UserSignature.getValueSet(constant));
+        // as a value it is of no user type, so that no declared type is checked against it
+        assertNull(UserSignature.getValueSet(constant));
     }
 
     /** Tests that an expression has the error value of a given sort under a given family. */

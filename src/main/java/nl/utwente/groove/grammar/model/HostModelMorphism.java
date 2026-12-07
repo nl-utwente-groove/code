@@ -90,9 +90,14 @@ class HostModelMorphism {
             }
         }
         // then the value nodes because their numbers are generated
+        // the user point constant is a value under the point family only
+        var hasPointFamily
+            = grammar != null && grammar.getProperties().getAlgebraFamily() == AlgebraFamily.POINT;
         for (AspectNode modelNode : normalSource.nodeSet()) {
             if (modelNode.has(Category.SORT)) {
-                checkUserPoint(modelNode, errors);
+                if (!hasPointFamily) {
+                    checkUserPoint(modelNode, errors);
+                }
                 processModelNode(family, modelNode, map, target);
             }
         }
@@ -231,10 +236,12 @@ class HostModelMorphism {
 
     /**
      * Reports a value node that holds the user point constant (gh #942), by itself
-     * or as an argument of a user constant. The constant only occurs in states under
-     * the point algebra family, and is not allowed in a host graph under any family.
+     * or as an argument of a user constant. To be called if the grammar does not
+     * have the point algebra family, or if there is no grammar: the constant is
+     * the user value of that family, and a host graph that holds it, such as a saved
+     * state, is a host graph under that family only.
      * It is reported here rather than in the aspect node, where the error constants
-     * are reported, because the aspect graph of a state has it legitimately.
+     * are reported, because the aspect graph does not know the family.
      * @see Constant#hasUserPoint()
      */
     @AIGenerated("Claude Fable 5.2, 2026-12")

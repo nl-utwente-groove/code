@@ -25,11 +25,14 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+
 import org.junit.ClassRule;
 import org.junit.Test;
 
 import nl.utwente.groove.algebra.AlgebraFamily;
 import nl.utwente.groove.algebra.Constant;
+import nl.utwente.groove.algebra.PointUserAlgebra;
 import nl.utwente.groove.explore.config.ExploreConfig;
 import nl.utwente.groove.explore.config.ExploreTypeConverter;
 import nl.utwente.groove.grammar.Grammar;
@@ -182,8 +185,8 @@ public class OverridesTest {
     /**
      * Tests that a state with a user value of an exploration under the point family
      * converts to an aspect graph with the user point constant (gh #942), so that it
-     * can be displayed and saved, and that the saved state is not a host graph of the
-     * grammar under any family: the constant only occurs in states.
+     * can be displayed and saved, and that the saved state is a host graph of the
+     * grammar under the point family and under no other one.
      */
     @Test
     @AIGenerated("Claude Fable 5.2, 2026-12")
@@ -199,11 +202,19 @@ public class OverridesTest {
             var properties = model.getProperties().clone();
             properties.setAlgebraFamily(family);
             derived.setProperties(properties);
-            var refused = assertThrows(FormatException.class,
-                                       () -> new HostModel(derived, state).toResource(),
-                                       family.getName());
-            var message = String.valueOf(refused.getMessage());
-            assertTrue(message.contains(Constant.USER_POINT_ERROR.formatted("AnyU")), message);
+            var hostModel = new HostModel(derived, state);
+            if (family == AlgebraFamily.POINT) {
+                var values = hostModel.toResource().clone(family).nodeSet().stream()
+                    .filter(ValueNode.class::isInstance).map(ValueNode.class::cast)
+                    .map(ValueNode::getValue).toList();
+                assertEquals(List.of(PointUserAlgebra.POINT), values);
+            } else {
+                var refused = assertThrows(FormatException.class, hostModel::toResource,
+                                           family.getName());
+                var message = String.valueOf(refused.getMessage());
+                assertTrue(message.contains(Constant.USER_POINT_ERROR.formatted("AnyU")),
+                           message);
+            }
         }
     }
 

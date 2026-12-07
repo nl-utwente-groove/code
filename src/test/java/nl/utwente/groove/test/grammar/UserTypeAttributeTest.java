@@ -34,6 +34,7 @@ import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+import nl.utwente.groove.algebra.AlgebraFamily;
 import nl.utwente.groove.algebra.Constant;
 import nl.utwente.groove.grammar.aspect.AspectGraph;
 import nl.utwente.groove.grammar.model.GrammarModel;
@@ -42,6 +43,7 @@ import nl.utwente.groove.grammar.type.TypeEdge;
 import nl.utwente.groove.grammar.type.TypeLabel;
 import nl.utwente.groove.graph.GraphRole;
 import nl.utwente.groove.util.AIGenerated;
+import nl.utwente.groove.util.parse.FormatException;
 
 /**
  * Tests the declared user types of attributes (gh #944): a type graph label
@@ -218,15 +220,33 @@ public class UserTypeAttributeTest {
     }
 
     /**
-     * The user point constant only occurs in states under the point algebra family:
-     * it is not allowed in a host graph or a rule (gh #942).
+     * The user point constant is the user value of the point algebra family (gh #942):
+     * it is allowed in a host graph of a grammar with that family, where no declared
+     * type is checked against it, and not in a host graph under another family
+     * or in a rule.
      */
     @Test
     @AIGenerated("Claude Fable 5.2, 2026-12")
-    public void testUserPoint() throws IOException {
+    public void testUserPoint() throws IOException, FormatException {
         var error = Constant.USER_POINT_ERROR.formatted("AnyU");
         assertHostErrors(List.of(error), edge("a", "u", "v"), edge("v", "user:AnyU", "v"));
         assertHostErrors(List.of(error), edge("a", "let:u = AnyU", "a"));
+        for (var family : AlgebraFamily.values()) {
+            var grammar = UserTypeFixture.newGrammar();
+            var properties = grammar.getProperties().clone();
+            properties.setAlgebraFamily(family);
+            grammar.setProperties(properties);
+            UserTypeFixture.loadUserClasses();
+            var host = UserTypeFixture
+                .graph(grammar, GraphRole.HOST, edge("a", "let:u = AnyU", "a"),
+                       edge("a", "let:s = AnyU", "a"));
+            var model = new HostModel(grammar, host);
+            var expected = family == AlgebraFamily.POINT
+                ? List.of()
+                : List.of(error, error);
+            assertEquals(expected, UserTypeFixture.toStrings(model.getErrors(), model.getSource()),
+                         family.getName());
+        }
         assertRuleErrors(List.of(error), edge("a", "let:u = AnyU", "a"));
         assertRuleErrors(List.of(error), edge("a", "let:u = push(AnyU,1)", "a"));
     }

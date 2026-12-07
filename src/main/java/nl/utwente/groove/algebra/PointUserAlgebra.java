@@ -28,11 +28,12 @@ import nl.utwente.groove.util.Keywords;
  * default family: which user types there are depends on the grammar, and none of them has
  * a value that could stand for the others. It has a constant of its own instead, the
  * user point constant (see {@link Constant#userPoint()}), with the reserved symbol
- * {@link #POINT_SYMBOL}. That constant is a run-time construct: it lets a state
- * with a user value be displayed and saved, and is not allowed in the host graphs,
- * rules or control programs of a grammar. It stands for itself in the term family
- * and has no value in the default and big families, which only matters when a
- * state of this family is converted to another one.
+ * {@link #POINT_SYMBOL}. That constant lets a state with a user value be displayed
+ * and saved, and be a start graph of a grammar that has this family. It is not
+ * allowed in a host graph under another family, nor in a rule or control program.
+ * It stands for itself in the term family, in which the host graphs of a grammar
+ * are built, and has no value in the default and big families, which only matters
+ * when a state of this family is converted to one of those.
  * @author Arend Rensink
  * @version $Revision$
  */

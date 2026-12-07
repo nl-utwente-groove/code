@@ -211,7 +211,8 @@ public sealed abstract class Expression permits Constant, Variable, FieldExpr, C
     /**
      * Indicates if the user point constant occurs in this expression (gh #942).
      * The constant stands for the single user value of the point algebra family;
-     * it only occurs in states, and is not allowed in host graphs, rules or control programs.
+     * it only occurs in states and host graphs under that family, and is not allowed
+     * in rules or control programs.
      * @see Constant#isUserPoint()
      */
     @AIGenerated("Claude Fable 5.2, 2026-12")

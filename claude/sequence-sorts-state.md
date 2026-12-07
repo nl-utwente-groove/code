@@ -291,37 +291,47 @@ parallel, on a branch of its own off the same commit, so the two need a merge.
   `Sort.USER.denotesValidValue` is true for the name, which is what makes the scanner
   yield a constant for it; `createValidConstant` returns it. It reads `user:AnyU` and
   `let:p=AnyU`, and can be an argument of a constructor call.
-- **A run-time construct only** (Arend, 2026-12-07, after the first version, which
-  allowed it in host graphs under point and term): `AnyU` exists so that a state of
-  an exploration under point can be displayed and saved. It is not allowed in a host
-  graph, a rule or a control program, under any family; the message is
+- **Where it is allowed** (Arend, 2026-12-07, in two steps: first "a run-time
+  construct only", refused in every host graph, then "valid in a start graph under
+  the point algebra after all"): in states under point, and in a host graph of a
+  grammar that has the point family, so that a saved state is a start graph there.
+  Not in a host graph under another family (default, big, term, or no grammar),
+  not in a rule and not in a control program; the message is
   `Constant.USER_POINT_ERROR`. `Expression.hasUserPoint()` finds it, also as an
   argument. The three places:
   - host graphs: `HostModelMorphism.checkUserPoint`, on the value nodes of the
-    normalised graph. Not in `AspectNode`, where the error constants are reported:
-    the aspect graph of a state has it legitimately, and has the same graph role.
+    normalised graph, unless the family of the grammar is point. Not in
+    `AspectNode`, where the error constants are reported: the aspect graph does
+    not know the family.
   - rules: `PatternBuilder.computeNodeImage`, where a value node gets its constant.
   - control: `CtrlHelper.checkInArg`. By itself `AnyU` is an identifier to the
     control lexer and is reported as an undeclared variable; inside an argument
     (`push(AnyU, 1)`, `user:AnyU`) the expression parser reads it as the constant,
     also when a variable of that name is declared, so both messages can appear.
-  So a state saved under point is not a start graph, and "use state as start graph"
-  on such a state gives a grammar with an error.
+  The family is that of the grammar properties. An exploration that overrides the
+  family to point runs on a derived model with the property changed
+  (`GrammarModel.toGrammar(AlgebraFamily)`), in which the start graph is accepted,
+  while the grammar as loaded reports it; whether the Simulator and the Generator
+  get as far as the override with such a grammar is not tried.
 - **Per family.** Point: the constant of the point value (`toTerm`, `toSymbol`).
-  Term: itself. Default and big: no value, `JavaUserAlgebra.toValueFromConstant`
-  gives the error value of the sort. With the constant kept out of the grammar this
-  only matters when a state under point is converted to another family.
-- **Typing.** `UserSignature.getTypeSet` gives it all user types, as it does for the
-  error constant: no declared type is checked against it.
+  Term: itself, which is what a host graph of a point grammar holds until the GTS
+  converts it. Default and big: no value, `JavaUserAlgebra.toValueFromConstant`
+  gives the error value of the sort; that only happens when a state under point is
+  converted to one of those families.
+- **Typing.** As a value it is of no user type: `UserSignature.getValueSet` is null
+  for it, so the declared type of an attribute is not checked against it in a host
+  graph (`let:s = AnyU` with `s` a stack is accepted under point). In an expression
+  `getTypeSet` gives it all user types, as it does for the error constant.
 - **Not done.** A user type named `AnyU` is not reported, as one named `NaU` is not.
-  The Viewer and Imager report a saved point state like any host graph with the
-  constant, if they build a host model for it (not looked at). No syntax help: the
+  The Viewer and Imager, which have no grammar, report a saved point state if they
+  build a host model for it (not looked at). No syntax help: the
   error symbols have none either. Not tried in the Simulator.
 - **Tests.** `UserFamilyTest.testUserPointConstant` (parsing, value per family, the
   constant as an argument, typing), `OverridesTest.testUserPointState` (poly-growth
   under point: the start state converts without errors and reads `let:p=AnyU`; the
-  saved state is refused as a host graph under each of the four families),
-  `UserTypeAttributeTest.testUserPoint` (host graph and rule) and
+  saved state is a host graph under point and is refused under the three other
+  families), `UserTypeAttributeTest.testUserPoint` (host graph per family, with a
+  declared attribute; rule) and
   `UserTypeControlTest.testUserPoint` (control arguments).
 - **Gates.** After the last commit: suite with slow tests, without GUI tests and with
   the corpus: 1113 run (1109 and the 4 new tests), no failures, no skips. Whole-project null check: no

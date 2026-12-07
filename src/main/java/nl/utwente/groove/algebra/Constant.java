@@ -274,11 +274,11 @@ public final class Constant extends Expression {
      * It is not an error constant, but has no constructor call and so stands for
      * no value of any user type.
      * <p>
-     * The constant is a run-time construct: it is the term and the symbol of the
-     * user values in the states of an exploration under the point family, so that
-     * such a state can be displayed and saved. It is not allowed in the host graphs,
-     * rules or control programs of a grammar, under any family (see
-     * {@link #USER_POINT_ERROR}).
+     * The constant is the term and the symbol of the user values in the states of
+     * an exploration under the point family, so that such a state can be displayed
+     * and saved. A host graph can hold it if the grammar has the point family, which
+     * makes a saved state a start graph; it is not allowed in a host graph under
+     * another family, nor in a rule or control program (see {@link #USER_POINT_ERROR}).
      * @see #userPoint()
      */
     @AIGenerated("Claude Fable 5.2, 2026-12")
@@ -435,13 +435,14 @@ public final class Constant extends Expression {
     private static final Constant USER_POINT = new Constant();
 
     /**
-     * Message format for a constant in a host graph, rule or control program
-     * in which the user point constant occurs; the parameter is the symbol of the constant.
+     * Message format for a constant in which the user point constant occurs, in a
+     * rule, a control program or a host graph of a grammar that does not have the
+     * point family; the parameter is the symbol of the constant.
      * @see #hasUserPoint()
      */
     public static final String USER_POINT_ERROR
         = "User value '%s' is not allowed here: '" + Keywords.ANYU
-            + "' only occurs in states under the point algebra family";
+            + "' only occurs in graphs under the point algebra family";
 
     /** Returns a (unique) constant representing the error value of a given sort. */
     public static Constant error(Sort sort) {

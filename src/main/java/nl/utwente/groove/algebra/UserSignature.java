@@ -1879,10 +1879,15 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
      * @param value a value of the user algebra of one of the families
      * @return the singleton set of the class of {@code value}, labelled with that class,
      * or {@code null} if that is not a currently loaded user type, as for an error value
-     * or the single user value of the point family
+     * or the single user value of the point family and the constant for it
+     * (see {@link Constant#isUserPoint()})
      */
     @AIGenerated("Claude Fable 5.2, 2026-11")
     public static @Nullable TypeSet getValueSet(Object value) {
+        if (value instanceof Constant constant && constant.isUserPoint()) {
+            // the user point constant is the value of the point family, of no user type
+            return null;
+        }
         if (value instanceof Expression expr) {
             return getTypeSet(expr);
         }
