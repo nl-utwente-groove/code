@@ -106,6 +106,10 @@ public class Keywords {
     @Reserved
     public static final String NAU = "NaU";
 
+    /** Denotation of the single {@link Sort#USER} value of the point algebra family. */
+    @Reserved
+    public static final String ANYU = "AnyU";
+
     /**
      * The parameter prefix.
      * @see AspectKind#PARAM_BI

@@ -162,13 +162,20 @@ public enum Sort {
 
         @Override
         public Constant createValidConstant(String symbol) throws FormatException {
+            if (Keywords.ANYU.equals(symbol)) {
+                return Constant.userPoint();
+            }
             var expr = ExprTreeParser.parseExpr(symbol, false);
             return expr.toConstant();
         }
 
+        /**
+         * The only name that denotes a user value by itself is the one of the user
+         * point constant (gh #942); any other user constant is a constructor call.
+         */
         @Override
         public boolean denotesValidValue(String symbol) {
-            return false;
+            return Keywords.ANYU.equals(symbol);
             //            try {
             //                var expr = ExprTreeParser.parseExpr(symbol, false);
             //                return expr.hasConstant();

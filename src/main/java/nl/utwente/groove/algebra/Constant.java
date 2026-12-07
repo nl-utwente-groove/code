@@ -33,6 +33,7 @@ import nl.utwente.groove.algebra.syntax.CallExpr;
 import nl.utwente.groove.algebra.syntax.Expression;
 import nl.utwente.groove.algebra.syntax.Variable;
 import nl.utwente.groove.util.AIGenerated;
+import nl.utwente.groove.util.Keywords;
 import nl.utwente.groove.util.line.Line;
 import nl.utwente.groove.util.parse.OpKind;
 import nl.utwente.groove.util.parse.StringHandler;
@@ -153,6 +154,20 @@ public final class Constant extends Expression {
         this.seqRepr = null;
     }
 
+    /** Constructs the user point constant. */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private Constant() {
+        super(true);
+        this.sort = Sort.USER;
+        this.symbol = Keywords.ANYU;
+        this.intRepr = null;
+        this.boolRepr = null;
+        this.stringRepr = null;
+        this.realRepr = null;
+        this.userRepr = null;
+        this.seqRepr = null;
+    }
+
     @Override
     public boolean isTerm() {
         return true;
@@ -240,8 +255,10 @@ public final class Constant extends Expression {
     private final Boolean boolRepr;
 
     /**
-     * Returns the constructor call, if this is a {@link Sort#BOOL} constant.
-     * This is the unquoted version of the constant symbol.
+     * Returns the constructor call, if this is a {@link Sort#USER} constant.
+     * @return the constructor call, or {@code null} if this is the error constant
+     * or the user point constant
+     * @see #isUserPoint()
      */
     public CallExpr getUserRepr() {
         assert getSort() == Sort.USER;
@@ -250,6 +267,35 @@ public final class Constant extends Expression {
 
     /** Internal representation in case this is a {@link Sort#USER} constant. */
     private final CallExpr userRepr;
+
+    /**
+     * Indicates if this is the user point constant (gh #942): the constant
+     * {@link Keywords#ANYU} for the single user value of the point algebra family.
+     * It is not an error constant, but has no constructor call and so stands for
+     * no value of any user type.
+     * @see #userPoint()
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public boolean isUserPoint() {
+        return this == USER_POINT;
+    }
+
+    /**
+     * Indicates if this is the user point constant, or a user constant that
+     * has it among the (nested) arguments of its constructor call.
+     * Such a constant only has a value in the point and term algebra families.
+     * @see #isUserPoint()
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public boolean hasUserPoint() {
+        if (getSort() != Sort.USER) {
+            return false;
+        }
+        var call = this.userRepr;
+        return call == null
+            ? isUserPoint()
+            : call.getArgs().stream().anyMatch(a -> a instanceof Constant c && c.hasUserPoint());
+    }
 
     /**
      * Returns the constants for the elements, if this is a constant of a sequence sort.
@@ -271,7 +317,10 @@ public final class Constant extends Expression {
         case INT -> getIntRepr();
         case REAL -> getRealRepr();
         case STRING -> getStringRepr();
-        case USER -> getUserRepr();
+        // the user point constant is represented by its symbol
+        case USER -> isUserPoint()
+            ? Keywords.ANYU
+            : getUserRepr();
         case INTSEQ, REALSEQ, STRINGSEQ, BOOLSEQ -> getSeqRepr();
         };
     }
@@ -366,6 +415,18 @@ public final class Constant extends Expression {
     public static Constant instance(Sort sort, List<Constant> elems) {
         return new Constant(sort, elems);
     }
+
+    /**
+     * Returns the (unique) user point constant (gh #942).
+     * @see #isUserPoint()
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public static Constant userPoint() {
+        return USER_POINT;
+    }
+
+    /** The user point constant. */
+    private static final Constant USER_POINT = new Constant();
 
     /** Returns a (unique) constant representing the error value of a given sort. */
     public static Constant error(Sort sort) {

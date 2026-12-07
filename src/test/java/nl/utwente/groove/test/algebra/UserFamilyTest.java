@@ -19,6 +19,7 @@ package nl.utwente.groove.test.algebra;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -255,6 +256,49 @@ public class UserFamilyTest {
         var set = UserSignature.getValueSet(constant);
         assertNotNull(set);
         assertEquals(UserSignature.getValueSet(value), set);
+    }
+
+    /**
+     * Tests the user point constant: the constant for the single user value of the
+     * point family, which stands for itself in the term family and has no value
+     * in the default and big families.
+     */
+    @Test
+    public void testUserPointConstant() throws FormatException {
+        var constant = Sort.USER.createConstant("AnyU");
+        assertSame(Constant.userPoint(), constant);
+        assertTrue(constant.isUserPoint());
+        assertTrue(constant.hasUserPoint());
+        assertFalse(constant.isError());
+        assertEquals("AnyU", constant.getSymbol());
+        assertNotEquals(Constant.error(Sort.USER), constant);
+        var other = Sort.USER.createConstant(INT_BOOL);
+        assertNotEquals(other, constant);
+        assertFalse(other.isUserPoint());
+        assertFalse(other.hasUserPoint());
+        // the symbol is an expression, with and without its sort
+        assertSame(constant, Expression.parse("AnyU").toExpression());
+        assertSame(constant, Expression.parse("user:AnyU").toExpression());
+        // in the point family it is the constant of the point value
+        var point = PointUserAlgebra.POINT;
+        assertEquals(point, AlgebraFamily.POINT.toValue(constant));
+        assertSame(constant, PointUserAlgebra.instance.toTerm(point));
+        assertEquals("AnyU", PointUserAlgebra.instance.toSymbol(point));
+        // in the term family it stands for itself, also as an argument
+        assertSame(constant, AlgebraFamily.TERM.toValue(constant));
+        assertEquals("AnyU", TermUserAlgebra.instance.toSymbol(constant));
+        var call = assertInstanceOf(CallExpr.class, value(AlgebraFamily.TERM, "getInt(AnyU)"));
+        assertEquals(List.of(constant), call.getArgs());
+        // in the families with Java values it has no value
+        for (var family : List.of(AlgebraFamily.DEFAULT, AlgebraFamily.BIG)) {
+            var value = assertInstanceOf(ErrorValue.class, family.toValue(constant));
+            assertEquals(Sort.USER, value.getSort());
+            checkError(family, Sort.USER, "AnyU");
+            checkError(family, Sort.INT, "getInt(AnyU)");
+        }
+        // it is typed as the error constant is: it stands for no value of any user type
+        assertEquals(UserSignature.getValueSet(Constant.error(Sort.USER)),
+                     UserSignature.getValueSet(constant));
     }
 
     /** Tests that an expression has the error value of a given sort under a given family. */

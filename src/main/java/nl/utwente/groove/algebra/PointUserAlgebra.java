@@ -17,8 +17,8 @@
 package nl.utwente.groove.algebra;
 
 import nl.utwente.groove.algebra.syntax.Expression;
-import nl.utwente.groove.algebra.syntax.Variable;
 import nl.utwente.groove.util.AIGenerated;
+import nl.utwente.groove.util.Keywords;
 
 /**
  * User algebra of the {@link AlgebraFamily#POINT} family: there is a single user value,
@@ -26,10 +26,10 @@ import nl.utwente.groove.util.AIGenerated;
  * <p>
  * Unlike the point values of the system sorts, this value is not one of the values of the
  * default family: which user types there are depends on the grammar, and none of them has
- * a value that could stand for the others. So the point value has no constant either.
- * Its symbol is {@link #POINT_SYMBOL}, which does not parse as a user constant,
- * and its term is a variable of that name, which the point family evaluates to the
- * point value like every other expression of the sort.
+ * a value that could stand for the others. It has a constant of its own instead, the
+ * user point constant (see {@link Constant#userPoint()}), with the reserved symbol
+ * {@link #POINT_SYMBOL}. That constant stands for itself in the term family and
+ * has no value in the default and big families.
  * @author Arend Rensink
  * @version $Revision$
  */
@@ -64,7 +64,7 @@ public final class PointUserAlgebra extends UserAlgebra<PointUserAlgebra.Point>
 
     @Override
     public Expression toValidTerm(Object value) {
-        return POINT_TERM;
+        return Constant.userPoint();
     }
 
     @Override
@@ -100,11 +100,9 @@ public final class PointUserAlgebra extends UserAlgebra<PointUserAlgebra.Point>
     }
 
     /** The symbol of the single value of this algebra. */
-    public static final String POINT_SYMBOL = "_";
+    public static final String POINT_SYMBOL = Keywords.ANYU;
     /** The single value of this algebra. */
     public static final Point POINT = new Point();
-    /** The term for the single value of this algebra. */
-    private static final Expression POINT_TERM = new Variable(POINT_SYMBOL, Sort.USER);
     /** The name of this algebra. */
     public static final String NAME = "puser";
     /** Singleton instance of this algebra. */

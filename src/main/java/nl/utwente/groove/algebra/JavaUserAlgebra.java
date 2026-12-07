@@ -56,8 +56,17 @@ public final class JavaUserAlgebra extends UserAlgebra<Object> {
         return true;
     }
 
+    /**
+     * The user point constant has no value in this algebra: it yields an error value.
+     * @see Constant#isUserPoint()
+     */
     @Override
     public Object toValueFromConstant(Constant constant) {
+        if (constant.isUserPoint()) {
+            return errorValue(Exceptions
+                .illegalArg("User value '%s' has no value in the %s algebra family",
+                            constant.getSymbol(), getFamily().getName()));
+        }
         // the constructor call is evaluated in the family of this algebra, in which
         // the constants for the components need not have a Java value
         return getFamily().toValue(constant.getUserRepr());

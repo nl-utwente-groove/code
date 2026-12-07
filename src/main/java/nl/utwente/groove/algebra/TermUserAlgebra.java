@@ -65,11 +65,13 @@ public final class TermUserAlgebra extends UserAlgebra<Expression> {
      * family has for the value of the constant (see {@link JavaUserAlgebra#toValidSymbol}),
      * with its arguments separated by commas only, so that a user value in a start graph
      * prints the same way in every family. It is built from the constant, without
-     * constructing the value. Any other term prints as it is displayed.
+     * constructing the value. Any other term prints as it is displayed, and so
+     * does the user point constant.
      */
     @Override
     public String toValidSymbol(Object value) {
-        if (value instanceof Constant constant && !constant.isError()) {
+        if (value instanceof Constant constant && !constant.isError()
+            && !constant.isUserPoint()) {
             var call = constant.getUserRepr();
             return call
                 .getArgs()
