@@ -259,6 +259,29 @@ public class UserFamilyTest {
         assertEquals(UserSignature.getValueSet(value), set);
     }
 
+    /** Tests that an expression has the error value of a given sort under a given family. */
+    private void checkError(AlgebraFamily family, Sort sort, String text) throws FormatException {
+        var value = assertInstanceOf(ErrorValue.class, value(family, text), text);
+        assertEquals(sort, value.getSort(), text);
+    }
+
+    /** Returns the value of a closed expression under a given family, which may be an error value. */
+    private Object value(AlgebraFamily family, String text) throws FormatException {
+        return family.toValue(Expression.parse(text).toExpression());
+    }
+
+    /** Returns the single value of a sort in the point family. */
+    private Object pointOf(Sort sort) {
+        return ((PointAlgebra<?>) AlgebraFamily.POINT.getAlgebra(sort)).getPointValue();
+    }
+
+    /** Returns the loaded user operator of a given name. */
+    private Operator operator(String name) {
+        var result = UserSignature.getOperators().get(name);
+        assert result != null : "No user operator '%s'".formatted(name);
+        return result;
+    }
+
     /**
      * In the big family, a sequence argument or a tail given as a whole is converted to
      * the Java sequence, and a sequence result to the sequence of big values (gh #942).
@@ -321,29 +344,6 @@ public class UserFamilyTest {
                     "UserTypeSeqPair", "UserOpsSeqAny")
                 .map(PACKAGE_NAME::extend)
                 .toList());
-    }
-
-    /** Tests that an expression has the error value of a given sort under a given family. */
-    private void checkError(AlgebraFamily family, Sort sort, String text) throws FormatException {
-        var value = assertInstanceOf(ErrorValue.class, value(family, text), text);
-        assertEquals(sort, value.getSort(), text);
-    }
-
-    /** Returns the value of a closed expression under a given family, which may be an error value. */
-    private Object value(AlgebraFamily family, String text) throws FormatException {
-        return family.toValue(Expression.parse(text).toExpression());
-    }
-
-    /** Returns the single value of a sort in the point family. */
-    private Object pointOf(Sort sort) {
-        return ((PointAlgebra<?>) AlgebraFamily.POINT.getAlgebra(sort)).getPointValue();
-    }
-
-    /** Returns the loaded user operator of a given name. */
-    private Operator operator(String name) {
-        var result = UserSignature.getOperators().get(name);
-        assert result != null : "No user operator '%s'".formatted(name);
-        return result;
     }
 
     /** A user constant without a sequence. */
