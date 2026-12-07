@@ -25,13 +25,11 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.util.List;
-
 import org.junit.ClassRule;
 import org.junit.Test;
 
 import nl.utwente.groove.algebra.AlgebraFamily;
-import nl.utwente.groove.algebra.PointUserAlgebra;
+import nl.utwente.groove.algebra.Constant;
 import nl.utwente.groove.explore.config.ExploreConfig;
 import nl.utwente.groove.explore.config.ExploreTypeConverter;
 import nl.utwente.groove.grammar.Grammar;
@@ -183,9 +181,9 @@ public class OverridesTest {
 
     /**
      * Tests that a state with a user value of an exploration under the point family
-     * is saved with the user point constant (gh #942), and that the saved state
-     * is a host graph of the grammar under the point and term families,
-     * but not under the default family, in which the constant has no value.
+     * converts to an aspect graph with the user point constant (gh #942), so that it
+     * can be displayed and saved, and that the saved state is not a host graph of the
+     * grammar under any family: the constant only occurs in states.
      */
     @Test
     @AIGenerated("Claude Fable 5.2, 2026-12")
@@ -196,20 +194,16 @@ public class OverridesTest {
         assertFalse(state.hasErrors(), state.getErrors().toString());
         var labels = state.edgeSet().stream().map(e -> e.label().text()).toList();
         assertTrue(labels.contains("let:p=AnyU"), labels.toString());
-        var refused
-            = assertThrows(FormatException.class, () -> new HostModel(model, state).toResource());
-        var message = String.valueOf(refused.getMessage());
-        assertTrue(message.contains("AnyU") && message.contains("default"), message);
-        for (var family : new AlgebraFamily[] {AlgebraFamily.POINT, AlgebraFamily.TERM}) {
+        for (var family : AlgebraFamily.values()) {
             var derived = new GrammarModel(model.getStore());
             var properties = model.getProperties().clone();
             properties.setAlgebraFamily(family);
             derived.setProperties(properties);
-            var host = new HostModel(derived, state).toResource();
-            var values = host.clone(AlgebraFamily.POINT).nodeSet().stream()
-                .filter(ValueNode.class::isInstance).map(ValueNode.class::cast)
-                .map(ValueNode::getValue).toList();
-            assertEquals(List.of(PointUserAlgebra.POINT), values, family.getName());
+            var refused = assertThrows(FormatException.class,
+                                       () -> new HostModel(derived, state).toResource(),
+                                       family.getName());
+            var message = String.valueOf(refused.getMessage());
+            assertTrue(message.contains(Constant.USER_POINT_ERROR.formatted("AnyU")), message);
         }
     }
 

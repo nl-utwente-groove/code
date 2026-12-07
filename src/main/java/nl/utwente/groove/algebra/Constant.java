@@ -273,6 +273,12 @@ public final class Constant extends Expression {
      * {@link Keywords#ANYU} for the single user value of the point algebra family.
      * It is not an error constant, but has no constructor call and so stands for
      * no value of any user type.
+     * <p>
+     * The constant is a run-time construct: it is the term and the symbol of the
+     * user values in the states of an exploration under the point family, so that
+     * such a state can be displayed and saved. It is not allowed in the host graphs,
+     * rules or control programs of a grammar, under any family (see
+     * {@link #USER_POINT_ERROR}).
      * @see #userPoint()
      */
     @AIGenerated("Claude Fable 5.2, 2026-12")
@@ -283,9 +289,9 @@ public final class Constant extends Expression {
     /**
      * Indicates if this is the user point constant, or a user constant that
      * has it among the (nested) arguments of its constructor call.
-     * Such a constant only has a value in the point and term algebra families.
      * @see #isUserPoint()
      */
+    @Override
     @AIGenerated("Claude Fable 5.2, 2026-12")
     public boolean hasUserPoint() {
         if (getSort() != Sort.USER) {
@@ -294,7 +300,7 @@ public final class Constant extends Expression {
         var call = this.userRepr;
         return call == null
             ? isUserPoint()
-            : call.getArgs().stream().anyMatch(a -> a instanceof Constant c && c.hasUserPoint());
+            : call.hasUserPoint();
     }
 
     /**
@@ -427,6 +433,15 @@ public final class Constant extends Expression {
 
     /** The user point constant. */
     private static final Constant USER_POINT = new Constant();
+
+    /**
+     * Message format for a constant in a host graph, rule or control program
+     * in which the user point constant occurs; the parameter is the symbol of the constant.
+     * @see #hasUserPoint()
+     */
+    public static final String USER_POINT_ERROR
+        = "User value '%s' is not allowed here: '" + Keywords.ANYU
+            + "' only occurs in states under the point algebra family";
 
     /** Returns a (unique) constant representing the error value of a given sort. */
     public static Constant error(Sort sort) {

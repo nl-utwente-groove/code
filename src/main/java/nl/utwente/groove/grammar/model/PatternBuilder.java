@@ -797,6 +797,11 @@ class PatternBuilder {
                 if (node.hasExpression()) {
                     term = node.getExpression();
                     assert term instanceof Constant;
+                    if (term.hasUserPoint()) {
+                        // the user point constant only occurs in states (gh #942)
+                        throw new FormatException(Constant.USER_POINT_ERROR,
+                            ((Constant) term).getSymbol(), node);
+                    }
                 } else {
                     String varName = id == null
                         ? VariableNode.TO_STRING_PREFIX + nr

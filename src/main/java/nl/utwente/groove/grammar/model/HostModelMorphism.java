@@ -90,13 +90,9 @@ class HostModelMorphism {
             }
         }
         // then the value nodes because their numbers are generated
-        // the family in which the values of the graph are eventually computed
-        var valueFamily = grammar == null
-            ? AlgebraFamily.DEFAULT
-            : grammar.getProperties().getAlgebraFamily();
         for (AspectNode modelNode : normalSource.nodeSet()) {
             if (modelNode.has(Category.SORT)) {
-                checkUserPoint(valueFamily, modelNode, errors);
+                checkUserPoint(modelNode, errors);
                 processModelNode(family, modelNode, map, target);
             }
         }
@@ -234,24 +230,19 @@ class HostModelMorphism {
     }
 
     /**
-     * Reports a value node that holds the user point constant (gh #942) if
-     * the constant has no value in the algebra family of the grammar,
-     * which is the case for all families but the point and term families.
-     * @param valueFamily the algebra family of the grammar
+     * Reports a value node that holds the user point constant (gh #942), by itself
+     * or as an argument of a user constant. The constant only occurs in states under
+     * the point algebra family, and is not allowed in a host graph under any family.
+     * It is reported here rather than in the aspect node, where the error constants
+     * are reported, because the aspect graph of a state has it legitimately.
      * @see Constant#hasUserPoint()
      */
     @AIGenerated("Claude Fable 5.2, 2026-12")
-    private void checkUserPoint(AlgebraFamily valueFamily, AspectNode modelNode,
-                                FormatErrorSet errors) {
-        if (valueFamily == AlgebraFamily.POINT || valueFamily == AlgebraFamily.TERM) {
-            return;
-        }
+    private void checkUserPoint(AspectNode modelNode, FormatErrorSet errors) {
         var sortAspect = modelNode.get(Category.SORT);
         if (sortAspect != null && sortAspect.getContent() instanceof ConstContent content
             && content.get().hasUserPoint()) {
-            errors
-                .add("User value '%s' has no value in the %s algebra family",
-                     content.get().getSymbol(), valueFamily.getName(), modelNode);
+            errors.add(Constant.USER_POINT_ERROR, content.get().getSymbol(), modelNode);
         }
     }
 

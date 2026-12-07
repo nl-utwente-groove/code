@@ -134,6 +134,12 @@ public final class CallExpr extends Expression {
     }
 
     @Override
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public boolean hasUserPoint() {
+        return getArgs().stream().anyMatch(Expression::hasUserPoint);
+    }
+
+    @Override
     public boolean isUserConstant() {
         return this.op.isConstructor() && getArgs().stream().allMatch(a -> a instanceof Constant);
     }

@@ -31,6 +31,7 @@ import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+import nl.utwente.groove.algebra.Constant;
 import nl.utwente.groove.control.CtrlType;
 import nl.utwente.groove.explore.Exploration;
 import nl.utwente.groove.grammar.UnitPar;
@@ -98,6 +99,25 @@ public class UserTypeControlTest {
         assertErrors(List.of(UNKNOWN), "user<Stak> s := outS(); inS(s);");
         assertErrors(List.of(UNKNOWN), "function f(user<Stak> s) { inS(s); } f(UserTypeStack(\"x\"));");
         assertErrors(List.of(UNKNOWN), "function f(out user<Stak> s) { s := outQ(); } user t; f(out t);");
+    }
+
+    /**
+     * The user point constant only occurs in states under the point algebra family:
+     * it is not allowed in a control argument (gh #942). By itself it is read as
+     * the name of a variable, which is also reported where it is part of an argument.
+     */
+    @Test
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public void testUserPoint() throws IOException {
+        var undeclared = "Local variable AnyU not declared";
+        var error = Constant.USER_POINT_ERROR;
+        assertErrors(List.of(undeclared), "inU(AnyU);");
+        assertErrors(List.of(undeclared, error.formatted("AnyU")), "inU(user:AnyU);");
+        assertErrors(List.of(undeclared, error.formatted("push(AnyU, 1)")),
+                     "inU(push(AnyU, 1));");
+        // a variable of the name is not read as one inside an expression
+        assertErrors(List.of(error.formatted("push(AnyU, 1)")),
+                     "user AnyU := outU(); inU(push(AnyU, 1));");
     }
 
     /** An input argument has to be known to lie within the declared user types of

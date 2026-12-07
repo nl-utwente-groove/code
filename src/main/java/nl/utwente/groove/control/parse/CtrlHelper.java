@@ -32,6 +32,7 @@ import org.antlr.runtime.CommonToken;
 import org.antlr.runtime.Token;
 import org.antlr.runtime.tree.CommonTree;
 
+import nl.utwente.groove.algebra.Constant;
 import nl.utwente.groove.algebra.UserSignature;
 import nl.utwente.groove.algebra.UserSignature.TypeSet;
 import nl.utwente.groove.algebra.syntax.Expression;
@@ -587,7 +588,12 @@ public class CtrlHelper {
             return;
         }
         try {
-            argTree.setCtrlArg(CtrlArg.expr(parseExpr(argTree)));
+            var expr = parseExpr(argTree);
+            if (expr.hasUserPoint()) {
+                // the user point constant only occurs in states (gh #942)
+                throw new FormatException(Constant.USER_POINT_ERROR, expr.toDisplayString());
+            }
+            argTree.setCtrlArg(CtrlArg.expr(expr));
         } catch (FormatException e) {
             emitErrorMessage(argTree, e.getMessage());
         }

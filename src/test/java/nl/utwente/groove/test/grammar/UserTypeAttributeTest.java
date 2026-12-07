@@ -34,6 +34,7 @@ import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+import nl.utwente.groove.algebra.Constant;
 import nl.utwente.groove.grammar.aspect.AspectGraph;
 import nl.utwente.groove.grammar.model.GrammarModel;
 import nl.utwente.groove.grammar.model.HostModel;
@@ -214,6 +215,20 @@ public class UserTypeAttributeTest {
         assertRuleErrors(List.of(NOT_KNOWN_S + "UserContainer"), edge("f", "forall:", "f"),
                          edge("b", "type:A", "b"), edge("b", "at", "f"),
                          edge("b", "let:s = c", "b"));
+    }
+
+    /**
+     * The user point constant only occurs in states under the point algebra family:
+     * it is not allowed in a host graph or a rule (gh #942).
+     */
+    @Test
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public void testUserPoint() throws IOException {
+        var error = Constant.USER_POINT_ERROR.formatted("AnyU");
+        assertHostErrors(List.of(error), edge("a", "u", "v"), edge("v", "user:AnyU", "v"));
+        assertHostErrors(List.of(error), edge("a", "let:u = AnyU", "a"));
+        assertRuleErrors(List.of(error), edge("a", "let:u = AnyU", "a"));
+        assertRuleErrors(List.of(error), edge("a", "let:u = push(AnyU,1)", "a"));
     }
 
     /** Returns the edges that make a node of a given name a value of {@code a},

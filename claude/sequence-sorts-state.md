@@ -291,27 +291,40 @@ parallel, on a branch of its own off the same commit, so the two need a merge.
   `Sort.USER.denotesValidValue` is true for the name, which is what makes the scanner
   yield a constant for it; `createValidConstant` returns it. It reads `user:AnyU` and
   `let:p=AnyU`, and can be an argument of a constructor call.
+- **A run-time construct only** (Arend, 2026-12-07, after the first version, which
+  allowed it in host graphs under point and term): `AnyU` exists so that a state of
+  an exploration under point can be displayed and saved. It is not allowed in a host
+  graph, a rule or a control program, under any family; the message is
+  `Constant.USER_POINT_ERROR`. `Expression.hasUserPoint()` finds it, also as an
+  argument. The three places:
+  - host graphs: `HostModelMorphism.checkUserPoint`, on the value nodes of the
+    normalised graph. Not in `AspectNode`, where the error constants are reported:
+    the aspect graph of a state has it legitimately, and has the same graph role.
+  - rules: `PatternBuilder.computeNodeImage`, where a value node gets its constant.
+  - control: `CtrlHelper.checkInArg`. By itself `AnyU` is an identifier to the
+    control lexer and is reported as an undeclared variable; inside an argument
+    (`push(AnyU, 1)`, `user:AnyU`) the expression parser reads it as the constant,
+    also when a variable of that name is declared, so both messages can appear.
+  So a state saved under point is not a start graph, and "use state as start graph"
+  on such a state gives a grammar with an error.
 - **Per family.** Point: the constant of the point value (`toTerm`, `toSymbol`).
   Term: itself. Default and big: no value, `JavaUserAlgebra.toValueFromConstant`
-  gives the error value of the sort.
-- **Host graphs.** `HostModelMorphism.checkUserPoint` reports a value node that holds
-  the constant, by itself or nested (`Constant.hasUserPoint()`), when the family of
-  the grammar is default or big ("User value 'AnyU' has no value in the default
-  algebra family"). Not in `AspectNode`, where the error constant is reported: the
-  aspect graph does not know the family. Without a grammar the family is default.
+  gives the error value of the sort. With the constant kept out of the grammar this
+  only matters when a state under point is converted to another family.
 - **Typing.** `UserSignature.getTypeSet` gives it all user types, as it does for the
   error constant: no declared type is checked against it.
-- **Not done.** A rule that holds the constant under default or big is not reported;
-  the constant is the error value there. A user type named `AnyU` is not reported,
-  as one named `NaU` is not. Not in control literals. No syntax help: the error
-  symbols have none either. Not tried in the Simulator.
+- **Not done.** A user type named `AnyU` is not reported, as one named `NaU` is not.
+  The Viewer and Imager report a saved point state like any host graph with the
+  constant, if they build a host model for it (not looked at). No syntax help: the
+  error symbols have none either. Not tried in the Simulator.
 - **Tests.** `UserFamilyTest.testUserPointConstant` (parsing, value per family, the
-  constant as an argument, typing) and `OverridesTest.testUserPointState`
-  (poly-growth under point: the start state converts without errors and reads
-  `let:p=AnyU`; the saved state is a host graph under point and term and is refused
-  under default).
-- **Gates.** Suite with slow tests, without GUI tests and with the corpus: 1111 run
-  (1109 and the 2 new tests), no failures, no skips. Whole-project null check: no
+  constant as an argument, typing), `OverridesTest.testUserPointState` (poly-growth
+  under point: the start state converts without errors and reads `let:p=AnyU`; the
+  saved state is refused as a host graph under each of the four families),
+  `UserTypeAttributeTest.testUserPoint` (host graph and rule) and
+  `UserTypeControlTest.testUserPoint` (control arguments).
+- **Gates.** After the last commit: suite with slow tests, without GUI tests and with
+  the corpus: 1113 run (1109 and the 4 new tests), no failures, no skips. Whole-project null check: no
   errors, 13 warnings, the baseline, none in a touched file. Determinism check:
   `DeterminismTest` 3 and `CacheReconstructionTest` 5 pass; the constant enters
   `hashCode` by its symbol. No yFiles backend and no GUI tests: nothing under `gui/`
