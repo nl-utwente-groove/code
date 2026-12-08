@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<gxl xmlns="http://www.gupro.de/GXL/gxl-1.0.dtd">
+    <graph role="rule" edgeids="false" edgemode="directed" id="absent">
+        <attr name="$version">
+            <string>curly</string>
+        </attr>
+        <node id="b">
+            <attr name="layout">
+                <string>80 80 60 30</string>
+            </attr>
+        </node>
+        <node id="e">
+            <attr name="layout">
+                <string>300 80 60 30</string>
+            </attr>
+        </node>
+        <edge from="b" to="b">
+            <attr name="label">
+                <string>id:b</string>
+            </attr>
+        </edge>
+        <edge from="b" to="b">
+            <attr name="label">
+                <string>type:Buf</string>
+            </attr>
+        </edge>
+        <edge from="b" to="b">
+            <attr name="label">
+                <string>new:flag:absent</string>
+            </attr>
+        </edge>
+        <edge from="e" to="e">
+            <attr name="label">
+                <string>not:</string>
+            </attr>
+        </edge>
+        <edge from="e" to="e">
+            <attr name="label">
+                <string>int:elems(b.xs)</string>
+            </attr>
+        </edge>
+        <edge from="b" to="e">
+            <attr name="label">
+                <string>x</string>
+            </attr>
+        </edge>
+    </graph>
+</gxl>

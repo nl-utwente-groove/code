@@ -211,6 +211,26 @@ public class RuleApplicationTest extends TestCase {
         test("sequences", AlgebraFamily.BIG);
     }
 
+    /** Tests the enumerator of the elements of a sequence (gh #942), in the two algebra
+     * families that compute with sequences: as existential choice, under a universal
+     * quantifier with a creator and with a sum, as membership test and its negation,
+     * and as an operator edge drawn by hand. The sequences have an element that occurs
+     * twice, which is ranged over once per position. */
+    @Test
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public void testElems() {
+        test("elems");
+        test("elems", AlgebraFamily.BIG);
+    }
+
+    /** Tests that the point algebra accepts the enumerator of the elements of a sequence:
+     * every rule can be matched and applied. */
+    @Test
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public void testElemsPoint() {
+        Assert.assertEquals(0, countRejected("elems", AlgebraFamily.POINT));
+    }
+
     /** Tests the working of enumerators:
      * as existential choice, under a universal quantifier, and as membership test. */
     @Test
