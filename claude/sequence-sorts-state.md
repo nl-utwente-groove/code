@@ -1,23 +1,25 @@
-# Sequence sorts (gh #942): state after slice B3
+# Sequence sorts (gh #942): state after slice B3 and the user point constant
 
-Handoff state of 2026-12-07. The plan is
-[sequence-sorts-user-typing-plan.md](sequence-sorts-user-typing-plan.md); this file says
-where it stands and what the slices so far settled. Start B4 from here: "Next" at the
-end, and "B3 as built" for what it builds on.
+Handoff state of 2026-12-07, with the branches brought up to date on 2026-12-08. The
+plan is [sequence-sorts-user-typing-plan.md](sequence-sorts-user-typing-plan.md); this
+file says where it stands and what the slices so far settled. Start B4 from here:
+"Next" at the end, and "B3 as built" for what it builds on.
 
-**Branches.** Everything up to and including the user operations in all four families
-is on the one branch `sequence-sorts` (tip d77d95160, not pushed, not on master): Arend
-moved it to the top of the stack on 2026-12-07 and deleted `intseq-sort`,
-`realseq-stringseq-boolseq-sorts` and `user-ops-all-families`. Where the sections below
-name those three, read `sequence-sorts`. B3 is on `user-ops-sequence-types`, off that
-tip, awaiting review. The question "For Arend to decide" further down, the point
-value of sort `user` in a state, is decided (2026-12-07) and built by another session:
-the constant `AnyU`, on branch `user-point-constant` (68f066b04, off the same tip,
-awaiting review). That branch replaces the paragraph of the question, which is why it
-is left as it was here. It touches `Constant`, `Sort.USER`, `PointUserAlgebra`,
-`JavaUserAlgebra.toValueFromConstant`, `TermUserAlgebra.toValidSymbol`,
-`HostModelMorphism`, `Keywords`, `UserFamilyTest` and `OverridesTest`; the two
-branches have to be merged.
+**Branches.** Everything below, up to and including slice B3 and the user point
+constant `AnyU`, is on the one branch `sequence-sorts` (tip 2c7ce57b5 on 2026-12-08,
+not pushed, not on master). Arend merged the slice branches into it and deleted them:
+`intseq-sort`, `realseq-stringseq-boolseq-sorts` and `user-ops-all-families` on
+2026-12-07, `user-point-constant` (5f11aa9de) and `user-ops-sequence-types`
+(0675824fb) on 2026-12-08, with master (e56f81c61) merged in between. Where the
+sections below name one of those five branches, or say that it awaits review or has
+to be merged, read `sequence-sorts`.
+
+**Gates on the merged tip** (2c7ce57b5, 2026-12-08, from a clean build): suite with
+slow tests, without GUI tests, against the corpus, 1133 run, no failures, no skips;
+`DeterminismTest` 3 and `CacheReconstructionTest` 5 pass; whole-project null check no
+errors, 13 warnings, the baseline. No GUI tests and no yFiles backend: nothing under
+`gui/` or `yfiles/` differs from d51310b24, the tip of B2, where the GUI tests last
+ran.
 
 ## Where things stand
 
@@ -487,13 +489,10 @@ is on master and the grammar needs phase A.
    section 4: proposed as a rewrite in normalisation, `at(s, i)` with a fresh node
    `i = range(size(s))`; to be checked there: operator edges drawn by hand, and that
    the display keeps the unnormalised form). On a branch of its own off
-   `user-ops-sequence-types`, or off `sequence-sorts` once B3 is merged into it.
-2. Merging B3 with the branch of the point constant: both touch `Constant` (B3 only
-   `Constant.instance(Operator, Constant...)`) and `UserFamilyTest` (B3 only adds
-   methods at the end).
-3. Still unanswered from B2, not needed so far: equality on `realseq` with tolerance
+   `sequence-sorts`.
+2. Still unanswered from B2, not needed so far: equality on `realseq` with tolerance
    (decision 6), and that `let:xs = []` in a host graph needs its prefix.
-4. The web manual says that user operations need the default family, that a sequence
+3. The web manual says that user operations need the default family, that a sequence
    is allowed in last position only and that the name of a sequence-valued field is
    reserved; all three go when the batch of this work is written (the website-updates
    list).
