@@ -1,8 +1,8 @@
-# Sequence sorts (gh #942): state before slice B4
+# Sequence sorts (gh #942): state after slice B4
 
 Handoff state of 2026-12-08. The plan is
 [sequence-sorts-user-typing-plan.md](sequence-sorts-user-typing-plan.md); this file says
-where the work stands and what the slices so far settled. Start B4 from "Next" at the
+where the work stands and what the slices so far settled. Start B5 from "Next" at the
 end.
 
 This is the compacted note. The record per slice (what was built in which order, the
@@ -16,6 +16,14 @@ the version of 315547c05: `git show 315547c05:claude/sequence-sorts-state.md`.
   to A4, recorded in section 9 of [user-value-typing.md](user-value-typing.md)) and of
   gh #942 (open, no comments) the slices B1 to B3, the user operations in all four
   families and the user point constant. Arend has reviewed the branch in part.
+- **Slice B4 is on a branch of its own**, `sequence-elems-enumerator`, off
+  `sequence-sorts-state-compaction` (`sequence-sorts` plus the compaction of this
+  note), awaiting review; see the section on it below. Its gates (2026-12-08): suite
+  with slow tests, without GUI tests, against the corpus, on a5d7c3e25 from a clean
+  build, 1155 run, no failures, no skips; whole-project null check on that commit no
+  errors, 13 warnings, the baseline; `DeterminismTest` 3 and `CacheReconstructionTest`
+  5 pass on 300d847d1, after which only two test classes changed. No GUI tests and no
+  build of the yFiles backend: nothing under `gui/` or `yfiles/` is touched.
 - **Gates** on 2c7ce57b5, the tip before the two commits on this note (2026-12-08,
   from a clean build): suite with slow tests, without GUI tests, against the corpus
   (`groove.grammars.dir`, `groove.samples.dir`), 1133 run, no failures, no skips;
@@ -75,7 +83,8 @@ keeps name and symbol, `size` and `at` in the signature of the sequence sort.
   (`ExprTree.toCallExprs`); where the sorts of the arguments are known they decide.
   The warning is per operation (`UserSignature.addOperator`), not per call: the typing
   of a call can only throw.
-- **Per-sort sites**, for a further sort: `AspectKind` (kind, allowed kinds per role,
+- **Per-sort sites**, for a further sort: the signature with its `Op` enum (B4 added
+  `elems` there), `AspectKind` (kind, allowed kinds per role,
   `computeHelp`), `AspectContent.ContentKind`, `CtrlType`, `Ctrl.g` and
   `CtrlChecker.g`, `CtrlTokenMaker`, `Look`, `RandomOracle` and
   `Predicate_convert_valuenode` (a recursive helper per value), `GraphsToEcore` (a
@@ -199,6 +208,68 @@ Decided by Arend on 2026-12-07, with the symbol.
   `SequenceTailTest.testAccessorErrors` and some tests of `UserSignatureTest` were
   changed for the lifted restrictions.
 
+## The enumerator `elems` (B4)
+
+Built on 2026-12-08 as the plan proposed, a rewrite in normalisation; the two things
+the plan wanted checked are the second and the fifth point.
+
+- **The operator.** `elems` in `GSignature` (`Set<ELEM> elems(MAIN)`), redeclared in
+  the four signatures with `Op.ELEMS`; an enumerator like `range`, with the element
+  sort as result. A prefix is the sort of the sequence, as for the other sequence
+  operators: `intseq:elems(xs)`, and on a node `int:elems(a.xs)`. `elems([])` on its own is
+  ambiguous, like every call on a bare `[]`.
+- **The rewrite** is `NormalAspectGraph.expandElems`, a pass over the operator edges
+  at the end of `doNormalise`: `elems(s)` becomes `at(s, i)` for a fresh `int` node `i`
+  with the value `range(size(s))`, on the level and with the embargo status of the
+  product node. Not a case in `addCall`, so that an `elems` edge drawn by hand is
+  covered by the same code. Such an edge now makes its graph not normal
+  (`AspectEdge.set`): a rule without expressions was not normalised at all. The
+  product node of the call is reused for `at`, unless it was drawn with further
+  operators, in which case `at` gets one of its own. An edge on a product node that
+  does not suit `elems` is left as it is, so the error is about what was drawn.
+- **The algebras do not compute it.** `SeqAlgebra.elems` throws in every family: a
+  set cannot hold an element twice, and no rule calls it after normalisation. The
+  method has to exist because every operator has one (`computeSystemOperations`).
+  Evaluating a call outside a match is the error value, as for `range`.
+- **Matches.** One per position. The position is in no anchor
+  (`junit/rulecompilation/rules/elems.txt`). Under a quantifier the positions are
+  told apart: `count` is the size, `sum` adds every occurrence, a creator makes a node
+  per position, and a known value joins as a bag. At top level the matches for
+  positions with the same element are one event; and a membership test is found
+  once, however often the value occurs, since the search does not return to an item
+  that binds nothing of the anchor (`PlanSearchEngine`, relevance). The issue says
+  "three sub-matches" for the bag, which holds under a quantifier only.
+- **Display.** The rule is displayed from the graph before normalisation, so it
+  shows `v ∈ elems(a.xs)`; nothing under `gui/` changed.
+- **Families.** As `range`, through the indexed form. Default and big: per position.
+  Point: one position and one element, so one match, also for a sequence without
+  elements, and an embargo on membership never holds. Term: the rule is rejected in
+  `PatternBuilder`, since the size of a symbolic sequence is a term with no positions
+  to range over; a constant sequence is no exception, as `range(3)` is none. The
+  message names `elems`: `NormalAspectGraph.getEnumerator` maps the generated `range`
+  edge back.
+- **Restrictions** are those of every enumerator, counted together with `range`: one
+  per expression, in a test only as the value a field is equated to, no embargo edge
+  to an enumeration node that is read, rules only. A rule that needs the position as
+  data uses the indexed form itself.
+- **The name is taken from user classes.** A user operation `elems`, or a sequence
+  field `elems` of a user type (its accessor), now hides a built-in operator, so it
+  gets the warning of B1 and wins on arguments of unknown sort; the grammar loads and
+  types as before. The fixtures of gh #931 have both, and
+  `UserSignatureTest.testSequenceAccessorClashes` expects the warning. Not put to Arend
+  as a decision, since the rule is his of 2026-12-05; reported at the handover.
+- **Not done.** No other error of the generated structure is translated back: a
+  message of `PatternBuilder` about a level would name `size`, `range` or `at`. The
+  help text of the operator (`GSignature`, shown in the Ops tab) was not looked at in
+  the Simulator, and nothing was tried there.
+- **Tests.** `SequenceElemsTest` (19); the fixture `junit/rules/elems` under
+  `RuleApplicationTest` (`testElems` for default and big, `testElemsPoint`), with its
+  golden. The fixture is generated; its type graph has a field for a sequence and a
+  value of every sort, which the unit test uses: a rule that a test builds outside
+  the grammar has to use labels that the grammar knows, and it gets no sorts from the
+  type graph, so its expressions carry their prefixes. The loops over all operators
+  of a sequence sort in `SequenceSortTest` skip the enumerator.
+
 ## Found on the way, not touched
 
 - The point value of sort `string` has an empty symbol rather than `""`, so a state
@@ -231,11 +302,12 @@ grammar needs phase A.
 
 ## Next
 
-1. B4, `elems`: one enumerator per sequence sort, ranging per position (plan,
-   section 4: proposed as a rewrite in normalisation, `at(s, i)` with a fresh node
-   `i = range(size(s))`; to be checked there: operator edges drawn by hand, and that
-   the display keeps the unnormalised form). On a branch of its own off
-   `sequence-sorts`.
+1. B5, bracket expressions with elements that are not constants, `[x, y + 1]`, on a
+   branch of its own off `sequence-sorts` once B4 is merged. Decision 5 of the plan
+   (later, or not at all, with `append` as the only way to build a sequence in a
+   rule) is Arend's and open: put it to him before building. What exists:
+   `ExprTreeParser.parseSequence` and `ExprTree.setSeqElems` build a constant and
+   refuse anything else. Then phase C (`userseq`), section 5 of the plan.
 2. Put to Arend and not answered, not needed so far: equality on `realseq` with
    tolerance (decision 6), and that `let:xs = []` in a host graph needs its prefix.
 3. `CHANGES` and the web manual, together with those of phase A. The manual says that
