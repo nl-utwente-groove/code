@@ -111,6 +111,7 @@ public class SequenceElemsTest {
         // a sequence of unknown sort leaves the call ambiguous, as does the empty one
         assertThrows(FormatException.class, () -> parse("elems(xs)"));
         assertThrows(FormatException.class, () -> parse("elems([])"));
+        assertSame(Sort.INT, parse("intseq:elems([])").getSort());
         assertThrows(FormatException.class, () -> parse("elems(1)"));
         assertThrows(FormatException.class, () -> parse("elems([1], 0)"));
         // a printed call parses back
