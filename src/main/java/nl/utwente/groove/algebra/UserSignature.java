@@ -165,10 +165,7 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
 
     /** Adds the operations of a given set of user classes to a given result,
      * together with the errors found, in the individual classes
-     * (see {@link #parseUserClass}) and between them: an operation may not have the name
-     * of a sequence-valued field of a user type or user interface, in whatever class
-     * it is declared. That name is reserved for an operator that yields the sequence
-     * as a whole, which only exists once sequences are values (gh #942).
+     * (see {@link #parseUserClass}) and between them (see {@link #addOperator}).
      * The user interfaces that the classes implement or extend are user classes
      * as well, whether or not they are among the given ones (see {@link #addUserInterfaces}).
      */
@@ -181,20 +178,8 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
             all.add(claz);
         }
         checkTypeNames(result, all);
-        var seqFields = new LinkedHashMap<String,@Nullable Method>();
         for (var claz : all) {
-            parseUserClass(result, claz, all, seqFields);
-        }
-        for (var e : result.get().entrySet()) {
-            var name = e.getKey().getName();
-            var seqField = seqFields.get(name);
-            if (seqField != null) {
-                result
-                    .addError("User operation '%s' in '%s' has the name of sequence-valued field '%s.%s', which is reserved",
-                              name,
-                              e.getValue().executable().getDeclaringClass().getCanonicalName(),
-                              seqField.getDeclaringClass().getCanonicalName(), name);
-            }
+            parseUserClass(result, claz, all);
         }
     }
 
@@ -568,14 +553,13 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
      * A field or method of a user type that implements an operation of a user interface
      * is not an operation of its own, and is not added (see {@link #implementsInterfaceOp}):
      * that is how user types share a name (gh #933).
-     * A sequence-valued field has no operation of its own name, but two generated ones
-     * (see {@link SeqAccessor}), both based on the accessor method of the field;
-     * that method is added to a given map, from the name of the field. A user interface
+     * A sequence-valued field has an operation of its own name, which yields the
+     * sequence, as any field has (gh #942), and two generated ones (see {@link SeqAccessor}),
+     * all based on the accessor method of the field. A user interface
      * declares such a field by a method without parameters that returns the sequence.
      */
     private static void parseUserClass(FallibleObject<? extends Map<Operator,Impl>> result,
-                                       Class<?> claz, Set<Class<?>> others,
-                                       Map<String,@Nullable Method> seqFields) {
+                                       Class<?> claz, Set<Class<?>> others) {
         String className = claz.getCanonicalName();
         // check that the class is public
         if (!Modifier.isPublic(claz.getModifiers())) {
@@ -607,15 +591,9 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
                     parTypes[i] = rc.getType();
                     var sort = Sort.toSort(rc.getType());
                     if (Seq.class.isAssignableFrom(rc.getType())) {
-                        // a sequence-valued field: its elements are the tail of the
-                        // constructor arguments, so it has to be the last field
-                        if (i < rcs.length - 1) {
-                            result
-                                .addError("Sequence-valued field '%s.%s' is not the last field",
-                                          className, name);
-                            clazOk = false;
-                        } else if (checkSeqField(result, rc.getAccessor())) {
-                            seqFields.putIfAbsent(name, rc.getAccessor());
+                        // a sequence-valued field: in last position its elements are the tail
+                        // of the constructor arguments, elsewhere it is one argument (gh #942)
+                        if (checkSeqField(result, rc.getAccessor())) {
                             if (!implementsInterfaceOp(result, rc.getAccessor(), implemented)) {
                                 addSeqAccessors(result, rc.getAccessor());
                             }
@@ -660,7 +638,6 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
                 && Seq.class.isAssignableFrom(m.getReturnType())) {
                 // the declaration of a sequence-valued field
                 if (checkSeqField(result, m)) {
-                    seqFields.putIfAbsent(m.getName(), m);
                     addSeqAccessors(result, m);
                 }
             } else {
@@ -700,8 +677,9 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
         }
     }
 
-    /** Adds the generated accessors of a sequence-valued field of a user type
-     * or user interface to a given result.
+    /** Adds the operations of a sequence-valued field of a user type
+     * or user interface to a given result: the one of the name of the field, which
+     * yields the sequence (gh #942), and the generated accessors.
      * @param field the accessor method of the field, or the method that declares it
      * in a user interface
      * @see SeqAccessor
@@ -709,6 +687,7 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
     @AIGenerated("Claude Fable 5.2, 2026-11")
     private static void addSeqAccessors(FallibleObject<? extends Map<Operator,Impl>> result,
                                         Method field) {
+        addExecutable(result, field);
         for (var accessor : SeqAccessor.values()) {
             addOperator(result, new Operator(field, accessor),
                         new Impl(field, field.getDeclaringClass(), accessor));
@@ -808,8 +787,8 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
     /** Adds a given operation, with its implementation, to a result, or reports
      * an error if the result already has an operation of that name. In that case the existing
      * operation is kept, so that an operator is never paired with the implementation of another.
-     * This also finds the clashes of the generated accessors of a sequence-valued field
-     * with other operations, in both orders.
+     * This also finds the clashes of the operations of a sequence-valued field,
+     * the generated accessors among them, with other operations, in both orders.
      * User types can only have a field or operation of the same name by implementing
      * an operation of a user interface, which is then the one operation of that name
      * (gh #933; see {@link #implementsInterfaceOp}).

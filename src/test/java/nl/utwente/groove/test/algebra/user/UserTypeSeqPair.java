@@ -23,13 +23,15 @@ import nl.utwente.groove.annotation.UserType;
 import nl.utwente.groove.util.AIGenerated;
 
 /**
- * User type with two sequence-valued fields, the first of which is therefore not the last field.
+ * User type with two sequence-valued fields: the first is not the last field, and is
+ * one argument of the sequence sort of the constructor; the second is the variable
+ * argument tail (gh #942).
  * @author Arend Rensink
  * @version $Revision$
  */
 @UserType
 @NonNullByDefault
 @AIGenerated("Claude Fable 5.2, 2026-11")
-public record UserTypeSeqNotLast(IntSeq first, IntSeq second) {
+public record UserTypeSeqPair(IntSeq first, IntSeq second) {
     // no operations
 }

@@ -87,8 +87,9 @@ public final class JavaUserAlgebra extends UserAlgebra<Object> {
                 var field = rc[i].getAccessor().invoke(value);
                 // the components are Java values, whatever the family of this algebra
                 var algebra = AlgebraFamily.DEFAULT.getAlgebra(op.getParamSorts().get(i));
-                if (field instanceof Seq<?> seq) {
-                    // the elements of a sequence are the tail of the constructor arguments
+                if (field instanceof Seq<?> seq && i == rc.length - 1) {
+                    // the elements of a sequence in last position are the tail
+                    // of the constructor arguments; elsewhere it is one argument
                     for (int j = 0; j < seq.size(); j++) {
                         args.add(algebra.toTerm(seq.value(j)));
                     }
@@ -112,37 +113,39 @@ public final class JavaUserAlgebra extends UserAlgebra<Object> {
         result.append('(');
         var rc = claz.getRecordComponents();
         assert rc != null : "User type '%s' is not a record".formatted(claz);
-        // the arguments of the constructor call; a sequence contributes one for each element
-        var args = new ArrayList<>();
-        for (var c : rc) {
+        // the symbols of the arguments of the constructor call; a sequence in last position
+        // contributes one for each element, and elsewhere its symbol as a sequence
+        var args = new ArrayList<String>();
+        for (int i = 0; i < rc.length; i++) {
             try {
-                var field = c.getAccessor().invoke(value);
-                if (field instanceof Seq<?> seq) {
+                var field = rc[i].getAccessor().invoke(value);
+                if (!(field instanceof Seq<?> seq)) {
+                    args.add(toArgSymbol(field));
+                } else if (i == rc.length - 1) {
                     for (int j = 0; j < seq.size(); j++) {
-                        args.add(seq.value(j));
+                        args.add(toArgSymbol(seq.value(j)));
                     }
                 } else {
-                    args.add(field);
+                    var sort = Sort.toSort(rc[i].getType());
+                    assert sort != null; // otherwise the type would not be a user type
+                    args.add(AlgebraFamily.DEFAULT.getAlgebra(sort).toSymbol(seq));
                 }
             } catch (IllegalAccessException | InvocationTargetException exc) {
                 throw Exceptions.unreachable();
             }
         }
-        boolean first = true;
-        for (var arg : args) {
-            if (first) {
-                first = false;
-            } else {
-                result.append(",");
-            }
-            if (arg instanceof String string) {
-                result.append(StringHandler.toQuoted(string, StringHandler.DOUBLE_QUOTE));
-            } else {
-                result.append(arg);
-            }
-        }
+        result.append(String.join(",", args));
         result.append(')');
         return result.toString();
+    }
+
+    /** Returns the symbol of a component of a user value that is not a sequence,
+     * or of an element of a sequence in last position.
+     */
+    private static String toArgSymbol(Object arg) {
+        return arg instanceof String string
+            ? StringHandler.toQuoted(string, StringHandler.DOUBLE_QUOTE)
+            : String.valueOf(arg);
     }
 
     @Override

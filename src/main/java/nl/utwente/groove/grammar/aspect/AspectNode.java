@@ -399,7 +399,13 @@ public class AspectNode extends ANode implements AspectElement, Fixable {
                 var operator = opEdge.getOperator();
                 assert operator != null;
                 var opSignature = operator.getParamSorts(signature.size());
-                if (!opSignature.equals(signature)) {
+                // a variable argument tail may be given as a whole, by one sequence (gh #942)
+                boolean fits = opSignature.size() == signature.size();
+                for (int i = 0; fits && i < signature.size(); i++) {
+                    var sort = signature.get(i);
+                    fits = sort != null && operator.takesSort(i, signature.size(), sort);
+                }
+                if (!fits) {
                     errors
                         .add("Product node signature %s does not equal '%s' signature %s",
                              signature, operator, opSignature, opEdge);

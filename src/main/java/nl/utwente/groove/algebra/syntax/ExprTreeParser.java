@@ -256,7 +256,7 @@ public class ExprTreeParser extends ATermTreeParser<ExprTree.ExprOp,ExprTree> {
                 : exprOp.getArity();
             for (int i = 0; i < argCount; i++) {
                 var argSort = sig.get(i);
-                if (argSort != null && argSort != op.getParamSort(i)) {
+                if (argSort != null && !op.takesSort(i, sig.size(), argSort)) {
                     matchingOp = null;
                     break;
                 }

@@ -61,6 +61,10 @@ public class Operator implements Comparable<Operator> {
         }
         var tailType = getTailType(executable);
         this.tail = tailType != null;
+        // the sort of the last parameter itself, if that is a sequence of a system sort
+        this.tailSeqSort = tailType == null
+            ? null
+            : Sort.toSort(parTypes[parTypes.length - 1]);
         for (int i = 0; i < parTypes.length; i++) {
             this.parameterSorts
                 .add(toParSort(tailType != null && i == parTypes.length - 1
@@ -72,9 +76,9 @@ public class Operator implements Comparable<Operator> {
         case Method m -> m.getReturnType();
         case Constructor<?> c -> c.getDeclaringClass();
         };
-        if (Seq.class.isAssignableFrom(returnType)) {
+        if (Seq.class.isAssignableFrom(returnType) && getSeqElementType(returnType) == null) {
             throw Exceptions
-                .illegalArg("Return type %s is a sequence type, which is only allowed for the last parameter",
+                .illegalArg("Return type %s is not a sequence of values of a system sort",
                             returnType.getSimpleName());
         }
         if (executable instanceof Method && Collection.class.isAssignableFrom(returnType)) {
@@ -119,6 +123,7 @@ public class Operator implements Comparable<Operator> {
         this.zeroArgs = false;
         this.constructor = false;
         this.tail = false;
+        this.tailSeqSort = null;
         this.enumerator = false;
         this.indeterminate = false;
         this.name = accessor.getName(field.getName());
@@ -151,7 +156,10 @@ public class Operator implements Comparable<Operator> {
      * corresponding Java type (for instance {@code int} for {@link IntSeq});
      * for a {@link UserSeq} it is the type argument, which is a user type or
      * a user interface (the raw one, if it is generic).
-     * @throws IllegalArgumentException if a parameter other than the last is of a sequence type,
+     * A parameter other than the last that is of a sequence type of a system sort
+     * is no tail: it is an ordinary parameter of the corresponding sequence sort (gh #942).
+     * @throws IllegalArgumentException if a parameter other than the last is of a sequence type
+     * that is not one of a system sort, such as a {@link UserSeq},
      * or if the last parameter is a sequence type without a known element type,
      * or a {@link UserSeq} of a system sort
      * @see #hasTail()
@@ -161,7 +169,8 @@ public class Operator implements Comparable<Operator> {
         Class<?>[] parTypes = executable.getParameterTypes();
         int last = parTypes.length - 1;
         for (int i = 0; i < last; i++) {
-            if (Seq.class.isAssignableFrom(parTypes[i])) {
+            if (Seq.class.isAssignableFrom(parTypes[i])
+                && getSeqElementType(parTypes[i]) == null) {
                 throw Exceptions
                     .illegalArg("Sequence type %s is only allowed for the last parameter",
                                 parTypes[i].getSimpleName());
@@ -291,6 +300,7 @@ public class Operator implements Comparable<Operator> {
         this.indeterminate = false;
         this.constructor = false;
         this.tail = false;
+        this.tailSeqSort = null;
     }
 
     /** Converts a reflected parameter type into a GROOVE sort. */
@@ -371,6 +381,8 @@ public class Operator implements Comparable<Operator> {
      * sequence, and for a user operation whose last parameter is one.
      * Unlike a collection-based operator (see {@link #isVarArgs()}),
      * the tail arguments are explicitly listed in the call.
+     * In place of the listed arguments, the operator may take a single argument
+     * for the tail as a whole (see {@link #getTailSeqSort()}).
      * @see #getParamSort(int)
      */
     @AIGenerated("Claude Fable 5.2, 2026-11")
@@ -379,6 +391,57 @@ public class Operator implements Comparable<Operator> {
     }
 
     private final boolean tail;
+
+    /**
+     * Returns the sequence sort of the variable argument tail of this operator, if it
+     * has a tail of values of a system sort (gh #942). Such an operator can be called
+     * with a single argument of that sort in the position of its last parameter,
+     * which then is the tail as a whole, instead of with the elements of the tail listed.
+     * The sort of an argument tells the two apart (see {@link #takesSort}).
+     * @return the sequence sort, or {@code null} if this operator has no tail or
+     * the tail consists of user values
+     * @see #hasTail()
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public @Nullable Sort getTailSeqSort() {
+        return this.tailSeqSort;
+    }
+
+    private final @Nullable Sort tailSeqSort;
+
+    /**
+     * Tests if this operator takes the variable argument tail as a whole at a given
+     * position of a call with a given number of arguments, as far as position and number go:
+     * the operator has a tail of values of a system sort, the position is that of
+     * its last parameter and no arguments follow.
+     * The argument at such a position is either the only element of the tail
+     * or the tail as a whole.
+     * @param index the position of the argument, counting from 0
+     * @param argCount the number of arguments of the call
+     * @see #getTailSeqSort()
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public boolean isWholeTail(int index, int argCount) {
+        return this.tailSeqSort != null && index == getArity() - 1 && argCount == getArity();
+    }
+
+    /**
+     * Tests if this operator takes an argument of a given sort at a given position
+     * of a call with a given number of arguments. This is the case for the sort
+     * that the operator expects there (see {@link #getParamSort(int)}), and for
+     * the sequence sort of a variable argument tail in the position of the tail,
+     * if the argument is the only one there (see {@link #isWholeTail}).
+     * @param index the position of the argument, counting from 0
+     * @param argCount the number of arguments of the call
+     * @param sort the sort of the argument
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public boolean takesSort(int index, int argCount, Sort sort) {
+        var expected = isVarArgs()
+            ? this.parameterSorts.get(0)
+            : getParamSort(index);
+        return sort == expected || isWholeTail(index, argCount) && sort == this.tailSeqSort;
+    }
 
     /** Indicates if this is an enumerator, i.e., an operator that yields
      * a set of values of the result sort rather than a single one.
@@ -525,9 +588,11 @@ public class Operator implements Comparable<Operator> {
     private final boolean constructor;
 
     /**
-     * The accessors that are generated for a sequence-valued field of a user type.
-     * The name of the field itself is not among the names of the accessors, and is
-     * reserved: it is the name that an operator yielding the sequence as a whole would have.
+     * The accessors that are generated for a sequence-valued field of a user type,
+     * next to the operator of the name of the field itself, which yields the sequence
+     * as a whole, as the operator for a field of another type yields its value.
+     * The generated accessors are shorthand for the built-in operators of the sequence
+     * sort applied to that sequence.
      */
     @AIGenerated("Claude Fable 5.2, 2026-11")
     public enum SeqAccessor {

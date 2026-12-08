@@ -1,10 +1,23 @@
-# Sequence sorts (gh #942): state after the user operations in all families
+# Sequence sorts (gh #942): state after slice B3
 
-Handoff state of 2026-12-05. The plan is
+Handoff state of 2026-12-07. The plan is
 [sequence-sorts-user-typing-plan.md](sequence-sorts-user-typing-plan.md); this file says
-where it stands and what slices B1 and B2 and the slice after them settled. Start B3
-from here: "Next" at the end, and "User operations in all four families, as built"
-for what B3 builds on.
+where it stands and what the slices so far settled. Start B4 from here: "Next" at the
+end, and "B3 as built" for what it builds on.
+
+**Branches.** Everything up to and including the user operations in all four families
+is on the one branch `sequence-sorts` (tip d77d95160, not pushed, not on master): Arend
+moved it to the top of the stack on 2026-12-07 and deleted `intseq-sort`,
+`realseq-stringseq-boolseq-sorts` and `user-ops-all-families`. Where the sections below
+name those three, read `sequence-sorts`. B3 is on `user-ops-sequence-types`, off that
+tip, awaiting review. The question "For Arend to decide" further down, the point
+value of sort `user` in a state, is decided (2026-12-07) and built by another session:
+the constant `AnyU`, on branch `user-point-constant` (68f066b04, off the same tip,
+awaiting review). That branch replaces the paragraph of the question, which is why it
+is left as it was here. It touches `Constant`, `Sort.USER`, `PointUserAlgebra`,
+`JavaUserAlgebra.toValueFromConstant`, `TermUserAlgebra.toValidSymbol`,
+`HostModelMorphism`, `Keywords`, `UserFamilyTest` and `OverridesTest`; the two
+branches have to be merged.
 
 ## Where things stand
 
@@ -349,6 +362,97 @@ parallel, on a branch of its own off the same commit, so the two need a merge.
   touched.
 - `JavaUserAlgebra.isValidValue` is true for anything, as it was.
 
+## B3 as built
+
+Built on 2026-12-07 on branch `user-ops-sequence-types`, off `sequence-sorts`
+(d77d95160): user operations with sequence types in any position.
+
+- **Any position.** A parameter of a user operation or a component of a user type of
+  type `IntSeq`, `RealSeq`, `StringSeq` or `BoolSeq` that is not the last one is a
+  parameter of the sequence sort (`Operator.getTailType` no longer refuses it). In
+  last position it is a variable argument tail, as it was. A user operation may
+  return one of the four types. `UserSeq` is as it was: last parameter only, no
+  result, no component (phase C).
+- **The tail as a whole.** `Operator.getTailSeqSort` is the sequence sort of a tail of
+  system values; `isWholeTail(index, argCount)` says that a position is the only one
+  in the tail, and `takesSort(index, argCount, sort)` is the one test of an argument
+  sort, used by `CallExpr`, `ExprTreeParser.checkCall` and the product node check in
+  `AspectNode`. `getParamSort` is unchanged: the sort at a tail position is the
+  element sort.
+- **The element reading wins**, per argument, in `ExprTree.newCallExpr`: the single
+  argument at the tail position is looked up under the element sort, and under the
+  sequence sort only if that fails. So `horner(n, x)` on fields of unknown sort is
+  typed as in release 7.7.0, and `horner(n, xs)` takes a whole sequence where `xs` is
+  known to be one, as do `horner(n, [1, 2])`, `horner(n, evens(3))` and
+  `horner(n, coeffs(p))`, none of which has an element typing. With two or more
+  arguments in the tail all are elements.
+- **Invocation.** `packTail` passes a single tail argument on as it is if it is a
+  sequence of the type of the parameter (no element of a tail of system values is
+  one). Under big, `invokeBig` converts such an argument with the algebra of the
+  sequence sort; a sequence result goes back through `toValueFromJava` of that
+  algebra. Point and term needed nothing: the point value of the result sort, and a
+  term.
+- **A user constant is canonical.** `Constant.instance(Operator, Constant...)`
+  replaces a sequence constant that is the tail as a whole by its elements, so
+  `UserTypePoly("p", [1, 2, 3])` and `UserTypePoly("p", 1, 2, 3)` are one constant,
+  in a host graph (which holds terms) and in what a rule builds under the term
+  family (`TermUserAlgebra.newTerm` goes through the same factory). This is the one
+  change in `Constant`, which the branch of the point constant touches as well.
+  A call that is not a constant is not rewritten: under the term family
+  `horner(2, [1, 2, 3])` and `horner(2, 1, 2, 3)` are two terms, as `1 + 2` and `3` are.
+- **Printed form.** The tail stays flattened; a sequence component elsewhere prints
+  as its constant: `UserTypeSeqPair([1, 2],3,4)` (`JavaUserAlgebra.toValidSymbol`,
+  and the same from the constant under term).
+- **The bare accessor.** A sequence-valued field `c`, in any position, of a user type
+  or declared in a user interface, has the operator `c` of the sequence sort, added
+  like the accessor of any other field, next to the generated `cAt` and `cSize`
+  (`UserSignature.addSeqAccessors`). The reservation of the name is gone with it: a
+  user operation of the name of a field is a duplicate operation, as for a field of
+  another type.
+
+- **`[]` in a user constant** takes the sort of its position (`ExprTree.getConstant`,
+  `getEmptySeqSort`): it has no sort of its own, and without this
+  `UserTypeSeqPair([],3)`, the printed form of a value with an empty sequence outside
+  the tail, would not parse back as a constant. Found by a test, not foreseen.
+- **Tests.** `SequencePositionTest` (operators, the tail as a whole, typing, the
+  accessor of a field, results, constants and printed forms, default family);
+  `UserFamilyTest.testBigSequences`, `testPointSequences`, `testTermSequences`, below
+  the helper methods so that they do not collide with the test that the branch of
+  the point constant adds; the fixture grammar `junit/rules/userSeqOps` under
+  `RuleApplicationTest` (default and big against expected graphs, point and term with
+  every rule applied) with its golden under `junit/rulecompilation/rules`. Fixture
+  classes `UserOpsSeqAny` and `UserTypeSeqPair`. The grammar is generated, one node
+  per graph; its type graph declares a user attribute as a self-edge `user:p`, a type
+  graph having no node for sort `user`.
+
+**Decisions taken while building**, for Arend to see; none was asked:
+
+- **`cAt` and `cSize` are generated for a sequence-valued field in any position**, not
+  only for the last one. A user interface declares a field without a position, and a
+  user type may implement it by a component that is not the last, so the accessors
+  cannot depend on the position.
+- **`SequenceTailTest` did not pass unmodified**: one assertion of
+  `testAccessorErrors` said that `coeffs(p)` is not an operator, which is what the
+  slice was to change. That line now asserts the sequence. `testUnsortedArguments`
+  and the rest of the class are untouched. In `UserSignatureTest` the tests of the
+  lifted restrictions were rewritten (`testSequenceErrors`, `testSequenceAccessors`,
+  `testSequenceAccessorClashes`, the operator lists of two others), and the fixture
+  `UserTypeSeqNotLast` is `UserTypeSeqPair` now.
+- **No flattening of calls under the term family**, see above.
+- **The help text** of a tail parameter says "any number of INT-typed expressions,
+  or one INTSEQ-typed expression".
+
+**Gates** on the tip of the three commits: default suite 1083 run, no failures, no
+skips; suite with slow tests, without GUI tests and with the corpus
+(`groove.grammars.dir`, `groove.samples.dir`) 1122 run, no failures, no skips (1109
+and the 13 new tests: 6 in `SequencePositionTest`, 3 in `UserFamilyTest`, 3 in
+`RuleApplicationTest`, 1 golden in `RuleCompilationTest`), both counted over the
+reports of the run alone; whole-project null check no errors, 13 warnings, the
+baseline, none in a touched file; determinism check: `DeterminismTest` 3 and
+`CacheReconstructionTest` 5 pass, nothing on the checklist for the diff. No GUI
+tests and no yFiles backend: nothing under `gui/` is touched. A trial merge with
+`user-point-constant` (68f066b04) has no conflicts; the merged tree was not built.
+
 ## Sample grammar for phase A
 
 `user-types.gps` in the samples repository next to the code checkout
@@ -379,18 +483,17 @@ is on master and the grammar needs phase A.
 
 ## Next
 
-1. B3, user operations with sequence types in any position (plan, section 4), on a
-   branch of its own off `user-ops-all-families`. The element reading of a tail
-   argument is in `ExprTree.toCallExprs`, next to the hiding of sequence operators by
-   a user operator. It has to hold in all four families, which
-   `AlgebraFamily.UserOperation` now makes a matter of conversion: under big a
-   sequence argument is a `ValueSeq` that `toJavaValueExact` turns into the `Seq` of
-   the user method, and a sequence result goes back through `toValueFromJava` of the
-   sequence algebra; under point and term nothing is invoked. `packTail` and
-   `accessSeq` run on Java values in every family that invokes. `UserFamilyTest`
-   is the place for the family tests of B3.
-2. To confirm with Arend, from B2: equality on `realseq` with tolerance (decision 6),
-   and that `let:xs = []` in a host graph needs its prefix. From this slice: the
-   point value of sort `user` in a state, above.
-3. The web manual says that user operations need the default family; that sentence
-   goes when the batch of this work is written (the website-updates list).
+1. B4, `elems`: one enumerator per sequence sort, ranging per position (plan,
+   section 4: proposed as a rewrite in normalisation, `at(s, i)` with a fresh node
+   `i = range(size(s))`; to be checked there: operator edges drawn by hand, and that
+   the display keeps the unnormalised form). On a branch of its own off
+   `user-ops-sequence-types`, or off `sequence-sorts` once B3 is merged into it.
+2. Merging B3 with the branch of the point constant: both touch `Constant` (B3 only
+   `Constant.instance(Operator, Constant...)`) and `UserFamilyTest` (B3 only adds
+   methods at the end).
+3. Still unanswered from B2, not needed so far: equality on `realseq` with tolerance
+   (decision 6), and that `let:xs = []` in a host graph needs its prefix.
+4. The web manual says that user operations need the default family, that a sequence
+   is allowed in last position only and that the name of a sequence-valued field is
+   reserved; all three go when the batch of this work is written (the website-updates
+   list).

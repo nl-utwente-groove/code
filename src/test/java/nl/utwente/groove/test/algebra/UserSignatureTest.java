@@ -274,8 +274,8 @@ public class UserSignatureTest {
     /** Tests that user types share the names of their fields and operations by
      * implementing a user interface that declares them: each name is that of a single
      * operator of the interface, also if the interfaces are not among the listed
-     * classes, and a sequence-valued field of an interface yields the generated
-     * accessors rather than an operator of its own name (gh #933).
+     * classes; a sequence-valued field of an interface yields an operator of its own
+     * name, which yields the sequence, next to the generated accessors (gh #933, gh #942).
      */
     @Test
     @AIGenerated("Claude Opus 5.5, 2026-11")
@@ -283,12 +283,12 @@ public class UserSignatureTest {
         load("UserTypeStack", "UserTypeQueue", "UserTypeCounter");
         var ops = UserSignature.getOperators();
         assertEquals(Set
-            .of("name", "next", "push", "sameItems", "isEmpty", "itemsAt", "itemsSize", "count",
-                "UserTypeStack", "UserTypeQueue", "UserTypeCounter"),
+            .of("name", "next", "push", "sameItems", "isEmpty", "items", "itemsAt", "itemsSize",
+                "count", "UserTypeStack", "UserTypeQueue", "UserTypeCounter"),
                      ops.keySet());
         // one operator per name, which is that of the interface
         for (var name : List
-            .of("name", "next", "push", "sameItems", "isEmpty", "itemsAt", "itemsSize")) {
+            .of("name", "next", "push", "sameItems", "isEmpty", "items", "itemsAt", "itemsSize")) {
             assertEquals(1,
                          UserSignature
                              .getImplementations()
@@ -299,14 +299,19 @@ public class UserSignatureTest {
                          "Operators named " + name);
         }
         checkReceiver("name", UserNamed.class);
-        for (var name : List.of("next", "push", "sameItems", "isEmpty", "itemsAt", "itemsSize")) {
+        for (var name : List
+            .of("next", "push", "sameItems", "isEmpty", "items", "itemsAt", "itemsSize")) {
             checkReceiver(name, UserContainer.class);
         }
         checkReceiver("count", UserTypeCounter.class);
         // a constructor has no receiver
         checkReceiver("UserTypeStack", null);
         // the sequence-valued field of the interface
-        assertNull(ops.get("items"));
+        var items = ops.get("items");
+        assertNotNull(items);
+        check(items, false, Sort.INTSEQ, Sort.USER);
+        assertNull(getImpl(items).accessor());
+        assertSame(UserContainer.class, getImpl(items).executable().getDeclaringClass());
         var itemsAt = ops.get("itemsAt");
         assertNotNull(itemsAt);
         check(itemsAt, false, Sort.INT, Sort.USER, Sort.INT);
@@ -531,7 +536,9 @@ public class UserSignatureTest {
     }
 
     /** Tests the operators with a variable argument tail, which stem from a sequence type
-     * as the last field of a user type or as the last parameter of a user operation.
+     * as the last field of a user type or as the last parameter of a user operation;
+     * and the operators of the names of the sequence-valued fields, which yield
+     * the sequence and have no tail (gh #942).
      */
     @Test
     @AIGenerated("Claude Fable 5.2, 2026-11")
@@ -563,6 +570,11 @@ public class UserSignatureTest {
                 check(op, false, Sort.STRING, Sort.USER);
                 tail = false;
             }
+            // the operators of the sequence-valued fields themselves
+            case "coeffs", "elems" -> {
+                check(op, false, Sort.INTSEQ, Sort.USER);
+                tail = false;
+            }
             // the accessors generated for the sequence-valued fields
             case "coeffsAt", "elemsAt" -> {
                 check(op, false, Sort.INT, Sort.USER, Sort.INT);
@@ -576,7 +588,7 @@ public class UserSignatureTest {
             }
             assertEquals(tail, op.hasTail(), op.getName());
         }
-        assertEquals(15, ops.size());
+        assertEquals(17, ops.size());
 
         var poly = ops.get("UserTypePoly");
         assertNotNull(poly);
@@ -615,24 +627,31 @@ public class UserSignatureTest {
         checkParDocs(docMap, "sumAt", GENERATED, "any number of ");
     }
 
-    /** Tests that a sequence type is rejected where it is not allowed. */
+    /** Tests that a sequence type is rejected where it is not allowed: a sequence of
+     * a system sort is allowed in any position (gh #942), a sequence of user values only
+     * as the last parameter of an operation, and a sequence type without a known element
+     * type nowhere.
+     */
     @Test
     @AIGenerated("Claude Fable 5.2, 2026-11")
     public void testSequenceErrors() {
-        checkErrors("UserTypeSeqNotLast", ".first' is not the last field");
+        // a sequence-valued field in another position than the last is allowed
+        checkErrors("UserTypeSeqPair");
         // the operation size of this type comes with a warning of its own (gh #942)
         checkErrors("UserTypeUserSeq", ".polys' is a sequence of user values",
                     "User operation 'size' in 'nl.utwente.groove.test.algebra.user.UserTypeUserSeq' hides");
         checkErrors("UserOpsSeqErrors",
-                    "notLast': Sequence type IntSeq is only allowed for the last parameter",
-                    "result': Return type IntSeq is a sequence type",
+                    "notLast': Sequence type UserSeq is only allowed for the last parameter",
+                    "result': Return type UserSeq is not a sequence of values of a system sort",
+                    "rawResult': Return type Seq is not a sequence of values of a system sort",
                     "untyped': Sequence type UserSeq does not specify the type of its elements",
                     "generic': Sequence type UserSeq does not specify the type of its elements",
                     "strings': Sequence type UserSeq is for user values, not for elements of type String");
     }
 
-    /** Tests the accessors that are generated for a sequence-valued field of a user type:
-     * one for the elements and one for the length, and none of the name of the field.
+    /** Tests the operators of a sequence-valued field of a user type: the one of the
+     * name of the field, which yields the sequence (gh #942), and the generated accessors,
+     * one for the elements and one for the length.
      */
     @Test
     @AIGenerated("Claude Fable 5.2, 2026-11")
@@ -652,54 +671,60 @@ public class UserSignatureTest {
         var tagsAt = ops.get("tagsAt");
         assertNotNull(tagsAt);
         check(tagsAt, false, Sort.STRING, Sort.USER, Sort.INT);
-        // the name of the field is not that of an operator
-        assertNull(ops.get("coeffs"));
-        assertNull(ops.get("tags"));
+        // the name of the field is that of an operator, which is not a generated accessor
+        var coeffs = ops.get("coeffs");
+        assertNotNull(coeffs);
+        check(coeffs, false, Sort.INTSEQ, Sort.USER);
+        assertNull(getImpl(coeffs).accessor());
+        assertFalse(coeffs.hasTail());
+        var tags = ops.get("tags");
+        assertNotNull(tags);
+        check(tags, false, Sort.STRINGSEQ, Sort.USER);
+        assertNull(getImpl(tags).accessor());
         // other operators are not accessors
         for (var name : List.of("UserTypePoly", "name", "degree", "sumAt")) {
             var op = ops.get(name);
             assertNotNull(op);
             assertNull(name, getImpl(op).accessor());
         }
-        // both accessors are based on the accessor method of the field
+        // all three operators are based on the accessor method of the field
         var method = getImpl(coeffsAt).executable();
         assertEquals("coeffs", method.getName());
         assertSame(method, getImpl(coeffsSize).executable());
+        assertSame(method, getImpl(coeffs).executable());
         // like the accessors of other fields, they are not documented
         var docMap = Algebras.getOpDocMap();
         assertFalse(docMap.keySet().stream().anyMatch(k -> k.contains("coeffsAt</")));
     }
 
-    /** Tests that the names of the accessors generated for a sequence-valued field may
-     * not be taken by other operations, and neither may the name of the field itself,
-     * in the class of the field or in another one.
+    /** Tests that the names of the operators of a sequence-valued field, the generated
+     * accessors and the one of the name of the field itself, may not be taken by other
+     * operations, in the class of the field or in another one: such a clash is a plain
+     * duplicate, in whatever order the classes come (gh #942).
      */
     @Test
     @AIGenerated("Claude Fable 5.2, 2026-11")
     public void testSequenceAccessorClashes() {
         var clash = PACKAGE_NAME.extend("UserTypeSeqClash");
         var generated = "'%s' (generated for sequence-valued field 'items')".formatted(clash);
-        checkErrors("UserTypeSeqClash",
-                    // the other field comes first, the operation comes last
-                    "Duplicate user operation 'itemsSize' in '%s' and %s"
-                        .formatted(clash, generated),
-                    "Duplicate user operation 'itemsAt' in %s and '%s'".formatted(generated, clash),
-                    "User operation 'items' in '%s' has the name of sequence-valued field '%s.items', which is reserved"
-                        .formatted(clash, clash));
+        checkMessages(List.of(clash),
+                      // the other field comes first, the operation comes last
+                      "Duplicate user operation 'itemsSize' in '%s' and %s".formatted(clash,
+                                                                                      generated),
+                      "Duplicate user operation 'itemsAt' in %s and '%s'".formatted(generated,
+                                                                                    clash),
+                      "Duplicate user operation 'items' in '%s' and '%s'".formatted(clash,
+                                                                                    clash));
         // each of the following classes is correct on its own
         load("UserOpsSeqName");
         load("UserTypeBag");
         var ops = PACKAGE_NAME.extend("UserOpsSeqName");
         var bag = PACKAGE_NAME.extend("UserTypeBag");
-        var expected
-            = "User operation 'elems' in '%s' has the name of sequence-valued field '%s.elems', which is reserved"
-                .formatted(ops, bag);
-        // the order of the classes does not matter
-        for (var names : List.of(List.of(ops, bag), List.of(bag, ops))) {
-            var errors = UserSignature.checkUserClass(names).getErrors().get();
-            assertEquals(1, errors.size(), errors.toString());
-            assertEquals(expected, errors.iterator().next().toString());
-        }
+        // the order of the classes only determines the order in the message
+        checkMessages(List.of(ops, bag),
+                      "Duplicate user operation 'elems' in '%s' and '%s'".formatted(ops, bag));
+        checkMessages(List.of(bag, ops),
+                      "Duplicate user operation 'elems' in '%s' and '%s'".formatted(bag, ops));
     }
 
     /** Tests that a given user class has precisely as many errors as there are

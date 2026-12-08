@@ -44,7 +44,7 @@ import nl.utwente.groove.util.AIGenerated;
  * and returns a sequence of values of a system sort (an {@link IntSeq}, {@link RealSeq},
  * {@link BoolSeq} or {@link StringSeq}) declares a sequence-valued field: like such a
  * field {@code c} of a user type, it stands for the operations {@code cAt} and {@code cSize}
- * rather than for an operation {@code c}. User types that both have a sequence-valued
+ * next to the operation {@code c} itself. User types that both have a sequence-valued
  * field of that name have to implement a user interface that declares it.
  * <p>
  * A user interface may be used as the type of a parameter or the return type of a user

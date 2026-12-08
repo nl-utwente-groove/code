@@ -169,8 +169,8 @@ public class SequenceTailTest {
         assertThrows(FormatException.class, () -> eval("coeffsAt(UserTypePoly(\"p\",1))"));
         assertThrows(FormatException.class, () -> eval("coeffsAt(UserTypePoly(\"p\",1),true)"));
         assertThrows(FormatException.class, () -> eval("coeffsSize(UserTypePoly(\"p\",1),0)"));
-        // the field itself is not an operator
-        assertThrows(FormatException.class, () -> eval("coeffs(UserTypePoly(\"p\",1))"));
+        // the field itself is an operator, which yields the sequence (gh #942)
+        assertEquals(IntSeq.of(1), eval("coeffs(UserTypePoly(\"p\",1))"));
     }
 
     /** Arguments of the wrong sort are found when the expression is parsed. */

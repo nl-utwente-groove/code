@@ -19,28 +19,37 @@ package nl.utwente.groove.test.algebra.user;
 import org.eclipse.jdt.annotation.NonNullByDefault;
 
 import nl.utwente.groove.annotation.IntSeq;
+import nl.utwente.groove.annotation.Seq;
 import nl.utwente.groove.annotation.UserOperation;
 import nl.utwente.groove.annotation.UserSeq;
 import nl.utwente.groove.util.AIGenerated;
 
 /**
- * User operations that use a sequence type where it is not allowed.
+ * User operations that use a sequence type where it is not allowed. A sequence of
+ * a system sort is allowed in any position (gh #942; see {@link UserOpsSeqAny}),
+ * a sequence of user values only as the last parameter.
  * @author Arend Rensink
  * @version $Revision$
  */
 @NonNullByDefault
 @AIGenerated("Claude Fable 5.2, 2026-11")
 public class UserOpsSeqErrors {
-    /** A sequence as a parameter that is not the last. */
+    /** A sequence of user values as a parameter that is not the last. */
     @UserOperation
-    static public int notLast(IntSeq values, int index) {
-        return values.get(index);
+    static public int notLast(UserSeq<UserTypePoly> polys, int index) {
+        return polys.get(index).coeffs().size();
     }
 
-    /** A sequence as the result. */
+    /** A sequence of user values as the result. */
     @UserOperation
-    static public IntSeq result(int value) {
-        return IntSeq.of(value);
+    static public UserSeq<UserTypePoly> result(UserSeq<UserTypePoly> polys) {
+        return polys;
+    }
+
+    /** A sequence that is not one of a system sort as the result. */
+    @UserOperation
+    static public Seq<Integer> rawResult(IntSeq values) {
+        return values;
     }
 
     /** A sequence of user values that does not state the type of its elements. */
