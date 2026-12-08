@@ -148,8 +148,24 @@ public class NestedCall implements Iterable<Call> {
 
     @Override
     public int hashCode() {
+        int result = this.hashCode;
+        if (result == 0) {
+            result = computeHashCode();
+            if (result == 0) {
+                result = 1;
+            }
+            this.hashCode = result;
+        }
+        return result;
+    }
+
+    /** Computes the value of {@link #hashCode}. */
+    private int computeHashCode() {
         return Objects.hash(this.calls);
     }
+
+    /** The (lazily computed) hash code of this nested call; {@code 0} while not computed. */
+    private int hashCode;
 
     @Override
     public boolean equals(@Nullable Object obj) {
