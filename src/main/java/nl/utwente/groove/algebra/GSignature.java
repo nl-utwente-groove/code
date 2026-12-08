@@ -447,4 +447,17 @@ public interface GSignature<MAIN,ELEM,INT,REAL,BOOL,STRING> extends Signature {
         throw Exceptions
             .unsupportedOp("Operation %s not implemented for sort %s", "replace", getSort());
     }
+
+    /** Elements of a sequence, one per position. */
+    @ToolTipHeader("Sequence elements")
+    @Syntax("[sort:]Q%s.LPAR.expr.RPAR")
+    @ToolTipBody({
+        "Enumerator: yields each of the elements of the sequence %2$s, once for every position,",
+        "so an element that occurs more than once is found as often as it occurs.",
+        "Use on a quantified level to range over the elements."})
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public default Set<ELEM> elems(MAIN arg) {
+        throw Exceptions
+            .unsupportedOp("Operation %s not implemented for sort %s", "elems", getSort());
+    }
 }

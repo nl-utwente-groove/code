@@ -16,7 +16,10 @@
  */
 package nl.utwente.groove.algebra;
 
+import java.util.Set;
+
 import nl.utwente.groove.util.AIGenerated;
+import nl.utwente.groove.util.Exceptions;
 
 /**
  * Abstract superclass of the algebras of the sequence sorts (gh #942).
@@ -69,6 +72,22 @@ public abstract sealed class SeqAlgebra<SEQ,ELEM,INT,BOOL>
 
     @Override
     public abstract BOOL neq(SEQ arg0, SEQ arg1);
+
+    /**
+     * This enumerator is not computed by the algebra, in any family.
+     * An enumerator yields a set of values to the matcher, which would lose the
+     * elements that occur more than once; a call is instead replaced, when the rule
+     * is normalised, by {@link #at(Object, Object)} over the range of the positions
+     * (see {@link nl.utwente.groove.grammar.aspect.NormalAspectGraph}).
+     * The method is here because every operator of a signature has one.
+     * @throws UnsupportedOperationException always
+     */
+    @Override
+    public final Set<ELEM> elems(SEQ arg) throws UnsupportedOperationException {
+        throw Exceptions
+            .unsupportedOp("Enumerator 'elems' of sort %s is matched per position, not computed",
+                           getSort());
+    }
 
     @Override
     public final Sort getSort() {

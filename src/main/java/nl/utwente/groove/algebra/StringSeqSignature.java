@@ -17,6 +17,7 @@
 package nl.utwente.groove.algebra;
 
 import java.util.List;
+import java.util.Set;
 
 import nl.utwente.groove.util.AIGenerated;
 
@@ -42,6 +43,9 @@ public interface StringSeqSignature<INT,BOOL,STRING,STRINGSEQ>
 
     @Override
     public abstract STRING at(STRINGSEQ arg0, INT arg1);
+
+    @Override
+    public abstract Set<STRING> elems(STRINGSEQ arg);
 
     @Override
     public abstract STRINGSEQ append(STRINGSEQ arg0, STRING arg1);
@@ -81,7 +85,9 @@ public interface StringSeqSignature<INT,BOOL,STRING,STRINGSEQ>
         /** Value for {@link StringSeqSignature#eq(Object, Object)}. */
         EQ,
         /** Value for {@link StringSeqSignature#neq(Object, Object)}. */
-        NEQ,;
+        NEQ,
+        /** Value for {@link StringSeqSignature#elems(Object)}. */
+        ELEMS,;
 
         @Override
         public Operator getOperator() {

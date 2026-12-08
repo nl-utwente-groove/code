@@ -449,6 +449,10 @@ public class Operator implements Comparable<Operator> {
      * The order of the values has no meaning, but the set has to iterate over them
      * in an order that is the same in every run, as exploration would otherwise
      * not be deterministic.
+     * The enumerator of the elements of a sequence is the exception: it is matched
+     * once for every position, which a set of values cannot express, so a rule
+     * replaces a call of it by the element at a position that ranges over the size
+     * of the sequence, and no set is computed for it (gh #942).
      * @see #getResultSort()
      */
     public boolean isEnumerator() {
