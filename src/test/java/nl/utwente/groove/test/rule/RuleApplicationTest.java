@@ -231,6 +231,27 @@ public class RuleApplicationTest extends TestCase {
         Assert.assertEquals(0, countRejected("elems", AlgebraFamily.POINT));
     }
 
+    /** Tests bracket expressions (gh #942), sequences given by elements that are not
+     * all constants, in the two algebra families that compute with sequences: assigned,
+     * as a part of a larger expression, in a test and in an embargo, on a value node of
+     * its own, of each of the sequence sorts, and on a creator node under a universal
+     * quantifier. */
+    @Test
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public void testSeqBrackets() {
+        test("seqBrackets");
+        test("seqBrackets", AlgebraFamily.BIG);
+    }
+
+    /** Tests that the point and term algebras accept bracket expressions:
+     * every rule can be matched and applied. */
+    @Test
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public void testSeqBracketsPointAndTerm() {
+        Assert.assertEquals(0, countRejected("seqBrackets", AlgebraFamily.POINT));
+        Assert.assertEquals(0, countRejected("seqBrackets", AlgebraFamily.TERM));
+    }
+
     /** Tests the working of enumerators:
      * as existential choice, under a universal quantifier, and as membership test. */
     @Test

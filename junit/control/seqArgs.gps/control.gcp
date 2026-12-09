@@ -1,0 +1,4 @@
+// A sequence given by its elements as an input argument (gh #942):
+// the elements are a control variable and an expression over it.
+int y := get();
+put([y, y + 1]);
