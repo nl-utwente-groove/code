@@ -217,8 +217,9 @@ public class ExprTreeParser extends ATermTreeParser<ExprTree.ExprOp,ExprTree> {
     }
 
     /**
-     * Parses a sequence constant: a comma-separated list of constants between
-     * square brackets (gh #942).
+     * Parses a sequence: a comma-separated list of elements between
+     * square brackets (gh #942). The outcome is a sequence constant if all
+     * elements are constants, and a bracket expression otherwise.
      */
     @Override
     @AIGenerated("Claude Fable 5.2, 2026-12")
