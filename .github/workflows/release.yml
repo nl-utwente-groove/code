@@ -16,6 +16,12 @@ jobs:
 
     runs-on: ubuntu-latest
 
+    # for the jobs after this one, which must agree with it on the version
+    # and on whether the release becomes the latest one
+    outputs:
+      version: ${{ steps.latest.outputs.version }}
+      latest: ${{ steps.latest.outputs.latest }}
+
     steps:
     - name: Check out code
       # with the whole history, which the choice of backend branch below needs
@@ -129,6 +135,34 @@ jobs:
       # tests on an obfuscation of the backend (release/README.md, "Checking
       # the result"), which open Simulator windows, hence Xvfb as above
       run: cd release; xvfb-run -a -s "-screen 0 1600x1200x24" mvn -B -Drevision=$VERSION -Pyfiles clean package
+    - name: Decide whether this becomes the latest release
+      # the Simulator's update check (gh #952) reads the update manifest of
+      # the repository's latest release, so a bug-fix release of an older
+      # line published after a newer line must not become the latest one.
+      # Left to github, the choice falls on the most recent release, since
+      # the tags are no semantic versions. A test release never becomes the
+      # latest one; any other does if its version is at least that of the
+      # current latest release, which makes a re-run of the same release
+      # latest again
+      id: latest
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        LATEST=true
+        if [[ $VERSION == 99.* ]]; then
+          LATEST=false
+        else
+          TAG=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName -q .tagName)
+          CURRENT=$(echo "${TAG#release-}" | tr _ .)
+          HIGHEST=$(printf '%s\n%s\n' "$CURRENT" "$VERSION" | sort -V | tail -n 1)
+          if [ "$HIGHEST" != "$VERSION" ]; then
+            LATEST=false
+          fi
+          echo "Current latest release: $CURRENT"
+        fi
+        echo "Release $VERSION becomes the latest: $LATEST"
+        echo "latest=$LATEST" >> "$GITHUB_OUTPUT"
+        echo "version=$VERSION" >> "$GITHUB_OUTPUT"
     - name: Deploy release
       uses: ncipollo/release-action@v1.21.0
       with:
@@ -147,6 +181,7 @@ jobs:
         # the tagged commit. The installers job leaves the flag alone
         # (omitPrereleaseDuringUpdate)
         prerelease: ${{ startsWith(env.VERSION, '99.') }}
+        makeLatest: ${{ steps.latest.outputs.latest }}
 
   # Builds self-contained installers (with bundled Java runtime) via jpackage
   # and attaches them to the release created by the job above. jpackage can
@@ -238,9 +273,57 @@ jobs:
         omitNameDuringUpdate: true
         omitDraftDuringUpdate: true
         omitPrereleaseDuringUpdate: true
+        # the action's default for an update leaves the latest release to
+        # github's own choice again, which could undo that of the release job
+        # for a bug-fix release of an older line; the same value keeps it
+        makeLatest: ${{ needs.release.outputs.latest }}
         # an installer that fails to upload must fail its matrix entry: by
         # default the action only warns, which left test release 99.0.9
         # without its Apple-silicon image under a green run (the upload could
         # not resolve uploads.github.com). The failed entry can be re-run by
         # itself, the others being unaffected (fail-fast is off)
         artifactErrorsFailBuild: true
+
+  # Writes the update manifest, update.properties, which the Simulator's update
+  # check (gh #952) fetches from the latest release, and attaches it to the
+  # release. It runs last, so that no client is offered a version before its
+  # installers exist: until then the release has no manifest, which a client
+  # takes as "nothing new". It also runs when an entry of the installers
+  # matrix has failed, and lists the installers the release actually has,
+  # hashed from the assets themselves; re-running a failed entry re-runs this
+  # job as well, which then replaces the manifest.
+  manifest:
+    needs: [release, installers]
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
+
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: code
+        shell: bash
+
+    steps:
+    - name: Check out code
+      uses: actions/checkout@v7
+      with:
+        path: 'code'
+    - name: Download the installers
+      # gh fails if no asset matches any of the patterns: a release without
+      # any installer gets no manifest
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+          --pattern "*.msi" --pattern "*.dmg" --pattern "*.deb" --pattern "*.rpm" \
+          --dir "$RUNNER_TEMP/installers"
+    - name: Write the manifest
+      run: |
+        bash release/github/update-manifest.sh "${{ needs.release.outputs.version }}" \
+          "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$GITHUB_REF_NAME" \
+          "$RUNNER_TEMP/installers" > "$RUNNER_TEMP/update.properties"
+        cat "$RUNNER_TEMP/update.properties"
+    - name: Attach the manifest to the release
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: gh release upload "$GITHUB_REF_NAME" "$RUNNER_TEMP/update.properties" --repo "$GITHUB_REPOSITORY" --clobber

@@ -150,6 +150,14 @@ The installers are not code-signed, so Windows and macOS block them at first, an
 
 Unlike the contents of `include`, neither file ends up in the zips or the installers.
 
+## The update manifest
+
+The Simulator checks for a newer release (gh #952) by fetching `update.properties` from the repository's latest release, at `https://github.com/nl-utwente-groove/code/releases/latest/download/update.properties`. The last job of the workflow, `manifest`, writes it with `github/update-manifest.sh` and attaches it to the release: the version, the address of the release page, and the asset name and SHA-256 of each installer, keyed by platform and type (`installer.windows-x64.msi`, `installer.windows-x64.msi.sha256`, ...). The script's header describes the format. Every released client reads the manifests of all later releases, so the format only grows: never remove a key or change its meaning, and let the clients depend on the manifest rather than on the names of the assets.
+
+The job runs after all installers, so that until they exist the release has no manifest, which a client takes as "nothing new". It also runs when an entry of the installers matrix has failed, and lists the installers that the release actually has, hashed from the downloaded assets; re-running a failed entry re-runs it too, and the manifest is replaced.
+
+Which release is the latest one is decided by the `release` job instead of being left to github, which would take the most recent one: a release becomes the latest one if its version is at least that of the current latest release, so that a bug-fix release of an older line does not displace the newer line. A test release (99.x) never becomes the latest one, so its manifest is never offered to users. To test the check against a test release, start the Simulator with `-Dgroove.update.url=https://github.com/nl-utwente-groove/code/releases/download/release-99_x_y/update.properties`: with that property set, the automatic check runs at every start and also in a development or test version.
+
 ## Postprocessing
 
 1. In the main `pom.xml`, update the `revision` property (containing the release
