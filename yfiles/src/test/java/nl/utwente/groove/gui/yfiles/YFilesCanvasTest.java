@@ -25,8 +25,11 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.awt.geom.Path2D;
 import java.awt.geom.Point2D;
+import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -38,6 +41,7 @@ import java.util.Set;
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import com.yworks.yfiles.geometry.PointD;
 import com.yworks.yfiles.geometry.RectD;
@@ -68,6 +72,7 @@ import nl.utwente.groove.gui.view.GraphCanvas;
 import nl.utwente.groove.gui.view.GraphCanvasListener;
 import nl.utwente.groove.gui.view.GraphViewContext;
 import nl.utwente.groove.gui.view.GraphViewMode;
+import nl.utwente.groove.gui.view.ParallelEdges;
 import nl.utwente.groove.gui.view.PlainGraphViewController;
 import nl.utwente.groove.gui.view.ViewCell;
 import nl.utwente.groove.gui.view.ViewEdge;
@@ -346,6 +351,114 @@ public class YFilesCanvasTest {
         assertEquals(startGraph.nodeCount(), component.getGraph().getNodes().size());
         assertTrue(component.getGraph().getEdges().size() > 0, "no edges shown");
     }
+
+    /**
+     * Parallel edges between nodes that are neither vertically nor horizontally aligned
+     * are drawn apart, as in JGraph (gh #957): their midpoints are pairwise at least the
+     * fan-out distance apart. They used to cross halfway, since each end was computed
+     * from its node's centre towards the shifted other end.
+     */
+    @Test
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    void parallelEdgesStayApartBetweenUnalignedNodes(@TempDir File dir) throws IOException {
+        GraphComponent component = (GraphComponent) showParallelTypeGraph(dir).getComponent();
+        List<Point2D> midpoints = new ArrayList<>();
+        for (IEdge edge : component.getGraph().getEdges()) {
+            if (edge.getSourceNode() == edge.getTargetNode()) {
+                continue;
+            }
+            var style = edge.getStyle();
+            Path2D shape = new Path2D.Double();
+            style.getRenderer().getPathGeometry(edge, style).getPath().updatePath(shape, null);
+            // the path is straight: its midpoint is that of its first and last point
+            List<Point2D> ends = new ArrayList<>();
+            var iter = shape.getPathIterator(null);
+            double[] coords = new double[6];
+            while (!iter.isDone()) {
+                iter.currentSegment(coords);
+                ends.add(new Point2D.Double(coords[0], coords[1]));
+                iter.next();
+            }
+            assertTrue(ends.size() >= 2, "no path for " + edge);
+            Point2D first = ends.get(0);
+            Point2D last = ends.get(ends.size() - 1);
+            midpoints.add(new Point2D.Double((first.getX() + last.getX()) / 2,
+                (first.getY() + last.getY()) / 2));
+        }
+        // the two edges with a multiplicity share a cell
+        assertEquals(2, midpoints.size());
+        for (int i = 0; i < midpoints.size(); i++) {
+            for (int j = i + 1; j < midpoints.size(); j++) {
+                double distance = midpoints.get(i).distance(midpoints.get(j));
+                assertTrue(distance >= ParallelEdges.DISTANCE,
+                           "parallel edges " + distance + " apart: " + midpoints);
+            }
+        }
+    }
+
+    /**
+     * The multiplicities of a type graph show as extra labels at the ends of their
+     * edges, as in JGraph (gh #957). The labels are HTML: the label style paints
+     * nothing for bare text, which left the multiplicities invisible although their
+     * labels were there.
+     */
+    @Test
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    void typeGraphShowsMultiplicities(@TempDir File dir) throws IOException {
+        GraphComponent component = (GraphComponent) showParallelTypeGraph(dir).getComponent();
+        List<String> multiplicities = new ArrayList<>();
+        for (IEdge edge : component.getGraph().getEdges()) {
+            for (ILabel label : edge.getLabels()) {
+                String text = label.getText();
+                if (text.replaceAll("<[^>]*>", "").trim().equals("1")) {
+                    assertTrue(text.startsWith("<html>"), "bare label text " + text);
+                    multiplicities.add(text);
+                }
+            }
+        }
+        // the two edges with a multiplicity share a cell, and so their label
+        assertEquals(1, multiplicities.size(), "multiplicity labels");
+    }
+
+    /**
+     * Shows the type graph of gh #957 on a type-graph canvas: three parallel edges, two
+     * of them with an outgoing multiplicity, between nodes that are not aligned.
+     */
+    private static AspectGraphCanvas showParallelTypeGraph(File dir) throws IOException {
+        File grammarDir = new File(dir, "parallel.gps");
+        assertTrue(grammarDir.mkdir());
+        Files.writeString(new File(grammarDir, "type.gty").toPath(), PARALLEL_TYPE_GRAPH);
+        GrammarModel grammar = Groove.loadGrammar(grammarDir.getPath());
+        AspectGraph type = grammar.getTypeModel(QualName.name("type")).getSource();
+        var controller
+            = new AspectGraphViewController(null, DisplayKind.TYPE.getGraphRole(), false);
+        controller.setGrammar(grammar);
+        AspectGraphCanvas result = controller.getCanvas();
+        result.showGraph(type);
+        return result;
+    }
+
+    /** The type graph of gh #957. */
+    private static final String PARALLEL_TYPE_GRAPH = """
+        <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+        <gxl xmlns="http://www.gupro.de/GXL/gxl-1.0.dtd">
+            <graph role="type" edgeids="true" edgemode="directed" id="type">
+                <attr name="$version"><string>curly</string></attr>
+                <node id="n0"><attr name="layout"><string>284 341 19 19</string></attr></node>
+                <node id="n1"><attr name="layout"><string>401 472 32 18</string></attr></node>
+                <edge from="n0" to="n0" id="e0">
+                    <attr name="label"><string>type:Node</string></attr></edge>
+                <edge from="n1" to="n1" id="e1">
+                    <attr name="label"><string>type:Edge</string></attr></edge>
+                <edge from="n1" to="n0" id="e2">
+                    <attr name="label"><string>out=1:source</string></attr></edge>
+                <edge from="n1" to="n0" id="e3">
+                    <attr name="label"><string>out=1:target</string></attr></edge>
+                <edge from="n1" to="n0" id="e4">
+                    <attr name="label"><string>new</string></attr></edge>
+            </graph>
+        </gxl>
+        """;
 
     @Test
     void controlCanvasShowsAnAutomaton() throws IOException {
