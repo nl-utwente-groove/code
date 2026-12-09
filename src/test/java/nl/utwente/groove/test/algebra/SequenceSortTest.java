@@ -31,6 +31,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
+import java.util.function.UnaryOperator;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.junit.jupiter.api.Test;
@@ -88,6 +90,61 @@ public class SequenceSortTest {
         assertEquals(6, Sort.REALSEQ.ordinal());
         assertEquals(7, Sort.STRINGSEQ.ordinal());
         assertEquals(8, Sort.BOOLSEQ.ordinal());
+    }
+
+    /**
+     * The signatures of the sequence sorts are copies of one another up to the element
+     * sort: every sequence sort has the operators of {@code stringseq}, with the same
+     * properties and with {@code stringseq} and {@code string} replaced by the sort and
+     * its element sort. The copies are only read by reflection, so a slip in one of them,
+     * such as {@code INT} for {@code INTSEQ}, would otherwise still yield valid operators.
+     * The reference is {@code stringseq} because its element sort, unlike {@code int}
+     * and {@code bool}, plays no other role in the signature.
+     */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    @Test
+    public void testSignatureConsistency() {
+        var reference = Sort.STRINGSEQ;
+        int count = 0;
+        for (var sort : Sort.values()) {
+            if (!sort.isSequence()) {
+                continue;
+            }
+            var elementSort = sort.getElementSort();
+            assert elementSort != null;
+            var expected = opProfiles(reference, s -> s == reference
+                ? sort
+                : s == Sort.STRING
+                    ? elementSort
+                    : s);
+            assertEquals(expected, opProfiles(sort, s -> s), sort.getName());
+            count++;
+        }
+        assertEquals(4, count);
+    }
+
+    /**
+     * Returns the properties of the operators of a sequence sort that its signature
+     * determines, per operator name, with the sorts as given by a translation.
+     */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    private static Map<String,String> opProfiles(Sort sort,
+                                                 UnaryOperator<Sort> sorts) {
+        var result = new TreeMap<String,String>();
+        for (var opValue : sort.getOpValues()) {
+            var op = opValue.getOperator();
+            assertSame(sort, op.getDeclaringSort(), op.toString());
+            var profile = String
+                .format("%s -> %s, kind %s, symbol %s, enumerator %b, varargs %b, zeroargs %b",
+                        op.getParamSorts().stream().map(sorts).toList(),
+                        sorts.apply(op.getResultSort()), op.getKind(),
+                        op.hasSymbol()
+                            ? op.getSymbol()
+                            : "-",
+                        op.isEnumerator(), op.isVarArgs(), op.isZeroArgs());
+            assertNull(result.put(op.getName(), profile), op.toString());
+        }
+        return result;
     }
 
     /**
