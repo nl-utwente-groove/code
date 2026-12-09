@@ -217,8 +217,9 @@ public class ExprTreeParser extends ATermTreeParser<ExprTree.ExprOp,ExprTree> {
     }
 
     /**
-     * Parses a sequence constant: a comma-separated list of constants between
-     * square brackets (gh #942).
+     * Parses a sequence: a comma-separated list of elements between
+     * square brackets (gh #942). The outcome is a sequence constant if all
+     * elements are constants, and a bracket expression otherwise.
      */
     @Override
     @AIGenerated("Claude Fable 5.2, 2026-12")
@@ -290,6 +291,10 @@ public class ExprTreeParser extends ATermTreeParser<ExprTree.ExprOp,ExprTree> {
         // register all operators
         Map<String,Map<OpKind,ExprOp>> opMapMap = new TreeMap<>();
         for (Operator sortOp : Operator.getOps()) {
+            if (sortOp.isBracket()) {
+                // not called by name: this is a sequence given by its elements
+                continue;
+            }
             // register the operator by name, as a call operator
             registerOp(opMapMap, result, sortOp, OpKind.CALL, sortOp.getName());
             // register the operator by symbol, if it is not only usable as call operator

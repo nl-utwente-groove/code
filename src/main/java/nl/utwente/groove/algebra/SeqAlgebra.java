@@ -16,6 +16,7 @@
  */
 package nl.utwente.groove.algebra;
 
+import java.util.List;
 import java.util.Set;
 
 import nl.utwente.groove.util.AIGenerated;
@@ -60,6 +61,9 @@ public abstract sealed class SeqAlgebra<SEQ,ELEM,INT,BOOL>
 
     @Override
     public abstract SEQ append(SEQ arg0, ELEM arg1);
+
+    @Override
+    public abstract SEQ seqOf(List<ELEM> arg);
 
     @Override
     public abstract SEQ replace(SEQ arg0, INT arg1, ELEM arg2);

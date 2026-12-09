@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<gxl xmlns="http://www.gupro.de/GXL/gxl-1.0.dtd">
+    <graph role="rule" edgeids="false" edgemode="directed" id="spawn">
+        <attr name="$version">
+            <string>curly</string>
+        </attr>
+        <node id="c">
+            <attr name="layout">
+                <string>80 80 60 30</string>
+            </attr>
+        </node>
+        <node id="f">
+            <attr name="layout">
+                <string>340 80 60 30</string>
+            </attr>
+        </node>
+        <node id="n">
+            <attr name="layout">
+                <string>600 80 60 30</string>
+            </attr>
+        </node>
+        <edge from="c" to="c">
+            <attr name="label">
+                <string>id:c</string>
+            </attr>
+        </edge>
+        <edge from="c" to="c">
+            <attr name="label">
+                <string>type:Cell</string>
+            </attr>
+        </edge>
+        <edge from="f" to="f">
+            <attr name="label">
+                <string>forall:</string>
+            </attr>
+        </edge>
+        <edge from="n" to="n">
+            <attr name="label">
+                <string>new:</string>
+            </attr>
+        </edge>
+        <edge from="n" to="n">
+            <attr name="label">
+                <string>type:Buf</string>
+            </attr>
+        </edge>
+        <edge from="n" to="n">
+            <attr name="label">
+                <string>let:xs = [c.v, 2 * c.v]</string>
+            </attr>
+        </edge>
+        <edge from="c" to="f">
+            <attr name="label">
+                <string>at</string>
+            </attr>
+        </edge>
+        <edge from="n" to="f">
+            <attr name="label">
+                <string>at</string>
+            </attr>
+        </edge>
+    </graph>
+</gxl>

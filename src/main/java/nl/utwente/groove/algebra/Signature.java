@@ -64,5 +64,12 @@ public interface Signature {
         default public boolean isZeroArgs() {
             return false;
         }
+
+        /** Indicates if this is the bracket operator of a sequence sort (gh #942).
+         * @see Operator#isBracket()
+         */
+        default public boolean isBracket() {
+            return false;
+        }
     }
 }

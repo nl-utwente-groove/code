@@ -491,16 +491,11 @@ literal
   | //@S arg: number DOT number
     //@B Real number constant.
     REAL_LIT
-  | //@S arg: LSQUARE [constant (COMMA constant)*] RSQUARE
-    //@B Sequence constant, consisting of a possibly empty, comma-separated list
-    //@B of constants of one type: (possibly negative) integer or real constants,
-    //@B string constants or boolean constants.
-    LSQUARE^ (seq_elem (COMMA! seq_elem)*)? RSQUARE
-  ;
-
-// Element of a sequence constant
-seq_elem
-  : MINUS? (INT_LIT | REAL_LIT) | STRING_LIT | TRUE | FALSE
+  | //@S arg: LSQUARE [in_arg (COMMA in_arg)*] RSQUARE
+    //@B Sequence, consisting of a possibly empty, comma-separated list
+    //@B of input arguments of one type: integer, real, string or boolean.
+    //@B The elements may be constants, variables and operator invocations.
+    LSQUARE^ (in_arg (COMMA! in_arg)*)? RSQUARE
   ;
 
 /** @H Variable type. */

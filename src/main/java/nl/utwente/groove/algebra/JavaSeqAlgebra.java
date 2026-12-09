@@ -63,7 +63,7 @@ public final class JavaSeqAlgebra<SEQ extends Seq<ELEM>,ELEM>
     }
 
     @Override
-    protected SEQ seqOf(List<ELEM> elems) {
+    public SEQ seqOf(List<ELEM> elems) {
         return this.seqType.cast(newSeq(getSort(), elems));
     }
 

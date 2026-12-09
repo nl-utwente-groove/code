@@ -518,7 +518,7 @@ public class SequenceSortTest {
         for (var text : List
             .of("int:[]", "int:[1]", "string:[]", "at([1], [1])", "append([1], \"a\")",
                 "append([1], 1.0)", "append(1, [1])", "replace([1], 0)", "size(1)", "size([1], 2)",
-                "[1] + 2", "[1] + \"a\"", "[1] == 1", "[1] < [2]", "[1, x]", "[1, 2.0]",
+                "[1] + 2", "[1] + \"a\"", "[1] == 1", "[1] < [2]", "[1, x + 1.0]", "[1, 2.0]",
                 "intseq:[true]", "intseq:intseq:[]", "[1", "-[1]")) {
             assertThrows(FormatException.class, () -> parse(text),
                          () -> "Expression '%s' should not be typeable".formatted(text));

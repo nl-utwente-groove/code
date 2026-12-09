@@ -607,7 +607,7 @@ public class CtrlHelper {
     private boolean isNestedArg(CtrlTree argTree) {
         var parent = argTree.getParent();
         return switch (parent.getType()) {
-        case CtrlChecker.ARG_OP, CtrlChecker.ARG_SORT -> true;
+        case CtrlChecker.ARG_OP, CtrlChecker.ARG_SORT, CtrlChecker.LSQUARE -> true;
         case CtrlChecker.ARGS -> parent.getParent().getType() == CtrlChecker.ARG_CALL;
         default -> false;
         };

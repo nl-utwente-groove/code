@@ -437,6 +437,18 @@ public interface GSignature<MAIN,ELEM,INT,REAL,BOOL,STRING> extends Signature {
             .unsupportedOp("Operation %s not implemented for sort %s", "append", getSort());
     }
 
+    /** Sequence of given elements. */
+    @ToolTipHeader("Sequence of elements")
+    @Syntax("[sort:]LSQUARE.elems.RSQUARE")
+    @ToolTipBody({"Yields the sequence of the values of %2$s, in the order in which they are given.",
+        "If all of them are constants, this is the constant with those elements.",
+        "Not allowed in a host graph, where a sequence consists of constants."})
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public default MAIN seqOf(List<ELEM> arg) {
+        throw Exceptions
+            .unsupportedOp("Operation %s not implemented for sort %s", "seqOf", getSort());
+    }
+
     /** Replacement of the element of a sequence at a given position. */
     @ToolTipHeader("Sequence element replacement")
     @Syntax("[sort:]Q%s.LPAR.expr1.COMMA.expr2.COMMA.expr3.RPAR")

@@ -113,6 +113,10 @@ public class ExpressionTest {
     private void testOperators(Sort sig) {
         for (OpValue opValue : sig.getOpValues()) {
             Operator op = opValue.getOperator();
+            if (op.isBracket()) {
+                // not called by name (see SequenceBracketTest)
+                continue;
+            }
             String call = op.getFullName() + "(";
             Expression result = null;
             List<String> args = new ArrayList<>();

@@ -16,6 +16,8 @@
  */
 package nl.utwente.groove.algebra;
 
+import java.util.List;
+
 import nl.utwente.groove.algebra.syntax.Expression;
 import nl.utwente.groove.annotation.BoolSeq;
 import nl.utwente.groove.annotation.IntSeq;
@@ -52,6 +54,11 @@ public final class PointSeqAlgebra<SEQ extends Seq<?>>
     @Override
     public Object at(SEQ arg0, Integer arg1) {
         return ((PointAlgebra<?>) getElementAlgebra()).getPointValue();
+    }
+
+    @Override
+    public SEQ seqOf(List<Object> arg) {
+        return this.pointValue;
     }
 
     @Override

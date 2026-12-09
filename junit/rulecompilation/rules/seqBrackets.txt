@@ -1,0 +1,66 @@
+== rule absent
+signature: ()
+hidden: []
+anchor: [n0:Buf]
+Existential absent [non-positive]
+  root: nodes [] edges []
+  lhs: nodes [n0:Buf, n1:Cell] edges []
+  rhs: nodes [n0:Buf, n1:Cell] edges [n0--absent-->n0]
+  Negated absent-[]-lhs-nac-0 [non-positive]
+    root: nodes [n0:Buf, n1:Cell] edges []
+    lhs: nodes [n0:Buf, n1:Cell, x2:intseq, x3:int, x4:int, p5:intseq:[...](int...), x6:intseq, p7:intseq:eq(intseq,intseq), bool:true:bool] edges [n0--x-->x4, n0--xs-->x2, n1--v-->x3]
+== rule extend
+signature: ()
+hidden: []
+anchor: [n0:Buf, x2:intseq, x9:intseq, n0--xs-->x2]
+Existential extend [non-positive]
+  root: nodes [] edges []
+  lhs: nodes [n0:Buf, n1:Cell, x2:intseq, p3:intseq:size(intseq), x4:int, x5:int, p6:intseq:[...](int...), x7:intseq, p8:intseq:concat(intseq,intseq), x9:intseq] edges [n0--xs-->x2, n1--v-->x5]
+  rhs: nodes [n0:Buf, n1:Cell, x2:intseq, p3:intseq:size(intseq), x4:int, x5:int, p6:intseq:[...](int...), x7:intseq, p8:intseq:concat(intseq,intseq), x9:intseq] edges [n0--xs-->x9, n1--v-->x5]
+== rule match
+signature: ()
+hidden: []
+anchor: [n0:Buf]
+Existential match [non-positive]
+  root: nodes [] edges []
+  lhs: nodes [n0:Buf, n1:Cell, x2:intseq, x3:int, x4:int, p5:intseq:[...](int...), x6:intseq, p7:intseq:eq(intseq,intseq), bool:true:bool] edges [n0--x-->x4, n0--xs-->x2, n1--v-->x3]
+  rhs: nodes [n0:Buf, n1:Cell, x2:intseq, x3:int, x4:int, p5:intseq:[...](int...), x6:intseq, p7:intseq:eq(intseq,intseq), bool:true:bool] edges [n0--found-->n0, n0--x-->x4, n0--xs-->x2, n1--v-->x3]
+== rule node
+signature: ()
+hidden: []
+anchor: [n0:Buf]
+Existential node [non-positive]
+  root: nodes [] edges []
+  lhs: nodes [n0:Buf, n1:Cell, x3:int, int:1:int, p5:intseq:[...](int...), x6:intseq] edges [n0--xs-->x6, n1--v-->x3]
+  rhs: nodes [n0:Buf, n1:Cell, x3:int, int:1:int, p5:intseq:[...](int...), x6:intseq] edges [n0--found-->n0, n0--xs-->x6, n1--v-->x3]
+== rule others
+signature: ()
+hidden: []
+anchor: [n0:Buf, x7:realseq, x8:realseq, x14:stringseq, x15:stringseq, x20:boolseq, x21:boolseq, n0--bs-->x21, n0--rs-->x8, n0--ss-->x15]
+Existential others [non-positive]
+  root: nodes [] edges []
+  lhs: nodes [n0:Buf, n1:Cell, x2:real, real:1.0:real, p4:real:add(real,real), x5:real, p6:realseq:[...](real...), x7:realseq, x8:realseq, x9:string, string:"!":string, p11:string:concat(string,string), x12:string, p13:stringseq:[...](string...), x14:stringseq, x15:stringseq, x16:bool, p17:bool:not(bool), x18:bool, p19:boolseq:[...](bool...), x20:boolseq, x21:boolseq] edges [n0--bs-->x21, n0--rs-->x8, n0--ss-->x15, n1--r-->x2, n1--s-->x9, n1--t-->x16]
+  rhs: nodes [n0:Buf, n1:Cell, x2:real, real:1.0:real, p4:real:add(real,real), x5:real, p6:realseq:[...](real...), x7:realseq, x8:realseq, x9:string, string:"!":string, p11:string:concat(string,string), x12:string, p13:stringseq:[...](string...), x14:stringseq, x15:stringseq, x16:bool, p17:bool:not(bool), x18:bool, p19:boolseq:[...](bool...), x20:boolseq, x21:boolseq] edges [n0--bs-->x20, n0--rs-->x7, n0--ss-->x14, n1--r-->x2, n1--s-->x9, n1--t-->x16]
+== rule pair
+signature: ()
+hidden: []
+anchor: [n0:Buf, x8:intseq, x9:intseq, n0--xs-->x9]
+Existential pair [non-positive]
+  root: nodes [] edges []
+  lhs: nodes [n0:Buf, n1:Cell, x2:int, x3:int, int:1:int, p5:int:add(int,int), x6:int, p7:intseq:[...](int...), x8:intseq, x9:intseq] edges [n0--x-->x3, n0--xs-->x9, n1--v-->x2]
+  rhs: nodes [n0:Buf, n1:Cell, x2:int, x3:int, int:1:int, p5:int:add(int,int), x6:int, p7:intseq:[...](int...), x8:intseq, x9:intseq] edges [n0--x-->x3, n0--xs-->x8, n1--v-->x2]
+== rule spawn
+signature: ()
+hidden: []
+anchor: []
+Existential spawn [non-positive]
+  root: nodes [] edges []
+  lhs: nodes [int:2:int] edges []
+  rhs: nodes [int:2:int] edges []
+  Universal spawn[0] [non-positive]
+    root: nodes [int:2:int] edges []
+    lhs: nodes [n0:Cell, x3:int, int:2:int, p5:int:mul(int,int), x6:int, p7:intseq:[...](int...), x8:intseq] edges [n0--v-->x3]
+    rhs: nodes [n0:Cell, n2:Buf, x3:int, int:2:int, p5:int:mul(int,int), x6:int, p7:intseq:[...](int...), x8:intseq] edges [n0--v-->x3, n2--xs-->x8]
+    Existential spawn[0,0]
+      root: nodes [] edges []
+      lhs: nodes [] edges []
