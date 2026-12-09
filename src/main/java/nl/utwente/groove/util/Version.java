@@ -152,6 +152,19 @@ public class Version {
     }
 
     /**
+     * Indicates if the current version is that of a test release, which by
+     * convention has a major version of 99 (see release/README.md).
+     */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    public static boolean isTestVersion() {
+        return NUMBER.startsWith(TEST_VERSION_PREFIX);
+    }
+
+    /** Prefix of the version numbers reserved for test releases. */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    static private final String TEST_VERSION_PREFIX = "99.";
+
+    /**
      * @return the grammar version that is to be used when the grammar
      * properties has no entry for the version.
      */
