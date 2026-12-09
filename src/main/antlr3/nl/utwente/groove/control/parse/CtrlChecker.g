@@ -222,7 +222,7 @@ sort_prefix
 
 literal
   : TRUE | FALSE | STRING_LIT | INT_LIT | REAL_LIT
-  | ^(LSQUARE (MINUS? (INT_LIT | REAL_LIT) | STRING_LIT | TRUE | FALSE)* RSQUARE)
+  | ^(LSQUARE arg* RSQUARE)
   ;
 
 
