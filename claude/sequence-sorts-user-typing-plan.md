@@ -165,7 +165,7 @@ references; only `UserSeq.equals` was reread. Nothing was compiled.
   what `AbstractSeqAlgebra.sameElem` does. Sort `user` has no operators of its own, so
   this is the first operator that compares user values; but two equal user values are
   one value node already (`HostFactory.values`), so a rule that shares a node tests the
-  same thing. Point 1 of 5.6.
+  same thing. Taken by Arend (point 1 of 5.6).
 - **The hiding rule of B1 applies**: a user operation named `size`, `at`, `append`,
   `replace`, `concat` or `elems` hides the built-in operator of that name, on `userseq`
   as on the other sequence sorts, and the prefix reaches it (`userseq:size(s)`). A user
@@ -283,7 +283,7 @@ Decision 8: a declaration is possible wherever `user` has one, and none is neede
   mixed types, `[stack, queue]`; with a declared element type that is a sequence of
   the interface.
 
-### 5.6 Slices and what is still to be settled
+### 5.6 Slices and what was settled
 
 | Slice | Content | Gates beyond the standing ones |
 |---|---|---|
@@ -295,19 +295,19 @@ Decision 8: a declaration is possible wherever `user` has one, and none is neede
 C1 and C2 follow slices that exist and suit a session on Opus; C3 changes the
 checker of phase A and is the one to review for its reasoning, not only its tests.
 
-For Arend, with a recommendation each:
+Taken by Arend on 2026-12-09, all five "as recommended":
 
-1. **Equality on `userseq`** by the `equals` of the user classes (recommended: it
-   comes with the generic algebra and agrees with node sharing), or no `==` and `!=`
-   on this sort, since `user` has none.
-2. **The tail as a whole** for `UserSeq<X>` in last position (recommended, as B3 did
-   for the system sorts), or listed elements only.
-3. **No `UserSeq` component of a user type** (recommended: the standing decision; the
-   term family and the constants rely on it).
-4. **`userseq` is refused where `user` is**: `ask` parameters, oracles, Prolog, Ecore
-   (recommended).
-5. **Release and grammar version**: decision 2 of section 7, still open; `userseq:`
-   is new syntax and takes the version of the sequence sorts.
+1. **Equality on `userseq`**, `==` and `!=`, by the `equals` of the user classes. It
+   comes with the generic algebra and agrees with node sharing. (Not taken: no
+   equality on this sort, since `user` has none.)
+2. **The tail as a whole** for `UserSeq<X>` in last position, as B3 did for the
+   system sorts.
+3. **No `UserSeq` component of a user type**: the standing decision; the term family
+   and the constants rely on it.
+4. **`userseq` is refused where `user` is**: `ask` parameters, oracles, Prolog, Ecore.
+5. **Grammar version**: `userseq:` is new syntax and takes the version of the
+   sequence sorts. Which release and which version that is, is decision 2 of section
+   7, which this did not ask and which stays open.
 
 Mine unless objected to: `ValueSeq` as the value in the default and big families
 with `UserSeq<X>` at the boundary only; the check of every element at the boundary;
@@ -361,7 +361,8 @@ is), then so should userseq: be - unless you see problems arising with that rega
 type safety. Still, if users hit a wall for the unspecified usage, then they have a
 recourse, so that wouldn't be a showstopper." It is allowed for `user:`, and no
 problem of type safety was found (section 5.5, last item). Section 5 is the design
-that follows from it; 5.6 lists what it leaves for Arend. Open: 2.
+that follows from it. The five points that it left for Arend (5.6) were taken the
+same day, as recommended. Open: 2.
 
 New with this plan:
 

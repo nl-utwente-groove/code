@@ -411,10 +411,10 @@ grammar needs phase A.
 1. Phase C, `userseq`: the design is section 5 of the plan, written on 2026-12-09
    after Arend took decision 8 (declarations possible, none needed). Slices C1 (the
    sort, undeclared), C2 (user operations), C3 (declared element types), C4
-   (documentation), each on a branch of its own off `sequence-sorts`. Before C1:
-   Arend's answers to the five points of section 5.6 of the plan, of which 1
-   (equality) and 4 (where `userseq` is refused) bear on C1, 2 and 3 on C2, and 5 on
-   nothing that is built. The design was not compiled: the repairs it lists in the
+   (documentation), each on a branch of its own off `sequence-sorts`. The five
+   points that the design left for Arend (section 5.6 of the plan) are taken as
+   recommended, so nothing of his is open for C1 to C3; decision 2 (release and
+   grammar version) is, and matters for C4. The design was not compiled: the repairs it lists in the
    generic algebras (5.2) are from a survey, and C1 is where they are tried. C1
    touches `gui/look`, so it has the GUI tests (ask Arend first) and the yFiles
    backend among its gates, the first slice since B2 that does.
