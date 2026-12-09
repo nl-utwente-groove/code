@@ -52,6 +52,7 @@ import nl.utwente.groove.grammar.aspect.AspectEdge;
 import nl.utwente.groove.grammar.aspect.AspectKind;
 import nl.utwente.groove.grammar.aspect.AspectKind.Category;
 import nl.utwente.groove.grammar.aspect.AspectNode;
+import nl.utwente.groove.grammar.aspect.NormalAspectGraph;
 import nl.utwente.groove.grammar.model.RuleModel.Index;
 import nl.utwente.groove.grammar.model.RuleModel.RuleModelMap;
 import nl.utwente.groove.grammar.rule.DefaultRuleNode;
@@ -343,8 +344,16 @@ class PatternBuilder {
             }
             if (operator.isEnumerator()
                 && getGrammarProperties().getAlgebraFamily() == AlgebraFamily.TERM) {
+                // the enumerator as the rule has it: a call of elems arrives here
+                // as a range over the positions of its sequence
+                var enumerator = operatorEdge.getGraph() instanceof NormalAspectGraph normal
+                    ? normal.getEnumerator(operatorEdge)
+                    : null;
                 throw new FormatException("Enumerator '%s' not supported in the term algebra",
-                    operator.getName(), operatorEdge);
+                    (enumerator == null
+                        ? operator
+                        : enumerator).getName(),
+                    operatorEdge);
             }
             boolean embargo = productNode.has(ROLE, AspectKind::inNAC);
             List<VariableNode> arguments = new ArrayList<>();

@@ -720,11 +720,17 @@ public class UserSignatureTest {
         load("UserTypeBag");
         var ops = PACKAGE_NAME.extend("UserOpsSeqName");
         var bag = PACKAGE_NAME.extend("UserTypeBag");
-        // the order of the classes only determines the order in the message
+        // the order of the classes only determines the order in the message; the one
+        // that comes first also hides the enumerator of that name on sequences
+        var hides = "User operation 'elems' in '%s' hides the built-in operation of that name"
+            + " on sequences in a call with arguments of unknown sort; write a sort prefix,"
+            + " such as 'intseq:elems', for the built-in one";
         checkMessages(List.of(ops, bag),
-                      "Duplicate user operation 'elems' in '%s' and '%s'".formatted(ops, bag));
+                      "Duplicate user operation 'elems' in '%s' and '%s'".formatted(ops, bag),
+                      hides.formatted(ops));
         checkMessages(List.of(bag, ops),
-                      "Duplicate user operation 'elems' in '%s' and '%s'".formatted(bag, ops));
+                      "Duplicate user operation 'elems' in '%s' and '%s'".formatted(bag, ops),
+                      hides.formatted(bag));
     }
 
     /** Tests that a given user class has precisely as many errors as there are

@@ -1,0 +1,64 @@
+== rule absent
+signature: ()
+hidden: []
+anchor: [n0:Buf]
+Existential absent [non-positive]
+  root: nodes [] edges []
+  lhs: nodes [n0:Buf] edges []
+  rhs: nodes [n0:Buf] edges [n0--absent-->n0]
+  Negated absent-[]-lhs-nac-0 [non-positive]
+    root: nodes [n0:Buf] edges []
+    lhs: nodes [n0:Buf, x2:intseq, p3:intseq:at(intseq,int), x4:int, p5:intseq:size(intseq), x6:int, p7:int:range(int), x8:int] edges [n0--x-->x4, n0--xs-->x2]
+== rule drawn
+signature: ()
+hidden: []
+anchor: [x4:int]
+Existential drawn [non-positive]
+  root: nodes [] edges []
+  lhs: nodes [n0:Buf, p2:intseq:at(intseq,int), x3:intseq, x4:int, p5:intseq:size(intseq), x6:int, p7:int:range(int), x8:int] edges [n0--xs-->x3]
+  rhs: nodes [n0:Buf, n1:Cell, p2:intseq:at(intseq,int), x3:intseq, x4:int, p5:intseq:size(intseq), x6:int, p7:int:range(int), x8:int] edges [n0--xs-->x3, n1--v-->x4]
+== rule member
+signature: ()
+hidden: []
+anchor: [n0:Buf]
+Existential member [non-positive]
+  root: nodes [] edges []
+  lhs: nodes [n0:Buf, x2:intseq, p3:intseq:at(intseq,int), x4:int, p5:intseq:size(intseq), x6:int, p7:int:range(int), x8:int] edges [n0--x-->x4, n0--xs-->x2]
+  rhs: nodes [n0:Buf, x2:intseq, p3:intseq:at(intseq,int), x4:int, p5:intseq:size(intseq), x6:int, p7:int:range(int), x8:int] edges [n0--found-->n0, n0--x-->x4, n0--xs-->x2]
+== rule pick
+signature: ()
+hidden: []
+anchor: [x4:int]
+Existential pick [non-positive]
+  root: nodes [] edges []
+  lhs: nodes [n0:Buf, x2:intseq, p3:intseq:at(intseq,int), x4:int, p5:intseq:size(intseq), x6:int, p7:int:range(int), x8:int] edges [n0--xs-->x2]
+  rhs: nodes [n0:Buf, n1:Cell, x2:intseq, p3:intseq:at(intseq,int), x4:int, p5:intseq:size(intseq), x6:int, p7:int:range(int), x8:int] edges [n0--xs-->x2, n1--v-->x4]
+== rule spawn
+signature: ()
+hidden: []
+anchor: []
+Existential spawn [non-positive]
+  root: nodes [] edges []
+  lhs: nodes [n0:Buf, x3:intseq] edges [n0--xs-->x3]
+  rhs: nodes [n0:Buf, x3:intseq] edges [n0--xs-->x3]
+  Universal spawn[0] [non-positive]
+    root: nodes [x3:intseq] edges []
+    lhs: nodes [x3:intseq, p4:intseq:at(intseq,int), x5:int, p6:intseq:size(intseq), x7:int, p8:int:range(int), x9:int] edges []
+    rhs: nodes [n1:Cell, x3:intseq, p4:intseq:at(intseq,int), x5:int, p6:intseq:size(intseq), x7:int, p8:int:range(int), x9:int] edges [n1--v-->x5]
+    Existential spawn[0,0]
+      root: nodes [] edges []
+      lhs: nodes [] edges []
+== rule total
+signature: ()
+hidden: []
+anchor: [n0:Buf, x7:int, x8:int, n0--n-->x8]
+Existential total [non-positive]
+  root: nodes [] edges []
+  lhs: nodes [n0:Buf, x3:intseq, p6:int:sum(int), x7:int, x8:int] edges [n0--n-->x8, n0--xs-->x3]
+  rhs: nodes [n0:Buf, x3:intseq, p6:int:sum(int), x7:int, x8:int] edges [n0--n-->x7, n0--xs-->x3]
+  Universal total[0] [non-positive] outputs=[x5:int]
+    root: nodes [x3:intseq] edges []
+    lhs: nodes [x3:intseq, p4:intseq:at(intseq,int), x5:int, p9:intseq:size(intseq), x10:int, p11:int:range(int), x12:int] edges []
+    Existential total[0,0]
+      root: nodes [] edges []
+      lhs: nodes [] edges []

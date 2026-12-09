@@ -17,6 +17,7 @@
 package nl.utwente.groove.algebra;
 
 import java.util.List;
+import java.util.Set;
 
 import nl.utwente.groove.util.AIGenerated;
 
@@ -42,6 +43,9 @@ public interface RealSeqSignature<INT,REAL,BOOL,REALSEQ>
 
     @Override
     public abstract REAL at(REALSEQ arg0, INT arg1);
+
+    @Override
+    public abstract Set<REAL> elems(REALSEQ arg);
 
     @Override
     public abstract REALSEQ append(REALSEQ arg0, REAL arg1);
@@ -81,7 +85,9 @@ public interface RealSeqSignature<INT,REAL,BOOL,REALSEQ>
         /** Value for {@link RealSeqSignature#eq(Object, Object)}. */
         EQ,
         /** Value for {@link RealSeqSignature#neq(Object, Object)}. */
-        NEQ,;
+        NEQ,
+        /** Value for {@link RealSeqSignature#elems(Object)}. */
+        ELEMS,;
 
         @Override
         public Operator getOperator() {

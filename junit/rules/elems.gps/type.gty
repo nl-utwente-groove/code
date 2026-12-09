@@ -1,0 +1,173 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<gxl xmlns="http://www.gupro.de/GXL/gxl-1.0.dtd">
+    <graph role="type" edgeids="false" edgemode="directed" id="type">
+        <attr name="$version">
+            <string>curly</string>
+        </attr>
+        <node id="b">
+            <attr name="layout">
+                <string>80 80 60 30</string>
+            </attr>
+        </node>
+        <node id="c">
+            <attr name="layout">
+                <string>80 340 60 30</string>
+            </attr>
+        </node>
+        <node id="is">
+            <attr name="layout">
+                <string>300 80 60 30</string>
+            </attr>
+        </node>
+        <node id="rs">
+            <attr name="layout">
+                <string>520 80 60 30</string>
+            </attr>
+        </node>
+        <node id="ss">
+            <attr name="layout">
+                <string>740 80 60 30</string>
+            </attr>
+        </node>
+        <node id="bs">
+            <attr name="layout">
+                <string>960 80 60 30</string>
+            </attr>
+        </node>
+        <node id="i">
+            <attr name="layout">
+                <string>300 340 60 30</string>
+            </attr>
+        </node>
+        <node id="r">
+            <attr name="layout">
+                <string>520 340 60 30</string>
+            </attr>
+        </node>
+        <node id="s">
+            <attr name="layout">
+                <string>740 340 60 30</string>
+            </attr>
+        </node>
+        <node id="t">
+            <attr name="layout">
+                <string>960 340 60 30</string>
+            </attr>
+        </node>
+        <edge from="b" to="b">
+            <attr name="label">
+                <string>type:Buf</string>
+            </attr>
+        </edge>
+        <edge from="b" to="b">
+            <attr name="label">
+                <string>flag:found</string>
+            </attr>
+        </edge>
+        <edge from="b" to="b">
+            <attr name="label">
+                <string>flag:absent</string>
+            </attr>
+        </edge>
+        <edge from="c" to="c">
+            <attr name="label">
+                <string>type:Cell</string>
+            </attr>
+        </edge>
+        <edge from="c" to="c">
+            <attr name="label">
+                <string>flag:found</string>
+            </attr>
+        </edge>
+        <edge from="is" to="is">
+            <attr name="label">
+                <string>intseq:</string>
+            </attr>
+        </edge>
+        <edge from="rs" to="rs">
+            <attr name="label">
+                <string>realseq:</string>
+            </attr>
+        </edge>
+        <edge from="ss" to="ss">
+            <attr name="label">
+                <string>stringseq:</string>
+            </attr>
+        </edge>
+        <edge from="bs" to="bs">
+            <attr name="label">
+                <string>boolseq:</string>
+            </attr>
+        </edge>
+        <edge from="i" to="i">
+            <attr name="label">
+                <string>int:</string>
+            </attr>
+        </edge>
+        <edge from="r" to="r">
+            <attr name="label">
+                <string>real:</string>
+            </attr>
+        </edge>
+        <edge from="s" to="s">
+            <attr name="label">
+                <string>string:</string>
+            </attr>
+        </edge>
+        <edge from="t" to="t">
+            <attr name="label">
+                <string>bool:</string>
+            </attr>
+        </edge>
+        <edge from="b" to="is">
+            <attr name="label">
+                <string>xs</string>
+            </attr>
+        </edge>
+        <edge from="b" to="rs">
+            <attr name="label">
+                <string>rs</string>
+            </attr>
+        </edge>
+        <edge from="b" to="ss">
+            <attr name="label">
+                <string>ss</string>
+            </attr>
+        </edge>
+        <edge from="b" to="bs">
+            <attr name="label">
+                <string>bs</string>
+            </attr>
+        </edge>
+        <edge from="b" to="i">
+            <attr name="label">
+                <string>x</string>
+            </attr>
+        </edge>
+        <edge from="b" to="i">
+            <attr name="label">
+                <string>n</string>
+            </attr>
+        </edge>
+        <edge from="c" to="i">
+            <attr name="label">
+                <string>v</string>
+            </attr>
+        </edge>
+        <edge from="c" to="r">
+            <attr name="label">
+                <string>r</string>
+            </attr>
+        </edge>
+        <edge from="c" to="s">
+            <attr name="label">
+                <string>s</string>
+            </attr>
+        </edge>
+        <edge from="c" to="t">
+            <attr name="label">
+                <string>t</string>
+            </attr>
+        </edge>
+    </graph>
+</gxl>

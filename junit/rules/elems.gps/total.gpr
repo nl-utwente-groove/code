@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<gxl xmlns="http://www.gupro.de/GXL/gxl-1.0.dtd">
+    <graph role="rule" edgeids="false" edgemode="directed" id="total">
+        <attr name="$version">
+            <string>curly</string>
+        </attr>
+        <node id="b">
+            <attr name="layout">
+                <string>80 80 60 30</string>
+            </attr>
+        </node>
+        <node id="f">
+            <attr name="layout">
+                <string>300 80 60 30</string>
+            </attr>
+        </node>
+        <node id="v">
+            <attr name="layout">
+                <string>300 210 60 30</string>
+            </attr>
+        </node>
+        <edge from="b" to="b">
+            <attr name="label">
+                <string>id:b</string>
+            </attr>
+        </edge>
+        <edge from="b" to="b">
+            <attr name="label">
+                <string>type:Buf</string>
+            </attr>
+        </edge>
+        <edge from="b" to="b">
+            <attr name="label">
+                <string>let:n = sum(x)</string>
+            </attr>
+        </edge>
+        <edge from="f" to="f">
+            <attr name="label">
+                <string>forall:</string>
+            </attr>
+        </edge>
+        <edge from="v" to="v">
+            <attr name="label">
+                <string>id:x</string>
+            </attr>
+        </edge>
+        <edge from="v" to="v">
+            <attr name="label">
+                <string>int:elems(b.xs)</string>
+            </attr>
+        </edge>
+        <edge from="v" to="f">
+            <attr name="label">
+                <string>at</string>
+            </attr>
+        </edge>
+    </graph>
+</gxl>

@@ -377,6 +377,10 @@ public class SequenceSortTest {
                        point.toValue(parse("at(" + c.two() + ", 7)")));
             for (var op : sort.getOpValues()) {
                 var operator = op.getOperator();
+                if (operator.isEnumerator()) {
+                    // elems is not computed by the algebra, see SequenceElemsTest
+                    continue;
+                }
                 var args = operator
                     .getParamSorts()
                     .stream()
@@ -654,6 +658,10 @@ public class SequenceSortTest {
         // the operations themselves
         for (var op : IntSeqSignature.Op.values()) {
             var operator = op.getOperator();
+            if (operator.isEnumerator()) {
+                // elems is not computed by the algebra, see SequenceElemsTest
+                continue;
+            }
             var args = operator
                 .getParamSorts()
                 .stream()

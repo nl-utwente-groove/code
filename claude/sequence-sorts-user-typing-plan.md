@@ -110,7 +110,7 @@ Facts that shape the slices:
 | B1 | **Pilot: `intseq` end to end.** *Built 2026-12-05 on branch `intseq-sort`; as built, see [sequence-sorts-state.md](sequence-sorts-state.md).* Sort, signature (`size`, `at`, `append`, `replace`, `concat`; equality inherited), algebras for the four families, constant syntax, `Sort.toSort`, every site with per-sort code (some 45 files, listed by package in the survey), prefix `intseq:` in rules, host graphs and type graphs, data type node, display, control type, oracles, Prolog conversion. No change to user operations. |
 | B2 | **`realseq`, `boolseq`, `stringseq`**, by replication of B1. *Built 2026-12-05 on branch `realseq-stringseq-boolseq-sorts`, with the sort prefix on control arguments; as built, see [sequence-sorts-state.md](sequence-sorts-state.md).* Mechanical; an Opus sub-agent. |
 | B3 | **User operations.** A sequence type as component, parameter or result in any position (today: last position only, no results). A tail operator also takes one sequence-sorted argument, the element reading winning. The bare accessor `coeffs(p)`; `coeffsAt` and `coeffsSize` stay. |
-| B4 | **`elems`.** One enumerator per sequence sort, ranging per position. |
+| B4 | **`elems`.** *Built 2026-12-08 on branch `sequence-elems-enumerator`; as built, see [sequence-sorts-state.md](sequence-sorts-state.md).* One enumerator per sequence sort, ranging per position. |
 | B5 | Optional: bracket expressions with non-constant elements, `[x, y+1]`. |
 
 Notes per slice:

@@ -194,6 +194,10 @@ public class AspectEdge extends AEdge<@NonNull AspectNode,@NonNull AspectLabel>
                             var op = getSort().getOperator(id);
                             assert op != null;
                             setOperator(op);
+                            if (NormalAspectGraph.isElems(op)) {
+                                // this stands for the indexed form
+                                getGraph().setNonNormal();
+                            }
                         }
                     }
                     break;
