@@ -703,11 +703,14 @@ abstract public class LabelTree<G extends Graph> extends CheckboxTree
 
     /**
      * Indicates if the occurrence counts of entries should be shown.
-     * Counts are suppressed for type graphs, where every type element occurs exactly once.
+     * Counts are suppressed for type graphs, where every type element occurs exactly once,
+     * and for rules, where the count mixes readers, erasers, creators and embargoes
+     * and so carries no information (gh #959).
      */
     @AIGenerated("Claude Fable 5.1, 2026-09")
     private boolean isShowingCounts() {
-        return !getCanvas().hasGraphRole(GraphRole.TYPE);
+        var canvas = getCanvas();
+        return !canvas.hasGraphRole(GraphRole.TYPE) && !canvas.hasGraphRole(GraphRole.RULE);
     }
 
     /** Flag determining whether the occurrence count of entries is shown as part of the label
