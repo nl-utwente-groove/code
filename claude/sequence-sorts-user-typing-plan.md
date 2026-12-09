@@ -1,6 +1,7 @@
 # Plan for sequences as sorts (gh #942) and typing of user values (gh #944)
 
-Plan of 2026-11-24, for decision. Phase A is built (section 3), nothing else. The design of gh #944 is in
+Plan of 2026-11-24, for decision. Phases A and B are built (sections 3 and 4); phase C
+is designed (section 5, of 2026-12-09) and not started. The design of gh #944 is in
 [user-value-typing.md](user-value-typing.md) and is not repeated here; the design of
 gh #942 is the issue text plus the compatibility rules in
 [archive/sequence-components.md](archive/sequence-components.md). This note says in what
@@ -140,18 +141,177 @@ Notes per slice:
 
 ## 5. Phase C: `userseq`
 
-After A and B. Sort `USERSEQ` with carrier `UserSeq<T>`; the built-in operators of B1
-and `elems`; `UserSeq<T>` as parameter or result of a user operation in any position.
-Not as a component of a user type, by the standing decision against user-typed
-components.
+Design of 2026-12-09, after phases A and B were built (all on `sequence-sorts`,
+7204f5411). It replaces the outline of 2026-11-24, which predated the user algebras
+of all four families, slice B3 and the bracket operator. Decision 8 is taken (section
+7). Code facts are from a sub-agent's survey of 7204f5411 with file and line
+references; only `UserSeq.equals` was reread. Nothing was compiled.
 
-- Declared element type through the syntax of A2 to A4; undeclared means any user type,
-  with the consequences that an undeclared `user` position has.
-- The sets of A1 on `userseq` nodes are sets of element types; the narrowing step treats
-  the built-in operators as it treats a tail.
-- Constants: `userseq:[UserTypeStack("a"), UserTypeStack("b")]`, closed terms as for
-  `user`. A declared element type is checked on them when the host graph is loaded.
-- `userseq` exists in the default family only, as `user` does.
+### 5.1 The sort
+
+- **`USERSEQ`**, element sort `USER`, at the end of `Sort` (`ExprTree` relies on the
+  sequence sorts coming after `USER`). Prefix `userseq:`, error symbol `NaUS`.
+- **Signature** `UserSeqSignature<INT,BOOL,USER,USERSEQ> extends
+  GSignature<USERSEQ,USER,INT,Void,BOOL,Void>`, in the pattern of `IntSeqSignature`:
+  `size`, `at`, `elems`, `seqOf`, `append`, `replace`, `concat`, `eq`, `neq`, the
+  constant `EMPTY`, the `Op` enum with `SEQ_OF` as the bracket operator. No signature
+  has a type variable `USER` yet; `Operator.toSort` resolves it by name.
+- **Everything of B1, B4 and B5 is generic** and comes with the signature: the
+  operators, `elems` as the indexed form in normalisation, bracket expressions
+  (`ExprTree.toSeqExprs` goes over all sorts, so `[p, q]` on user values is typed once
+  `USER` has a sequence sort, and "There are no sequences of user values" goes).
+  `[]` gets a fifth candidate sort; its rule is unchanged (context or prefix).
+- **Equality**, `s == t`: elementwise by the `equals` of the user classes, which is
+  what `AbstractSeqAlgebra.sameElem` does. Sort `user` has no operators of its own, so
+  this is the first operator that compares user values; but two equal user values are
+  one value node already (`HostFactory.values`), so a rule that shares a node tests the
+  same thing. Point 1 of 5.6.
+- **The hiding rule of B1 applies**: a user operation named `size`, `at`, `append`,
+  `replace`, `concat` or `elems` hides the built-in operator of that name, on `userseq`
+  as on the other sequence sorts, and the prefix reaches it (`userseq:size(s)`). A user
+  interface with a method `size` is likelier here than it was for `intseq`.
+
+### 5.2 Values per family
+
+- **Default and big: `ValueSeq`**, the sort-tagged list that the big family has for
+  the other sequence sorts, of the user objects, which are the same in both families
+  (`JavaUserAlgebra` has an instance for each). One algebra class for both, as for
+  `user`. Not `UserSeq<T>`: its `equals` compares the element class it was made with
+  (`UserSeq.java:105`), so the same elements packed for a `UserSeq<Stack>` and a
+  `UserSeq<Container>` parameter would be two values on the exploration path.
+  `UserSeq<T>` stays what it is now, the form in which user code receives and returns
+  a sequence (5.4).
+- **Point**: the empty sequence, shown as `[]`, as for the other sequence sorts; `at`
+  gives the point value of `user`, `AnyU`.
+- **Term**: terms of sort `userseq`. A constant is `Constant(USERSEQ, List<Constant>)`
+  of user constants; the bracket operator folds constants into it (`CallExpr.newSeq`).
+  Every user value has a constant, since a user type has system components only.
+- **To repair in the generic algebras** (all found by the survey, none tried):
+  `AbstractSeqAlgebra.toValidTerm` and `TermSeqAlgebra.toValueFromJava` cast the term
+  of an element to `Constant`, and `JavaUserAlgebra.toValidTerm` gives a `CallExpr`
+  (the user constant has to be made of it, as `TermUserAlgebra.newTerm` does);
+  `JavaSeqAlgebra.newSeq` and `isSeq` and the conversions of `BigSeqAlgebra` and
+  `TermSeqAlgebra` that call them switch over the four system sorts; `sameElem` has a
+  case for `REALSEQ` only, which is right.
+- **Hashing.** A `ValueSeq` hashes its elements, so the `hashCode` of the user class
+  is on the exploration path, as it is for a single user value already (the value
+  pool and the isomorphism seed). Nothing new, but a sequence makes it likelier to
+  matter; a user type with an identity-based hash (an enum component) is not
+  deterministic across runs either way. Not addressed here.
+
+### 5.3 Syntax
+
+- **Rules, host graphs, type graphs**: `userseq:` and, declared, `userseq=Stack:`, in
+  every place where `user:` and `user=Stack:` are (node, expression node, attribute
+  edge of a type graph). Control: `userseq s`, `userseq<Stack> s`. Display:
+  `userseq<Stack>` (`Sort.toLine`).
+- **Constants**: `userseq:[UserTypeStack("a"), UserTypeStack("b")]`, the elements as
+  the user constants of a host graph are. In a host graph the prefix is needed, as
+  for `[]`.
+- **Per-sort sites** to give a case: the survey lists them (question 6); in short
+  `Sort` and `Keywords`, `Constant.getRepr`/`getSymbol`, the registries of
+  `AlgebraFamily`, `AspectKind` (kinds, help, allowed kinds per role),
+  `AspectContent`, `CtrlType` with `Ctrl.g` and `CtrlChecker.g`, `Look` and
+  `LabelValue` under `gui/look`. Where `user` is refused, `userseq` is refused in the
+  same way and for the same reason: no `ask` parameter (`AspectNode`), no oracle
+  value (`RandomOracle`, `DefaultOracle`), no Prolog conversion
+  (`Predicate_convert_valuenode`), no Ecore feature (`GraphsToEcore` refuses every
+  sequence).
+
+### 5.4 User operations
+
+- **`UserSeq<X>` in any position** of a user operation, and as its result; `X` a user
+  type or a user interface, as now. Not last: a parameter of sort `userseq`. Last: the
+  variable argument tail it is now, which can also be given as a whole
+  (`getTailSeqSort` = `USERSEQ`), with the rule of B3 that the element reading wins;
+  the sorts tell the two apart, so `push(s, p)` and `pushAll(s, ps)` need no prefix.
+  This lifts two rejections of `Operator` ("only allowed for the last parameter",
+  "is not a sequence of values of a system sort") and none of `UserSignature`.
+- **Not a component of a user type**, by the standing decision that a user type has
+  system components only ("Type of field is not a system sort", "a sequence of user
+  values, which is only allowed as an operation parameter"). User constants stay
+  closed terms over system values because of it, and 5.2 relies on that.
+- **At the boundary** (`AlgebraFamily.UserOperation`): an argument of sort `userseq`
+  is packed as `UserSeq.copyOf(X, elements)`, as `packTail` does for a tail, and a
+  result is unpacked into a `ValueSeq`. The packing checks every element against `X`
+  and throws for one that does not fit, which `Operation.apply` turns into the error
+  value of the result sort. So user code never sees an element of the wrong class,
+  whatever was or was not declared, at a cost linear in the sequence per call.
+- **Help**: the parameter text of a tail says "or one USERSEQ-typed expression", as
+  it does for the system sorts.
+
+### 5.5 Declared element types
+
+Decision 8: a declaration is possible wherever `user` has one, and none is needed.
+
+- **Storage** as for `user`: the simple name in `Aspect.userType`, `AspectNode`,
+  `TypeEdge`, `UnitPar`, `SortMap.userTypeMap` (which is confined to sort `USER` now).
+  On a `userseq` it is the type of the elements.
+- **Type sets.** The checker of phase A keeps a set of user types per `user` node
+  (`UserTypeChecker`, `TypeSet`; undeclared starts as all types). A `userseq` node
+  gets the set of types that its elements can have. Sequences are values, so a
+  `userseq=Stack` fits where a `userseq=Container` is asked: inclusion of the sets,
+  nothing to decide. The empty sequence has the empty set and fits every declaration.
+- **Transfer through the built-in operators**, which is new: no built-in operator
+  carries a user type today (`UserSignature.getTypeSet` gives all types for a call
+  that is not a user operation).
+
+  | Expression | Set of the result |
+  |---|---|
+  | `at(s, i)`, `elems(s)` (as the indexed form) | that of `s`, as the set of a `user` value |
+  | `append(s, e)`, `replace(s, i, e)` | that of `s` joined with that of `e` |
+  | `concat(s, t)` | the join |
+  | `[e1, ..., en]`, a constant | the join over the elements |
+  | a user operation with result `UserSeq<X>` | the types that `X` denotes |
+  | `size`, `==`, `!=` | none |
+
+  A `UserSeq<X>` parameter asks that the set of the argument is within the types that
+  `X` denotes; a whole tail likewise, a listed tail as now. In the narrowing step a
+  built-in operator is treated as a tail is: what is asked of the result is asked of
+  the sequence and of every element that goes into it.
+- **Strictness** is that of phase A: a declared position takes a value whose set is
+  known to fit, and the set of an undeclared `userseq` is all types. So `at(s, i)` on
+  an undeclared `s` cannot be written into a `user=Stack` attribute, and declaring
+  `s` is the way out.
+- **The other checks** extend the same way: host graph values against declared
+  attributes (`TypeGraph.checkUserType`, per element of the constant), control
+  parameters and arguments (`CtrlHelper.fits`), creator edges and reads
+  (`UserTypeChecker.checkWrites`, `bind`).
+- **Undeclared is safe** in the sense that `user` is: a value of the wrong class
+  reaches no user code (5.4) and no crash, it makes an operation yield the error
+  value. What an undeclared `userseq` allows that nothing did before is a sequence of
+  mixed types, `[stack, queue]`; with a declared element type that is a sequence of
+  the interface.
+
+### 5.6 Slices and what is still to be settled
+
+| Slice | Content | Gates beyond the standing ones |
+|---|---|---|
+| C1 | The sort end to end, undeclared: 5.1 to 5.3 without declarations. Replication of B1 and B2 over the per-sort sites, plus the repairs of 5.2. | GUI tests and the yFiles backend (`gui/look` is touched); determinism |
+| C2 | User operations: 5.4. The counterpart of B3. | determinism |
+| C3 | Declared element types: 5.5 and the declared forms of 5.3. | GUI tests and yFiles backend if the display changes |
+| C4 | `CHANGES`, syntax help, the manual batch (section 6). | none |
+
+C1 and C2 follow slices that exist and suit a session on Opus; C3 changes the
+checker of phase A and is the one to review for its reasoning, not only its tests.
+
+For Arend, with a recommendation each:
+
+1. **Equality on `userseq`** by the `equals` of the user classes (recommended: it
+   comes with the generic algebra and agrees with node sharing), or no `==` and `!=`
+   on this sort, since `user` has none.
+2. **The tail as a whole** for `UserSeq<X>` in last position (recommended, as B3 did
+   for the system sorts), or listed elements only.
+3. **No `UserSeq` component of a user type** (recommended: the standing decision; the
+   term family and the constants rely on it).
+4. **`userseq` is refused where `user` is**: `ask` parameters, oracles, Prolog, Ecore
+   (recommended).
+5. **Release and grammar version**: decision 2 of section 7, still open; `userseq:`
+   is new syntax and takes the version of the sequence sorts.
+
+Mine unless objected to: `ValueSeq` as the value in the default and big families
+with `UserSeq<X>` at the boundary only; the check of every element at the boundary;
+the point value `[]`; the order C1, C2, C3.
 
 ## 6. Documentation and release
 
@@ -195,6 +355,14 @@ the same tolerance as for real, as recommended", which is what slice B2 had buil
 The rest of 3 (`size` and `at` in the signatures of the sequence sorts) was taken on
 2026-12-05 as proposed. Open: 2 and 8.
 
+**Taken on 2026-12-09, later:** 8. Arend: "clearly, type specifications should be
+enabled for userseq:. If user: is allowed without element type spec (as I think it
+is), then so should userseq: be - unless you see problems arising with that regarding
+type safety. Still, if users hit a wall for the unspecified usage, then they have a
+recourse, so that wouldn't be a showstopper." It is allowed for `user:`, and no
+problem of type safety was found (section 5.5, last item). Section 5 is the design
+that follows from it; 5.6 lists what it leaves for Arend. Open: 2.
+
 New with this plan:
 
 1. **Order.** A, B, C (recommended, taken), or B first.
@@ -214,7 +382,7 @@ New with this plan:
 7. **Algebra families.** All four from B1 on (recommended if the generic algebra works
    out), or default, point and term first.
 8. **`userseq` element types** through the declarations of gh #944, undeclared allowed
-   (section 5).
+   (section 5). Taken.
 
 Mine unless objected to: the generic signature and algebra of B1, `elems` as a rewrite
 in normalisation, the integration branch.

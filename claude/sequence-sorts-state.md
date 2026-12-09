@@ -1,9 +1,10 @@
-# Sequence sorts (gh #942): state after slice B5
+# Sequence sorts (gh #942): state after phase B
 
 Handoff state of 2026-12-09. The plan is
 [sequence-sorts-user-typing-plan.md](sequence-sorts-user-typing-plan.md); this file says
-where the work stands and what the slices so far settled. Phase B is built with this
-slice; start phase C from "Next" at the end.
+where the work stands and what the slices so far settled. Phase B is built and
+merged; phase C is designed (section 5 of the plan) and not started. Start it from
+"Next" at the end.
 
 This is the compacted note. The record per slice (what was built in which order, the
 gates of every slice, the history of the family restriction on user operations) is in
@@ -11,26 +12,19 @@ the version of 315547c05: `git show 315547c05:claude/sequence-sorts-state.md`.
 
 ## Where things stand
 
-- **One branch.** Everything below is on `sequence-sorts`, not pushed and not on
-  master; master (e56f81c61) is merged in. It holds phase A (gh #944, closed; slices A1
-  to A4, recorded in section 9 of [user-value-typing.md](user-value-typing.md)) and of
-  gh #942 (open, no comments) the slices B1 to B3, the user operations in all four
-  families and the user point constant. Arend has reviewed the branch in part.
-- **Slice B4 is on a branch of its own**, `sequence-elems-enumerator`, off
-  `sequence-sorts-state-compaction` (`sequence-sorts` plus the compaction of this
-  note), awaiting review; see the section on it below. Its gates (2026-12-08): suite
-  with slow tests, without GUI tests, against the corpus, on a5d7c3e25 from a clean
-  build, 1155 run, no failures, no skips; whole-project null check on that commit no
-  errors, 13 warnings, the baseline; `DeterminismTest` 3 and `CacheReconstructionTest`
-  5 pass on 300d847d1, after which only two test classes changed. No GUI tests and no
-  build of the yFiles backend: nothing under `gui/` or `yfiles/` is touched.
-- **Slice B5 is on a branch of its own as well**, `sequence-bracket-expressions`, off
-  `sequence-elems-enumerator` (58bd266aa), awaiting review; see the section on it
-  below. Its gates (2026-12-09, on 8103fb66a, the tip before the commit on this note):
-  suite with slow tests, without GUI tests, against the corpus, from a clean build,
-  1174 run, no failures, no skips; whole-project null check no errors, 13 warnings,
-  the baseline; `DeterminismTest` 3 and `CacheReconstructionTest` 5 pass. No GUI tests
-  and no build of the yFiles backend: nothing under `gui/` or `yfiles/` is touched.
+- **One branch.** Everything below is on `sequence-sorts` (7204f5411), not pushed and
+  not on master; master (e56f81c61) is merged in. It holds phase A (gh #944, closed;
+  slices A1 to A4, recorded in section 9 of [user-value-typing.md](user-value-typing.md))
+  and all of phase B of gh #942 (open, no comments): the slices B1 to B5, the user
+  operations in all four families and the user point constant. Arend merged the
+  branches of B4 and B5 on 2026-12-09 and deleted them; a consistency test for the
+  sequence signatures came in with them (61cd0a698, another session).
+- **Gates of the last slice** (B5, 2026-12-09, on 8103fb66a before the merge): suite
+  with slow tests, without GUI tests, against the corpus, from a clean build, 1174
+  run, no failures, no skips; whole-project null check no errors, 13 warnings, the
+  baseline; `DeterminismTest` 3 and `CacheReconstructionTest` 5 pass. Not rerun on
+  the merge commit. No GUI tests and no build of the yFiles backend since B2: nothing
+  under `gui/` or `yfiles/` was touched by B3 to B5.
 - **Gates** on 2c7ce57b5, the tip before the two commits on this note (2026-12-08,
   from a clean build): suite with slow tests, without GUI tests, against the corpus
   (`groove.grammars.dir`, `groove.samples.dir`), 1133 run, no failures, no skips;
@@ -414,13 +408,16 @@ grammar needs phase A.
 
 ## Next
 
-1. Phase C, `userseq`, section 5 of the plan, on a branch of its own off
-   `sequence-sorts` once B4 and B5 are merged. Decision 8 of the plan (element types
-   through the declarations of gh #944, undeclared allowed) is Arend's and open: put
-   it to him before building. Two things of this note bear on it: `userseq` "exists
-   in the default family only, as `user` does" in the plan, which the user algebras
-   of all four families have overtaken; and a bracket expression of user values,
-   `[p, q]`, is "There are no sequences of user values" until there are.
+1. Phase C, `userseq`: the design is section 5 of the plan, written on 2026-12-09
+   after Arend took decision 8 (declarations possible, none needed). Slices C1 (the
+   sort, undeclared), C2 (user operations), C3 (declared element types), C4
+   (documentation), each on a branch of its own off `sequence-sorts`. Before C1:
+   Arend's answers to the five points of section 5.6 of the plan, of which 1
+   (equality) and 4 (where `userseq` is refused) bear on C1, 2 and 3 on C2, and 5 on
+   nothing that is built. The design was not compiled: the repairs it lists in the
+   generic algebras (5.2) are from a survey, and C1 is where they are tried. C1
+   touches `gui/look`, so it has the GUI tests (ask Arend first) and the yFiles
+   backend among its gates, the first slice since B2 that does.
 2. Put to Arend and not answered, not to be asked again: that `let:xs = []` in a
    host graph needs its prefix.
 3. `CHANGES` and the web manual, together with those of phase A. The manual says that
