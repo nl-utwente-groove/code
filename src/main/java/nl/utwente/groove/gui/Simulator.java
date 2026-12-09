@@ -593,6 +593,7 @@ public class Simulator implements SimulatorListener {
 
         result.addSeparator();
 
+        result.add(new JMenuItem(this.actions.getRestartAction()));
         result.add(new JMenuItem(this.actions.getQuitAction()));
 
         return result;
@@ -750,7 +751,7 @@ public class Simulator implements SimulatorListener {
         result.add(getOptions().getItem(DELETE_RESOURCE_OPTION));
         result.add(new JMenuItem(this.actions.getUserClassPathAction()));
         // the backend choice exists only if there is a choice
-        JMenu backendMenu = new BackendChooser(getFrame()).createMenu();
+        JMenu backendMenu = new BackendChooser(getFrame(), this.actions.getRestartAction()).createMenu();
         if (backendMenu != null) {
             result.add(backendMenu);
         }

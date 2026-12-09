@@ -633,9 +633,9 @@ public class Options implements ViewOptions, Cloneable {
     /** Reset label position action name */
     static public final String RESET_LABEL_POSITION_ACTION = "Reset Label";
     /**
-     * Restart simulation action name
+     * Restart action name: quit and start the Simulator anew (gh #917)
      */
-    public static final String RESTART_ACTION_NAME = "Restart simulation";
+    public static final String RESTART_ACTION_NAME = "Restart";
     /** Edit properties action name */
     public static final String RULE_PROPERTIES_ACTION_NAME = "Rule Properties ...";
     /** Select colour action name */
