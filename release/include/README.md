@@ -21,6 +21,16 @@ following ways:
 See the user manual at <https://nl-utwente-groove.github.io/manual.html> for
 instructions on how to use the GROOVE Tool Set.
 
+Checking for updates
+--------------------
+
+At start-up, at most once a week, the Simulator checks whether a newer release
+of GROOVE exists, and if so offers to take you to its release page. The check
+downloads a small file from github.com: it reveals the IP address of your
+machine to GitHub and sends nothing else. Switch it off under Help > Check
+for Updates at Start-up; Help > Check for Updates checks at once. The other
+tools never check.
+
 With or without yFiles
 ----------------------
 

@@ -73,6 +73,7 @@ import nl.utwente.groove.grammar.model.GrammarModel;
 import nl.utwente.groove.grammar.model.ResourceKind;
 import nl.utwente.groove.gui.SimulatorModel.Change;
 import nl.utwente.groove.gui.action.AboutAction;
+import nl.utwente.groove.gui.action.CheckForUpdatesAction;
 import nl.utwente.groove.gui.action.ActionStore;
 import nl.utwente.groove.gui.dialog.DialogOracle;
 import nl.utwente.groove.gui.dialog.ErrorDialog;
@@ -219,6 +220,7 @@ public class Simulator implements SimulatorListener {
         getFrame().pack();
         nl.utwente.groove.gui.UserSettings.applyUserSettings(this);
         getFrame().setVisible(true);
+        UpdateChecker.checkAtStartUp(getFrame());
     }
 
     /** Returns the store of actions for this simulator. */
@@ -1025,6 +1027,9 @@ public class Simulator implements SimulatorListener {
     private JMenu createHelpMenu() {
         JMenu result = new JMenu(HELP_MENU_NAME);
         result.setMnemonic(Options.HELP_MENU_MNEMONIC);
+        result.add(new JMenuItem(new CheckForUpdatesAction(getFrame())));
+        result.add(getOptions().getItem(Options.CHECK_FOR_UPDATES_OPTION));
+        result.addSeparator();
         result.add(new JMenuItem(new AboutAction(getFrame())));
         return result;
     }
