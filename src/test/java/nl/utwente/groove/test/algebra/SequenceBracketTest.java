@@ -39,6 +39,7 @@ import org.junit.jupiter.api.Test;
 
 import nl.utwente.groove.algebra.AlgebraFamily;
 import nl.utwente.groove.algebra.Constant;
+import nl.utwente.groove.algebra.Operator;
 import nl.utwente.groove.algebra.Sort;
 import nl.utwente.groove.algebra.UserSignature;
 import nl.utwente.groove.algebra.syntax.CallExpr;
@@ -66,8 +67,8 @@ import nl.utwente.groove.util.parse.FormatException;
 /**
  * Tests bracket expressions (gh #942): a sequence given by its elements between
  * square brackets, at least one of which is not a constant, as in {@code [x, y + 1]}.
- * Such an expression is the chain of calls of {@code append} that builds the sequence
- * from the empty one; it keeps its brackets where it is displayed.
+ * Such an expression is a call of the bracket operator of its sequence sort, which
+ * takes the elements as arguments and cannot be written in any other way.
  * The tests are of its typing, its printed forms, what the four algebra families make
  * of it, and where it is allowed: in rules, as an argument of a user operation and in
  * control (see also {@code ProgramBuildTest}), but not in host graphs.
@@ -101,7 +102,8 @@ public class SequenceBracketTest {
 
     /**
      * A bracket expression has the sort of the sequences of its elements; it is
-     * the chain of calls of {@code append} that builds the sequence from the empty one.
+     * the call of the bracket operator of that sort on the elements, which is another
+     * expression than the calls of {@code append} that build the same sequence.
      */
     @Test
     public void testTyping() throws FormatException {
@@ -109,14 +111,26 @@ public class SequenceBracketTest {
         assertSame(Sort.INTSEQ, expr.getSort());
         var call = assertInstanceOf(CallExpr.class, expr);
         assertTrue(call.isBracket());
-        assertEquals(2, call.getSeqElems().size());
-        assertSame(Sort.INT, call.getSeqElems().get(0).getSort());
-        assertEquals(Constant.instance(1), call.getSeqElems().get(1));
-        assertEquals(parse("append(append([], x), 1)"), expr);
+        var bracket = call.getOperator();
+        assertSame(Sort.INTSEQ.getOperator(Operator.BRACKET_NAME), bracket);
+        assertTrue(bracket.isBracket());
+        assertTrue(bracket.hasTail());
+        assertFalse(bracket.isVarArgs());
+        assertEquals(List.of(Sort.INT), bracket.getParamSorts());
+        assertEquals(2, call.getArgs().size());
+        assertSame(Sort.INT, call.getArgs().get(0).getSort());
+        assertEquals(Constant.instance(1), call.getArgs().get(1));
+        assertNotEquals(parse("append(append([], x), 1)"), expr);
         assertFalse(((CallExpr) parse("append(append([], x), 1)")).isBracket());
         // an element that is a call makes it a bracket expression as well
         assertTrue(((CallExpr) parse("[1 + 1]")).isBracket());
-        assertEquals(parse("append([], 1 + 1)"), parse("[1 + 1]"));
+        // the operator cannot be called by name, and its name is not taken from anyone
+        assertError("", "intseq:" + Operator.BRACKET_NAME + "(x, 1)");
+        assertError("", "seqOf(x, 1)");
+        for (var sort : Sort.values()) {
+            assertEquals(sort.isSequence(), sort.hasOperator(Operator.BRACKET_NAME),
+                         sort.getName());
+        }
         // the other sorts, each fixed by one element of a known sort
         assertSame(Sort.REALSEQ, parse("[x, 1.0]").getSort());
         assertSame(Sort.STRINGSEQ, parse("[\"a\", x, y]").getSort());
@@ -262,8 +276,9 @@ public class SequenceBracketTest {
 
     /**
      * In the term family a bracket expression is the term that it stands for: the
-     * calls of {@code append} applied to the terms of its elements. Nothing is
-     * simplified, so it is another term than the constant of the same elements.
+     * bracket operator applied to the terms of its elements. Nothing is simplified,
+     * so with an element that is not a constant it is another term than the constant
+     * of the values; of constants it is the constant.
      */
     @Test
     public void testTermFamily() throws FormatException {
@@ -272,17 +287,22 @@ public class SequenceBracketTest {
         var expr = parse("[1 + 1, 3]");
         var value = family.toValue(expr);
         assertEquals(expr, value);
-        assertEquals(parse("append(append([], 1 + 1), 3)"), value);
         assertTrue(algebra.isValidValue(value));
         assertEquals(expr, algebra.toTerm(value));
-        assertEquals("append(append([], 1 + 1), 3)", algebra.toSymbol(value));
+        assertEquals("[1 + 1, 3]", algebra.toSymbol(value));
+        // the terms of the elements, which are constants here
+        var bracket = Sort.INTSEQ.getOperator(Operator.BRACKET_NAME);
+        assertEquals(parse("[2, 3]"),
+                     family
+                         .getOperation(bracket)
+                         .applyStrict(List.of(Constant.instance(2), Constant.instance(3))));
         assertNotEquals(family.toValue(parse("[2, 3]")), value);
         assertEquals(AlgebraFamily.DEFAULT.toValue(parse("[2, 3]")), algebra.toJavaValue(value));
     }
 
     /**
-     * A normalised rule has the calls of {@code append} in place of a bracket
-     * expression, starting from the empty sequence; the rule itself keeps the expression.
+     * A normalised rule has one call of the bracket operator in place of a bracket
+     * expression, with an argument for every element; the rule itself keeps the expression.
      */
     @Test
     public void testNormalForm() {
@@ -290,12 +310,16 @@ public class SequenceBracketTest {
         assertFalse(graph.hasErrors(), () -> graph.getErrors().toString());
         var normal = graph.normalise();
         assertFalse(normal.hasErrors(), () -> normal.getErrors().toString());
-        assertEquals(List.of("int:add", "intseq:append", "intseq:append"), operators(normal));
-        assertTrue(normal
-            .nodeSet()
+        assertEquals(List.of("int:add", "intseq:" + Operator.BRACKET_NAME), operators(normal));
+        var product = normal
+            .edgeSet()
             .stream()
-            .anyMatch(n -> n.hasExpression()
-                && Sort.INTSEQ.getDefaultValue().equals(n.getExpression())));
+            .filter(e -> e.label().toString().endsWith(Operator.BRACKET_NAME))
+            .findAny()
+            .get()
+            .source();
+        assertEquals(2,
+                     normal.outEdgeSet(product).stream().filter(AspectEdge::isArgument).count());
         assertEquals(List.of(), operators(graph));
     }
 
@@ -338,8 +362,8 @@ public class SequenceBracketTest {
 
     /**
      * Under the point family the assigned sequence is the one that there is, and
-     * every test holds; under the term family it is the term of the calls of
-     * {@code append} on the terms of the elements.
+     * every test holds; under the term family it is the term of the bracket operator
+     * on the terms of the elements, which is the constant if those are constants.
      */
     @Test
     public void testPointAndTermRules() throws Exception {
@@ -350,8 +374,9 @@ public class SequenceBracketTest {
                      apply(point, "xs", edge("a", "let:xs = [c.v, intseq:size(xs)]", "a")));
         assertEquals(1, matches(point, edge("a", "test:xs == [4, x, c.v + 2]", "a")));
         var term = AlgebraFamily.TERM;
-        assertEquals("append(append([], 5), size([4, 4, 7]))",
+        assertEquals("[5, size([4, 4, 7])]",
                      apply(term, "xs", edge("a", "let:xs = [c.v, intseq:size(xs)]", "a")));
+        assertEquals("[5, 7]", apply(term, "xs", edge("a", "let:xs = [c.v, 7]", "a")));
     }
 
     /** A rule is displayed with its bracket expressions as they were written. */
@@ -431,8 +456,7 @@ public class SequenceBracketTest {
     public void testControlArgument() throws Exception {
         assertEquals(List.of("[4, 5]"), exploreControl(AlgebraFamily.DEFAULT));
         assertEquals(List.of("[4, 5]"), exploreControl(AlgebraFamily.BIG));
-        assertEquals(List.of("append(append([], 4), 4 + 1)"),
-                     exploreControl(AlgebraFamily.TERM));
+        assertEquals(List.of("[4, 4 + 1]"), exploreControl(AlgebraFamily.TERM));
         var point = AlgebraFamily.POINT;
         var pointSeq
             = point.getAlgebra(Sort.INTSEQ).toSymbol(point.toValue(Sort.INTSEQ.getDefaultValue()));

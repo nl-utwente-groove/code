@@ -52,7 +52,7 @@ public final class BigSeqAlgebra<ELEM> extends AbstractSeqAlgebra<ValueSeq,ELEM,
     }
 
     @Override
-    protected ValueSeq seqOf(List<ELEM> elems) {
+    public ValueSeq seqOf(List<ELEM> elems) {
         return new ValueSeq(getSort(), elems);
     }
 

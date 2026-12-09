@@ -119,9 +119,6 @@ public abstract sealed class AbstractSeqAlgebra<SEQ,ELEM,INT>
      */
     abstract protected ELEM elemOf(SEQ seq, int index);
 
-    /** Returns the sequence that consists of given elements. */
-    abstract protected SEQ seqOf(List<ELEM> elems);
-
     /** Returns the value of the integer algebra for a given number. */
     abstract protected INT intOf(int value);
 

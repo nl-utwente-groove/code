@@ -48,6 +48,9 @@ public interface StringSeqSignature<INT,BOOL,STRING,STRINGSEQ>
     public abstract Set<STRING> elems(STRINGSEQ arg);
 
     @Override
+    public abstract STRINGSEQ seqOf(List<STRING> arg);
+
+    @Override
     public abstract STRINGSEQ append(STRINGSEQ arg0, STRING arg1);
 
     @Override
@@ -87,7 +90,9 @@ public interface StringSeqSignature<INT,BOOL,STRING,STRINGSEQ>
         /** Value for {@link StringSeqSignature#neq(Object, Object)}. */
         NEQ,
         /** Value for {@link StringSeqSignature#elems(Object)}. */
-        ELEMS,;
+        ELEMS,
+        /** Value for {@link StringSeqSignature#seqOf(List)}. */
+        SEQ_OF,;
 
         @Override
         public Operator getOperator() {
@@ -99,5 +104,10 @@ public interface StringSeqSignature<INT,BOOL,STRING,STRINGSEQ>
 
         /** Corresponding operator object. */
         private Operator operator;
+
+        @Override
+        public boolean isBracket() {
+            return this == SEQ_OF;
+        }
     }
 }

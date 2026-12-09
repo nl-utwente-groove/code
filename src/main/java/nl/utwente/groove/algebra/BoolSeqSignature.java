@@ -47,6 +47,9 @@ public interface BoolSeqSignature<INT,BOOL,BOOLSEQ>
     public abstract Set<BOOL> elems(BOOLSEQ arg);
 
     @Override
+    public abstract BOOLSEQ seqOf(List<BOOL> arg);
+
+    @Override
     public abstract BOOLSEQ append(BOOLSEQ arg0, BOOL arg1);
 
     @Override
@@ -86,7 +89,9 @@ public interface BoolSeqSignature<INT,BOOL,BOOLSEQ>
         /** Value for {@link BoolSeqSignature#neq(Object, Object)}. */
         NEQ,
         /** Value for {@link BoolSeqSignature#elems(Object)}. */
-        ELEMS,;
+        ELEMS,
+        /** Value for {@link BoolSeqSignature#seqOf(List)}. */
+        SEQ_OF,;
 
         @Override
         public Operator getOperator() {
@@ -98,5 +103,10 @@ public interface BoolSeqSignature<INT,BOOL,BOOLSEQ>
 
         /** Corresponding operator object. */
         private Operator operator;
+
+        @Override
+        public boolean isBracket() {
+            return this == SEQ_OF;
+        }
     }
 }

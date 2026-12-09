@@ -17,7 +17,9 @@
 package nl.utwente.groove.algebra;
 
 import java.util.ArrayList;
+import java.util.List;
 
+import nl.utwente.groove.algebra.syntax.CallExpr;
 import nl.utwente.groove.algebra.syntax.Expression;
 import nl.utwente.groove.annotation.Seq;
 import nl.utwente.groove.util.AIGenerated;
@@ -44,6 +46,15 @@ public final class TermSeqAlgebra
     @Override
     public Expression at(Expression arg0, Expression arg1) {
         return newTerm("at", arg0, arg1);
+    }
+
+    /**
+     * Yields the bracket expression of the given terms, which is the constant
+     * if all of them are constants: a sequence constant is the sequence of its elements.
+     */
+    @Override
+    public Expression seqOf(List<Expression> arg) {
+        return CallExpr.newSeq(false, getSort(), arg);
     }
 
     @Override

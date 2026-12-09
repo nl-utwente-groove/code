@@ -304,7 +304,11 @@ public enum AlgebraFamily implements DocumentedEnum {
      */
     private Map<Operator,Operation> computeSystemOperations(Sort sort) {
         Map<Operator,Operation> result = new HashMap<>();
-        var ops = new HashMap<>(sort.getOperatorMap());
+        // by the name of the method, which is not that of the bracket operator
+        var ops = new HashMap<String,Operator>();
+        for (var op : sort.getOperatorMap().values()) {
+            ops.put(op.getMethodName(), op);
+        }
         // now create an operation for all those declared methods
         // including those from superclasses
         Class<?> myClass = getAlgebra(sort).getClass();
@@ -378,7 +382,11 @@ public enum AlgebraFamily implements DocumentedEnum {
         @Override
         protected Object invoke(List<Object> args) throws ReflectiveOperationException {
             var m = this.method;
-            if (getOperator().isVarArgs() && !(args.size() == 1 && args.get(0) instanceof List)) {
+            if (getOperator().isBracket()) {
+                // the listed arguments are the one list that the method takes
+                return m.invoke(getDeclaringAlgebra(), args);
+            } else if (getOperator().isVarArgs()
+                && !(args.size() == 1 && args.get(0) instanceof List)) {
                 return m.invoke(getDeclaringAlgebra(), args);
             } else {
                 var argsArray = args.toArray();

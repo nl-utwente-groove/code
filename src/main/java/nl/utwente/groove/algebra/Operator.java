@@ -49,6 +49,7 @@ public class Operator implements Comparable<Operator> {
         this.declaringSort = Sort.USER;
         this.inverse = false;
         this.varArgs = false;
+        this.bracket = false;
         this.zeroArgs = false;
         this.constructor = executable instanceof Constructor;
         this.name = switch (executable) {
@@ -90,6 +91,7 @@ public class Operator implements Comparable<Operator> {
         this.returnSort = toReturnSort(returnType);
         this.symbol = null;
         this.kind = OpKind.CALL;
+        this.methodName = this.name;
         this.description = "User-defined method '" + this.name + "'";
 
         var annotation = executable.getAnnotation(UserOperation.class);
@@ -120,6 +122,7 @@ public class Operator implements Comparable<Operator> {
         this.declaringSort = Sort.USER;
         this.inverse = false;
         this.varArgs = false;
+        this.bracket = false;
         this.zeroArgs = false;
         this.constructor = false;
         this.tail = false;
@@ -127,6 +130,7 @@ public class Operator implements Comparable<Operator> {
         this.enumerator = false;
         this.indeterminate = false;
         this.name = accessor.getName(field.getName());
+        this.methodName = this.name;
         this.parameterSorts = new ArrayList<>();
         this.parameterSorts.add(Sort.USER);
         switch (accessor) {
@@ -253,13 +257,21 @@ public class Operator implements Comparable<Operator> {
         this.declaringSort = declaringSort;
         this.inverse = opValue == IntSignature.Op.NEG || opValue == RealSignature.Op.NEG;
         this.arity = methodParameterTypes.length;
-        this.varArgs = this.arity == 1 && methodParameterTypes[0] instanceof ParameterizedType;
+        // a list is either the collection of a collection operator
+        // or the listed elements of the bracket operator
+        boolean listPar = this.arity == 1 && methodParameterTypes[0] instanceof ParameterizedType;
+        this.bracket = opValue.isBracket();
+        assert !this.bracket || listPar;
+        this.varArgs = listPar && !this.bracket;
         this.zeroArgs = opValue.isZeroArgs();
-        this.name = method.getName();
+        this.methodName = method.getName();
+        this.name = this.bracket
+            ? BRACKET_NAME
+            : this.methodName;
         this.parameterSorts = new ArrayList<>();
         for (int i = 0; i < this.arity; i++) {
             Type type = methodParameterTypes[i];
-            if (this.varArgs) {
+            if (listPar) {
                 if (((ParameterizedType) type).getRawType() != List.class) {
                     throw Exceptions
                         .illegalArg("Method '%s' does not represent collection operator");
@@ -284,7 +296,7 @@ public class Operator implements Comparable<Operator> {
         // look up the corresponding method declaration in GSignature, to find the annotations
         Method superMethod;
         try {
-            superMethod = GSignature.class.getMethod(this.name, method.getParameterTypes());
+            superMethod = GSignature.class.getMethod(this.methodName, method.getParameterTypes());
         } catch (NoSuchMethodException exc) {
             throw Exceptions
                 .illegalState("Method %s does not override annotated operation", this.name);
@@ -299,7 +311,7 @@ public class Operator implements Comparable<Operator> {
         this.description = superMethod.getAnnotation(ToolTipHeader.class).value();
         this.indeterminate = false;
         this.constructor = false;
-        this.tail = false;
+        this.tail = this.bracket;
         this.tailSeqSort = null;
     }
 
@@ -357,6 +369,41 @@ public class Operator implements Comparable<Operator> {
 
     private final String name;
 
+    /**
+     * Returns the name of the method that implements this operator in the algebras.
+     * This is the name of the operator (see {@link #getName()}), except for the
+     * bracket operator (see {@link #isBracket()}).
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public String getMethodName() {
+        return this.methodName;
+    }
+
+    private final String methodName;
+
+    /**
+     * Indicates if this is the bracket operator of a sequence sort (gh #942):
+     * the built-in operator that yields the sequence of its arguments, however many
+     * there are, and that stands for a sequence given by its elements between square
+     * brackets, as in {@code [x, y + 1]}. That is the only way to write it:
+     * its name ({@link #BRACKET_NAME}) is no identifier, so the operator cannot be
+     * called by name in an expression and no user operation can have that name.
+     * The arguments are a variable argument tail (see {@link #hasTail()}),
+     * which cannot be given as a whole.
+     * A sequence of constants is a constant, not a call of this operator.
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public boolean isBracket() {
+        return this.bracket;
+    }
+
+    private final boolean bracket;
+
+    /** Name of the bracket operator of every sequence sort.
+     * @see #isBracket()
+     */
+    public static final String BRACKET_NAME = "[...]";
+
     /** Indicates if this is a collection-based operator, i.e.,
      * with a variable number of arguments
      */
@@ -378,7 +425,8 @@ public class Operator implements Comparable<Operator> {
      * all of the sort of that parameter, in addition to one argument for each
      * of its other parameters.
      * This is the case for the constructor of a user type whose last component is a
-     * sequence, and for a user operation whose last parameter is one.
+     * sequence, for a user operation whose last parameter is one, and for the bracket
+     * operator of a sequence sort, which has no other parameters (see {@link #isBracket()}).
      * Unlike a collection-based operator (see {@link #isVarArgs()}),
      * the tail arguments are explicitly listed in the call.
      * In place of the listed arguments, the operator may take a single argument

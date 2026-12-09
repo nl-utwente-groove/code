@@ -48,6 +48,9 @@ public interface RealSeqSignature<INT,REAL,BOOL,REALSEQ>
     public abstract Set<REAL> elems(REALSEQ arg);
 
     @Override
+    public abstract REALSEQ seqOf(List<REAL> arg);
+
+    @Override
     public abstract REALSEQ append(REALSEQ arg0, REAL arg1);
 
     @Override
@@ -87,7 +90,9 @@ public interface RealSeqSignature<INT,REAL,BOOL,REALSEQ>
         /** Value for {@link RealSeqSignature#neq(Object, Object)}. */
         NEQ,
         /** Value for {@link RealSeqSignature#elems(Object)}. */
-        ELEMS,;
+        ELEMS,
+        /** Value for {@link RealSeqSignature#seqOf(List)}. */
+        SEQ_OF,;
 
         @Override
         public Operator getOperator() {
@@ -99,5 +104,10 @@ public interface RealSeqSignature<INT,REAL,BOOL,REALSEQ>
 
         /** Corresponding operator object. */
         private Operator operator;
+
+        @Override
+        public boolean isBracket() {
+            return this == SEQ_OF;
+        }
     }
 }

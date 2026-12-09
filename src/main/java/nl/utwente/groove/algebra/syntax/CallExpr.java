@@ -44,20 +44,9 @@ import nl.utwente.groove.util.parse.OpKind.Placement;
 public final class CallExpr extends Expression {
     /** Constructs a term from a given operator and list of arguments. */
     public CallExpr(boolean prefixed, Operator op, List<Expression> args) {
-        this(prefixed, op, args, false);
-    }
-
-    /**
-     * Constructs a term from a given operator and list of arguments,
-     * with a flag that says if it was written as a bracket expression.
-     * @see #isBracket()
-     */
-    @AIGenerated("Claude Fable 5.2, 2026-12")
-    private CallExpr(boolean prefixed, Operator op, List<Expression> args, boolean bracket) {
         super(prefixed);
         this.op = op;
         this.args = new ArrayList<>(args);
-        this.bracket = bracket;
         assert isTypeCorrect() : String.format("%s is not a type correct term", toString());
     }
 
@@ -131,7 +120,7 @@ public final class CallExpr extends Expression {
                 isNew |= newArg != oldArg;
             }
             if (isNew) {
-                result = new CallExpr(isPrefixed(), getOperator(), newArgs, isBracket());
+                result = new CallExpr(isPrefixed(), getOperator(), newArgs);
             }
         }
         return result;
@@ -141,7 +130,7 @@ public final class CallExpr extends Expression {
     public @NonNull Expression bind(Function<Variable,Object> bindMap) {
         List<Expression> newArgs = new ArrayList<>();
         getArgs().stream().map(a -> a.bind(bindMap)).forEach(newArgs::add);
-        return new CallExpr(isPrefixed(), getOperator(), newArgs, isBracket());
+        return new CallExpr(isPrefixed(), getOperator(), newArgs);
     }
 
     @Override
@@ -219,7 +208,7 @@ public final class CallExpr extends Expression {
         List<Line> result = new ArrayList<>();
         result.add(Line.atom(Sort.SEQ_START));
         boolean firstElem = true;
-        for (Expression elem : getSeqElems()) {
+        for (Expression elem : getArgs()) {
             if (!firstElem) {
                 result.add(Line.atom(Sort.SEQ_SEPARATOR + " "));
             } else {
@@ -284,7 +273,7 @@ public final class CallExpr extends Expression {
             }
             result.append(Sort.SEQ_START);
             boolean firstElem = true;
-            for (Expression elem : getSeqElems()) {
+            for (Expression elem : getArgs()) {
                 if (!firstElem) {
                     result.append(Sort.SEQ_SEPARATOR + " ");
                 } else {
@@ -316,8 +305,13 @@ public final class CallExpr extends Expression {
 
     @Override
     public String toString() {
-        StringBuilder result = new StringBuilder(this.op.getFullName());
-        result.append('(');
+        boolean bracket = isBracket();
+        StringBuilder result = new StringBuilder(bracket
+            ? getSort().getName() + ":"
+            : this.op.getFullName());
+        result.append(bracket
+            ? Sort.SEQ_START
+            : "(");
         boolean firstArg = true;
         for (Expression arg : getArgs()) {
             if (!firstArg) {
@@ -327,7 +321,9 @@ public final class CallExpr extends Expression {
             }
             result.append(arg.toString());
         }
-        result.append(')');
+        result.append(bracket
+            ? Sort.SEQ_END
+            : ")");
         return result.toString();
     }
 
@@ -355,49 +351,23 @@ public final class CallExpr extends Expression {
     }
 
     /**
-     * Indicates if this call was written as a bracket expression (gh #942): a sequence given
-     * by its elements between square brackets, at least one of which is not a constant,
+     * Indicates if this is a bracket expression (gh #942): a sequence given by its elements
+     * between square brackets, at least one of which is not a constant,
      * as in {@code [x, y + 1]}.
-     * Such an expression is the call of {@code append} that adds the last element to the
-     * sequence of the elements before it, down to the empty sequence; the flag is there
-     * for the display and the parse string, which keep the brackets.
-     * It plays no part in equality: the call is the same expression as one that was
-     * written with {@code append}.
+     * Such an expression is a call of the bracket operator of its sequence sort,
+     * with the elements as arguments (see {@link Operator#isBracket()}).
      * @see #newSeq(boolean, Sort, List)
-     * @see #getSeqElems()
      */
     @AIGenerated("Claude Fable 5.2, 2026-12")
     public boolean isBracket() {
-        return this.bracket;
+        return getOperator().isBracket();
     }
-
-    /**
-     * Returns the elements of this bracket expression, in the order in which they were written.
-     * Should only be called if {@link #isBracket()} holds.
-     */
-    @AIGenerated("Claude Fable 5.2, 2026-12")
-    public List<Expression> getSeqElems() {
-        assert isBracket();
-        var result = new ArrayList<Expression>();
-        Expression seq = this;
-        // the invariant of a bracket expression: a chain of calls of append, of which
-        // only the outermost has the flag, that ends in the empty sequence
-        while (seq instanceof CallExpr call) {
-            result.add(call.getArgs().get(1));
-            seq = call.getArgs().get(0);
-        }
-        Collections.reverse(result);
-        return result;
-    }
-
-    /** Flag indicating that this call was written as a bracket expression. */
-    private final boolean bracket;
 
     /**
      * Returns the expression for a sequence that is given by its elements (gh #942).
      * If all elements are valid constants, this is the sequence constant; otherwise it is the
-     * bracket expression of the elements, which is a chain of calls of the operator
-     * {@code append} of the sequence sort that starts from the empty sequence.
+     * bracket expression of the elements, which is the call of the bracket operator
+     * of the sequence sort on the elements.
      * @param prefixed indicates if the expression was explicitly typed by a sort prefix
      * @param seqSort the sort of the sequence
      * @param elems the elements, which are of the element sort of {@code seqSort}
@@ -409,19 +379,10 @@ public final class CallExpr extends Expression {
         if (elems.stream().allMatch(e -> e instanceof Constant c && !c.isError())) {
             return Constant.instance(seqSort, elems.stream().map(e -> (Constant) e).toList());
         }
-        var append = seqSort.getOperator(APPEND_NAME);
-        assert append != null; // every sequence sort has this operator
-        Expression result = Constant.instance(seqSort, List.of());
-        int last = elems.size() - 1;
-        for (int i = 0; i <= last; i++) {
-            result = new CallExpr(prefixed && i == last, append, List.of(result, elems.get(i)),
-                i == last);
-        }
-        return result;
+        var bracket = seqSort.getOperator(Operator.BRACKET_NAME);
+        assert bracket != null; // every sequence sort has this operator
+        return new CallExpr(prefixed, bracket, elems);
     }
-
-    /** Name of the operator of the sequence sorts that a bracket expression is built from. */
-    private static final String APPEND_NAME = "append";
 
     private final Operator op;
     private final List<Expression> args;

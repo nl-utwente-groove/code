@@ -23,6 +23,7 @@ import java.lang.reflect.Executable;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.Parameter;
+import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.TypeVariable;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -121,6 +122,12 @@ public class Algebras {
                 // parameter documentation
                 help.addPar("the sort to which the operator belongs");
                 for (var param : method.getGenericParameterTypes()) {
+                    if (param instanceof ParameterizedType list
+                        && list.getActualTypeArguments()[0].getTypeName().equals(ELEM_NAME)) {
+                        // the listed elements of a bracket expression
+                        help.addPar("comma-separated expressions of the element type of %1$s");
+                        continue;
+                    }
                     var sortName = param.getTypeName();
                     if (sortName.endsWith("List")) {
                         sortName = "%1$s";
