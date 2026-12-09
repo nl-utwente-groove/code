@@ -111,7 +111,7 @@ Facts that shape the slices:
 | B2 | **`realseq`, `boolseq`, `stringseq`**, by replication of B1. *Built 2026-12-05 on branch `realseq-stringseq-boolseq-sorts`, with the sort prefix on control arguments; as built, see [sequence-sorts-state.md](sequence-sorts-state.md).* Mechanical; an Opus sub-agent. |
 | B3 | **User operations.** A sequence type as component, parameter or result in any position (today: last position only, no results). A tail operator also takes one sequence-sorted argument, the element reading winning. The bare accessor `coeffs(p)`; `coeffsAt` and `coeffsSize` stay. |
 | B4 | **`elems`.** *Built 2026-12-08 on branch `sequence-elems-enumerator`; as built, see [sequence-sorts-state.md](sequence-sorts-state.md).* One enumerator per sequence sort, ranging per position. |
-| B5 | Optional: bracket expressions with non-constant elements, `[x, y+1]`. |
+| B5 | Optional: bracket expressions with non-constant elements, `[x, y+1]`. *Built 2026-12-09 on branch `sequence-bracket-expressions`, as a chain of `append` calls that is displayed in brackets; as built, see [sequence-sorts-state.md](sequence-sorts-state.md).* |
 
 Notes per slice:
 
@@ -188,6 +188,12 @@ strings and sequences. On the rest of 3 the proposal is to keep `size` and `at` 
 the signatures of the sequence sorts, which awaits Arend's answer. The state note has
 the reasons and what was asked. Open beyond that: 2, 5, 6 and 8, none of which B1
 needs.
+
+**Taken on 2026-12-09:** 5, in Arend's words "Do allow bracket expressions with
+non-constant elements", which is slice B5; and 6, "Equality on realseq elements: with
+the same tolerance as for real, as recommended", which is what slice B2 had built.
+The rest of 3 (`size` and `at` in the signatures of the sequence sorts) was taken on
+2026-12-05 as proposed. Open: 2 and 8.
 
 New with this plan:
 

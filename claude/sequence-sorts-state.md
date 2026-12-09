@@ -1,9 +1,9 @@
-# Sequence sorts (gh #942): state after slice B4
+# Sequence sorts (gh #942): state after slice B5
 
-Handoff state of 2026-12-08. The plan is
+Handoff state of 2026-12-09. The plan is
 [sequence-sorts-user-typing-plan.md](sequence-sorts-user-typing-plan.md); this file says
-where the work stands and what the slices so far settled. Start B5 from "Next" at the
-end.
+where the work stands and what the slices so far settled. Phase B is built with this
+slice; start phase C from "Next" at the end.
 
 This is the compacted note. The record per slice (what was built in which order, the
 gates of every slice, the history of the family restriction on user operations) is in
@@ -24,6 +24,13 @@ the version of 315547c05: `git show 315547c05:claude/sequence-sorts-state.md`.
   errors, 13 warnings, the baseline; `DeterminismTest` 3 and `CacheReconstructionTest`
   5 pass on 300d847d1, after which only two test classes changed. No GUI tests and no
   build of the yFiles backend: nothing under `gui/` or `yfiles/` is touched.
+- **Slice B5 is on a branch of its own as well**, `sequence-bracket-expressions`, off
+  `sequence-elems-enumerator` (58bd266aa), awaiting review; see the section on it
+  below. Its gates (2026-12-09, on 6ead0b340, the tip before the commit on this note):
+  suite with slow tests, without GUI tests, against the corpus, from a clean build,
+  1174 run, no failures, no skips; whole-project null check no errors, 13 warnings,
+  the baseline; `DeterminismTest` 3 and `CacheReconstructionTest` 5 pass. No GUI tests
+  and no build of the yFiles backend: nothing under `gui/` or `yfiles/` is touched.
 - **Gates** on 2c7ce57b5, the tip before the two commits on this note (2026-12-08,
   from a clean build): suite with slow tests, without GUI tests, against the corpus
   (`groove.grammars.dir`, `groove.samples.dir`), 1133 run, no failures, no skips;
@@ -58,8 +65,8 @@ keeps name and symbol, `size` and `at` in the signature of the sequence sort.
   for the others.
 - **Constants and syntax.** `Constant` holds a list of element constants; the symbol is
   `[1, 2, 3]`. The scanner has `LSQUARE` and `RSQUARE`; `ExprTreeParser.parseSequence`
-  builds the tree and `ExprTree.setSeqElems` the constant. Elements have to be
-  constants of one sort (B5 lifts that).
+  builds the tree and `ExprTree.setSeqElems` the constant, if the elements are
+  constants of one sort; otherwise the sequence is a bracket expression (B5).
 - **`[]` has no sort of its own.** `ExprTree.toExpressions` offers the empty constant
   of every sequence sort, and the context decides (`append([], 2)`, `xs + []`, a node
   `realseq:[]`). It needs a prefix in `let:xs = []` in a host graph (the declared type
@@ -74,9 +81,11 @@ keeps name and symbol, `size` and `at` in the signature of the sequence sort.
   wants `f(intseq:[])`, and an invocation inside an argument is still typed on its
   own. Typing a bare `[]` against the formal parameter could come on top later.
 - **Equality on `realseq`** has the tolerance of `==` on `real` (decision 6 of the
-  plan, the recommended option, taken without Arend): `AbstractSeqAlgebra.eq` goes
-  through `sameElem`, which `JavaSeqAlgebra` and `BigSeqAlgebra` override for
-  `REALSEQ`. Exact equality would be the removal of those two overrides.
+  plan, the recommended option; built without Arend in B2 and confirmed by him on
+  2026-12-09): `AbstractSeqAlgebra.eq` goes through `sameElem`, which `JavaSeqAlgebra`
+  and `BigSeqAlgebra` override for `REALSEQ` with the `approximatelyEquals` of the
+  algebra of the reals of their family, the test that `eq` on `real` is.
+  `SequenceSortTest.testRealSeqTolerance` has it for both families.
 - **A user operator hides the built-in sequence operators of its name, with a
   warning** (Arend, 2026-12-05). On fields of unknown sort `append(p, c)` keeps its
   user typing and `intseq:append(p, c)` asks for the built-in one
@@ -270,7 +279,94 @@ the plan wanted checked are the second and the fifth point.
   type graph, so its expressions carry their prefixes. The loops over all operators
   of a sequence sort in `SequenceSortTest` skip the enumerator.
 
+## Bracket expressions (B5)
+
+Decided by Arend on 2026-12-09 (decision 5 of the plan): "Do allow bracket
+expressions with non-constant elements". Built that day.
+
+- **Representation.** `[x, y + 1]` is the chain of calls of `append` that builds the
+  sequence from the empty one, `append(append([], x), y + 1)`: a `CallExpr` like any
+  other, made by `CallExpr.newSeq`. The outermost call has a flag (`isBracket`, with
+  `getSeqElems` for the elements) that only the two printed forms look at. The flag
+  is no part of `equals`, so the expression equals the one written with `append`,
+  and `bind` and `relabel` carry it over. Normalisation, the rule, the matcher and
+  the algebras see calls of `append` and nothing else: a bracket of n elements is n
+  operator nodes on the constant node `[]` (`junit/rulecompilation/rules/seqBrackets.txt`).
+- **A sequence of constants stays the constant.** `ExprTree.setSeqElems` decides at
+  parse time as before; `newSeq` gives the constant as well if the elements turn out
+  to be valid constants only when typed. A constant as a part, `append([1, 2], x)`,
+  is untouched, and `[1, 2, x]` starts from `[]`, not from `[1, 2]`, so that the
+  elements can be read back from the chain.
+- **Rejected.** An operator of its own with a variable number of arguments: the more
+  direct form, but the built-in signatures have no operators with a variable
+  argument tail (`Operator` knows one for user operations only), so it needs that in
+  `Operator`, `SystemOperation.invoke`, the four algebras and the help, and it puts
+  a name in the signatures that hides user operations of that name (the rule of
+  B1), which would be Arend's to choose. A fifth kind of `Expression`: every switch
+  over the kinds would get a case that expands to the same calls. The collection
+  operators (`isVarArgs`) do not fit: they range over the matches of a quantifier.
+- **Typing.** The tree keeps the element trees (`ExprTree.seqElems`, an atom like the
+  constant). `toSeqExprs` offers one expression per sequence sort that every element
+  can be typed as an element of, so `[x, 1]` is an `intseq` and `[x, 1.0]` a
+  `realseq`. `[x, y]` on fields of unknown sort has all four, like `[]`: the context
+  chooses (`size`, an operator, the sort of the node or of the assigned field), or a
+  prefix does, `intseq:[x, y]`, and on its own it is "does not have a unique type;
+  add type prefix". Errors: elements of different sorts ("are not of one sort";
+  there is no conversion from `int` to `real`, as elsewhere), a sort without
+  sequences (`[[1], xs]`, user values), a prefix that the elements do not fit, a
+  prefix that is no sequence sort, and an element that is an error constant.
+- **Where it is allowed.** In rules, wherever an expression is: assignments, tests,
+  embargoes, value nodes, under quantifiers. As an argument of a user operation
+  wherever a sequence is, without anything new: a parameter of a sequence sort, and
+  the tail as a whole (`horner(2, [x, 3])`: the element reading fails on a sequence,
+  so the rule of B3 gives the whole-tail one). In control, as an input argument or a
+  part of one: `Ctrl.g` had the constants as a literal with literal elements, which
+  are input arguments now (`f([y, y + 1])`); the tree keeps its shape, and
+  `CtrlHelper.isNestedArg` counts a literal element as a part. Not in host graphs,
+  which have constants only: a value node is parsed by `Sort.createConstant`.
+- **A call in a host graph was a crash**, and is an error now. `let:x = 1 + 1` or
+  `let:xs = append([], 1)` in a host graph was normalised as in a rule, which fails
+  the assertion in `AspectNode.set` on the product node (a `ClassCastException`
+  with assertions off). `NormalAspectGraph.addCall` had the refusal commented out
+  since e1f9c1b2b, when user constants were still calls; it is back ("Call
+  expression ... only allowed in rules"). Done in this slice because `let:xs = [1 + 1]`
+  was a parse error before and is a call now. No golden changed for it.
+- **Families**, each as `append` is there. Default and big: the sequence of the
+  values of the elements, and the error value of the sequence sort if an element is
+  an error (`Operation.apply`). Point: the one sequence. Term: the term
+  `append(append([], t1), t2)` on the terms of the elements, since nothing is
+  simplified there; the flag does not survive evaluation
+  (`TermSeqAlgebra.append` builds a new term), so a state shows the calls, and
+  `[a.v, 0]` for `v = 3` is another value than the constant `[3, 0]`. Open with
+  Arend, see "Next".
+- **Display.** Rules are displayed from `Expression.toLine`, so without the flag a
+  rule would show the calls: with it, `[c.v, x + 1]` as written. The parse string
+  has the brackets too, with the prefix if there was one. `toString`, for
+  debugging, shows the calls. Nothing under `gui/` changed.
+- **Help.** The texts of the four sequence constants (`Sort`, shown with the
+  expression syntax) say that the elements may be expressions in a rule or a
+  control program; the control grammar has its own lines. Not looked at in the
+  Simulator, and nothing was tried there.
+- **Not done.** `ExprTree.getDerivedSort` is null for a bracket expression, so the
+  early check of a call signature in the parser does not see it (the typing does).
+  A bracket of n elements copies its list n times (`AbstractSeqAlgebra.append`),
+  which no rule will notice. `ExprTree.clone` does not copy the elements, as it does
+  not copy a declared sort; it is only used to add an error to a tree.
+- **Tests.** `SequenceBracketTest` (15); `ProgramBuildTest.testBracketArgs`; the
+  fixture `junit/rules/seqBrackets` under `RuleApplicationTest` (`testSeqBrackets`
+  for default and big, `testSeqBracketsPointAndTerm`) with its golden; the fixture
+  `junit/control/seqArgs`, explored by the unit test under the four families. Both
+  fixtures are generated. `SequenceSortTest.testTypingErrors` lost `[1, x]`.
+
 ## Found on the way, not touched
+
+- An expression over a parameter of a function that is called with a constant fails
+  at run time: `function fill(int y) { put(y + 1); } fill(4);` ends in an
+  `ArrayIndexOutOfBoundsException` in `Valuator.setVarInfo` (index 0, empty stack),
+  from `MatchCollector.extractBinding`. Seen on this branch with expressions that
+  have no brackets (`put(y + [1])`, `put(append(intseq:[], y))`); `put(y)` works,
+  and so does the function when it is called with a variable. Not tried on master.
+  The fixture `junit/control/seqArgs` has a top-level variable for that reason.
 
 - The point value of sort `string` has an empty symbol rather than `""`, so a state
   under point gives `Can't parse name=`. On master as well.
@@ -302,16 +398,26 @@ grammar needs phase A.
 
 ## Next
 
-1. B5, bracket expressions with elements that are not constants, `[x, y + 1]`, on a
-   branch of its own off `sequence-sorts` once B4 is merged. Decision 5 of the plan
-   (later, or not at all, with `append` as the only way to build a sequence in a
-   rule) is Arend's and open: put it to him before building. What exists:
-   `ExprTreeParser.parseSequence` and `ExprTree.setSeqElems` build a constant and
-   refuse anything else. Then phase C (`userseq`), section 5 of the plan.
-2. Put to Arend and not answered, not needed so far: equality on `realseq` with
-   tolerance (decision 6), and that `let:xs = []` in a host graph needs its prefix.
-3. `CHANGES` and the web manual, together with those of phase A. The manual says that
+1. Phase C, `userseq`, section 5 of the plan, on a branch of its own off
+   `sequence-sorts` once B4 and B5 are merged. Decision 8 of the plan (element types
+   through the declarations of gh #944, undeclared allowed) is Arend's and open: put
+   it to him before building. Two things of this note bear on it: `userseq` "exists
+   in the default family only, as `user` does" in the plan, which the user algebras
+   of all four families have overtaken; and a bracket expression of user values,
+   `[p, q]`, is "There are no sequences of user values" until there are.
+2. Open with Arend from B5, not needed for C: under the term family a bracket
+   expression is the term of its calls of `append`, shown as such in a state and
+   different from the constant of the same elements. The alternative is to treat
+   `append` as the constructor it is: `TermSeqAlgebra.append` of a constant and a
+   constant gives the longer constant (as a user constructor applied to constants
+   is the user constant), and a chain on a constant is displayed in brackets. That
+   changes what `append([1], 2)` is under term, a slice B1 behaviour, so it was not
+   built.
+3. Put to Arend and not answered, not to be asked again: that `let:xs = []` in a
+   host graph needs its prefix.
+4. `CHANGES` and the web manual, together with those of phase A. The manual says that
    user operations need the default family, that a sequence is allowed in last
    position only and that the name of a sequence-valued field is reserved; all three
-   go when the batch of this work is written (the website-updates list). The syntax
-   help has no entry for the sequence prefixes (the constant syntax is on the sorts).
+   go when the batch of this work is written (the website-updates list), and the
+   bracket expressions come in with the sequence sorts. The syntax help has no entry
+   for the sequence prefixes (the constant syntax is on the sorts).
