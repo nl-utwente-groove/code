@@ -325,7 +325,8 @@ public class ExprTree extends AExprTree<ExprTree.ExprOp,ExprTree> {
         var userConstArgs = this.userConstArgs;
         if (userConstArgs != null) {
             var constArg = arg.getConstant();
-            if (constArg != null && constArg.getSort() != Sort.USER) {
+            // a user constant has constants of system sorts as arguments only
+            if (constArg != null && constArg.getSort().isSystem()) {
                 userConstArgs.add(constArg);
             } else if (constArg == null && arg.emptySeq) {
                 // typed by its position, once all arguments are there

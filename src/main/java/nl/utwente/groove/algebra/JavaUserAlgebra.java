@@ -103,6 +103,20 @@ public final class JavaUserAlgebra extends UserAlgebra<Object> {
         return new CallExpr(op, args.toArray(new Expression[0]));
     }
 
+    /**
+     * Returns the user constant for a given user value: the constant of the constructor
+     * call that {@link #toValidTerm(Object)} gives. Its arguments are constants, since
+     * the components of a user type are of system sorts.
+     * This is the term of the value as an element of a sequence constant (gh #942).
+     */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    public Constant toConstant(Object value) {
+        var call = (CallExpr) toValidTerm(value);
+        return Constant
+            .instance(call.getOperator(),
+                      call.getArgs().stream().map(a -> (Constant) a).toArray(Constant[]::new));
+    }
+
     @Override
     public String toValidSymbol(Object value) {
         StringBuffer result = new StringBuffer();

@@ -450,6 +450,7 @@ public enum Look {
         aspectLookMap.put(AspectKind.STRINGSEQ, DATA);
         aspectLookMap.put(AspectKind.BOOLSEQ, DATA);
         aspectLookMap.put(AspectKind.USER, DATA);
+        aspectLookMap.put(AspectKind.USERSEQ, DATA);
         aspectLookMap.put(AspectKind.PRODUCT, PRODUCT);
     }
 }

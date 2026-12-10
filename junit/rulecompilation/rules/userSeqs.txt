@@ -1,0 +1,64 @@
+== rule append
+signature: ()
+hidden: []
+anchor: [n0:Cell, x1:userseq, x4:userseq, n0--xs-->x1]
+Existential append [non-positive]
+  root: nodes [] edges []
+  lhs: nodes [n0:Cell, x1:userseq, x2:user, p3:userseq:append(userseq,user), x4:userseq] edges [n0--p-->x2, n0--xs-->x1]
+  rhs: nodes [n0:Cell, x1:userseq, x2:user, p3:userseq:append(userseq,user), x4:userseq] edges [n0--p-->x2, n0--xs-->x4]
+== rule at
+signature: ()
+hidden: []
+anchor: [n0:Cell, x4:user, x5:user, n0--p-->x5]
+Existential at [non-positive]
+  root: nodes [] edges []
+  lhs: nodes [n0:Cell, x1:userseq, int:1:int, p3:userseq:at(userseq,int), x4:user, x5:user] edges [n0--p-->x5, n0--xs-->x1]
+  rhs: nodes [n0:Cell, x1:userseq, int:1:int, p3:userseq:at(userseq,int), x4:user, x5:user] edges [n0--p-->x4, n0--xs-->x1]
+== rule bracket
+signature: ()
+hidden: []
+anchor: [n0:Cell, x7:userseq, x8:userseq, n0--ys-->x8]
+Existential bracket [non-positive]
+  root: nodes [] edges []
+  lhs: nodes [n0:Cell, x1:user, x2:userseq, int:0:int, p4:userseq:at(userseq,int), x5:user, p6:userseq:[...](user...), x7:userseq, x8:userseq] edges [n0--p-->x1, n0--xs-->x2, n0--ys-->x8]
+  rhs: nodes [n0:Cell, x1:user, x2:userseq, int:0:int, p4:userseq:at(userseq,int), x5:user, p6:userseq:[...](user...), x7:userseq, x8:userseq] edges [n0--p-->x1, n0--xs-->x2, n0--ys-->x7]
+== rule concat
+signature: ()
+hidden: []
+anchor: [n0:Cell, x6:userseq, x8:userseq, n0--ys-->x6]
+Existential concat [non-positive]
+  root: nodes [] edges []
+  lhs: nodes [n0:Cell, x1:userseq, int:0:int, x3:user, p4:userseq:replace(userseq,int,user), x5:userseq, x6:userseq, p7:userseq:concat(userseq,userseq), x8:userseq] edges [n0--p-->x3, n0--xs-->x1, n0--ys-->x6]
+  rhs: nodes [n0:Cell, x1:userseq, int:0:int, x3:user, p4:userseq:replace(userseq,int,user), x5:userseq, x6:userseq, p7:userseq:concat(userseq,userseq), x8:userseq] edges [n0--p-->x3, n0--xs-->x1, n0--ys-->x8]
+== rule constant
+signature: ()
+hidden: []
+anchor: [n0:Cell, int:1:int, x2:int, n0--n-->x2]
+Existential constant [non-positive]
+  root: nodes [] edges []
+  lhs: nodes [n0:Cell, int:1:int, x2:int, x3:userseq, userseq:[UserTypeIntBool(1, true), UserTypeIntBool(2, false)]:userseq, p5:userseq:eq(userseq,userseq), bool:true:bool] edges [n0--n-->x2, n0--xs-->x3]
+  rhs: nodes [n0:Cell, int:1:int, x2:int, x3:userseq, userseq:[UserTypeIntBool(1, true), UserTypeIntBool(2, false)]:userseq, p5:userseq:eq(userseq,userseq), bool:true:bool] edges [n0--n-->int:1, n0--xs-->x3]
+== rule equal
+signature: ()
+hidden: []
+anchor: [n0:Cell, bool:true:bool, x2:bool, n0--same-->x2]
+Existential equal [non-positive]
+  root: nodes [] edges []
+  lhs: nodes [n0:Cell, bool:true:bool, x2:bool, x3:userseq, x4:userseq, p5:userseq:eq(userseq,userseq), bool:true:bool] edges [n0--same-->x2, n0--xs-->x3, n0--ys-->x4]
+  rhs: nodes [n0:Cell, bool:true:bool, x2:bool, x3:userseq, x4:userseq, p5:userseq:eq(userseq,userseq), bool:true:bool] edges [n0--same-->bool:true, n0--xs-->x3, n0--ys-->x4]
+== rule pick
+signature: ()
+hidden: []
+anchor: [x4:user]
+Existential pick [non-positive]
+  root: nodes [] edges []
+  lhs: nodes [n0:Cell, x2:userseq, p3:userseq:at(userseq,int), x4:user, p5:userseq:size(userseq), x6:int, p7:int:range(int), x8:int] edges [n0--xs-->x2]
+  rhs: nodes [n0:Cell, n1:Cell, x2:userseq, p3:userseq:at(userseq,int), x4:user, p5:userseq:size(userseq), x6:int, p7:int:range(int), x8:int] edges [n0--xs-->x2, n1--p-->x4]
+== rule size
+signature: ()
+hidden: []
+anchor: [n0:Cell, x3:int, x4:int, n0--n-->x4]
+Existential size [non-positive]
+  root: nodes [] edges []
+  lhs: nodes [n0:Cell, x1:userseq, p2:userseq:size(userseq), x3:int, x4:int] edges [n0--n-->x4, n0--xs-->x1]
+  rhs: nodes [n0:Cell, x1:userseq, p2:userseq:size(userseq), x3:int, x4:int] edges [n0--n-->x3, n0--xs-->x1]

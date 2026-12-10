@@ -171,6 +171,7 @@ public class CtrlTokenMaker extends AbstractTokenMaker {
         tokenMap.put("string", dataType);
         tokenMap.put("stringseq", dataType);
         tokenMap.put("user", dataType);
+        tokenMap.put("userseq", dataType);
 
         return tokenMap;
 

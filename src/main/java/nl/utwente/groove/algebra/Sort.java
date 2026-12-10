@@ -308,6 +308,30 @@ public enum Sort {
         public boolean denotesValidValue(String symbol) {
             return denotesSeq(symbol);
         }
+    },
+    /** Sort of the sequences of user-defined values (gh #942). */
+    @Syntax("LSQUARE.elems.RSQUARE")
+    @ToolTipHeader("User sequence literal")
+    @ToolTipBody({"Representation of a USERSEQ constant.",
+        "In a rule or a control program the elements may be other USER-typed expressions",
+        "as well; the sequence then consists of their values."})
+    @ToolTipPars("comma-separated list of USER constants, which may be empty")
+    USERSEQ(Keywords.USERSEQ, UserSeqSignature.class, EnumSet.allOf(UserSeqSignature.Op.class),
+        Keywords.NAUS, USER) {
+        @Override
+        public Constant getDefaultValue() {
+            return UserSeqSignature.EMPTY;
+        }
+
+        @Override
+        public Constant createValidConstant(String symbol) throws FormatException {
+            return createSeqConstant(symbol);
+        }
+
+        @Override
+        public boolean denotesValidValue(String symbol) {
+            return denotesSeq(symbol);
+        }
     };
 
     /** Constructs a sort with a given name, whose values are not sequences. */
@@ -419,9 +443,10 @@ public enum Sort {
 
     private final String errorSymbol;
 
-    /** Tests is this is a primitive sort, i.e., not a user sort. */
+    /** Tests is this is a primitive sort, i.e., neither the user sort
+     * nor the sort of the sequences of user values. */
     public boolean isSystem() {
-        return this != USER;
+        return this != USER && this != USERSEQ;
     }
 
     /**

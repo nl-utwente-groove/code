@@ -61,9 +61,9 @@ public class RegExprTyperTest {
     static RegExprTyper implicitTyper;
     static RegExprTyper explicitTyper;
     static TypeNode A, A1, A2, B, B1, C, D, XInt, XBool, XReal, XString, XUser, XIntSeq,
-        XRealSeq, XStringSeq, XBoolSeq;
+        XRealSeq, XStringSeq, XBoolSeq, XUserSeq;
     static TypeNode Top, IInt, IBool, IReal, IString, IUser, IIntSeq, IRealSeq, IStringSeq,
-        IBoolSeq;
+        IBoolSeq, IUserSeq;
     static String xBin, xFlag, xType;
     /** Flag switching between implicit and explicit typing. */
     boolean implicit;
@@ -141,6 +141,7 @@ public class RegExprTyperTest {
         XRealSeq = explicitFactory.getDataType(Sort.REALSEQ);
         XStringSeq = explicitFactory.getDataType(Sort.STRINGSEQ);
         XBoolSeq = explicitFactory.getDataType(Sort.BOOLSEQ);
+        XUserSeq = explicitFactory.getDataType(Sort.USERSEQ);
         Top = implicitType.getTopNode();
         TypeFactory implicitFactory = implicitType.getFactory();
         IBool = implicitFactory.getDataType(Sort.BOOL);
@@ -152,6 +153,7 @@ public class RegExprTyperTest {
         IRealSeq = implicitFactory.getDataType(Sort.REALSEQ);
         IStringSeq = implicitFactory.getDataType(Sort.STRINGSEQ);
         IBoolSeq = implicitFactory.getDataType(Sort.BOOLSEQ);
+        IUserSeq = implicitFactory.getDataType(Sort.USERSEQ);
     }
 
     /** Tests the construction of atoms. */
@@ -169,7 +171,8 @@ public class RegExprTyperTest {
         equals("type:A", n2);
         TypeNode[][] e2
             = {{Top, Top}, {Top, IInt}, {Top, IReal}, {Top, IString}, {Top, IBool}, {Top, IUser},
-                {Top, IIntSeq}, {Top, IRealSeq}, {Top, IStringSeq}, {Top, IBoolSeq}};
+                {Top, IIntSeq}, {Top, IRealSeq}, {Top, IStringSeq}, {Top, IBoolSeq},
+                {Top, IUserSeq}};
         equals("aTo", e2);
         TypeNode[][] f2 = {{Top, Top}};
         equals("flag:a2", f2);
@@ -182,12 +185,14 @@ public class RegExprTyperTest {
         TypeNode[][] n1 = {{A, A}, {A, A1}, {A, A2}, {A1, A}, {A1, A1}, {A2, A}, {A2, A2}, {B, B},
                 {B, B1}, {B1, B}, {B1, B1}, {C, C}, {D, D}, {XInt, XInt}, {XReal, XReal},
                 {XString, XString}, {XBool, XBool}, {XUser, XUser}, {XIntSeq, XIntSeq},
-                {XRealSeq, XRealSeq}, {XStringSeq, XStringSeq}, {XBoolSeq, XBoolSeq}};
+                {XRealSeq, XRealSeq}, {XStringSeq, XStringSeq}, {XBoolSeq, XBoolSeq},
+                {XUserSeq, XUserSeq}};
         equals("=", n1);
         this.implicit = true;
         TypeNode[][] n2 = {{Top, Top}, {IInt, IInt}, {IReal, IReal}, {IString, IString},
                 {IBool, IBool}, {IUser, IUser}, {IIntSeq, IIntSeq}, {IRealSeq, IRealSeq},
-                {IStringSeq, IStringSeq}, {IBoolSeq, IBoolSeq}};
+                {IStringSeq, IStringSeq}, {IBoolSeq, IBoolSeq},
+                {IUserSeq, IUserSeq}};
         equals("=", n2);
     }
 
@@ -227,7 +232,8 @@ public class RegExprTyperTest {
         equals("flag:?[^a,a1,a2]", f2);
         TypeNode[][] e2
             = {{Top, Top}, {Top, IInt}, {Top, IReal}, {Top, IString}, {Top, IBool}, {Top, IUser},
-                {Top, IIntSeq}, {Top, IRealSeq}, {Top, IStringSeq}, {Top, IBoolSeq}};
+                {Top, IIntSeq}, {Top, IRealSeq}, {Top, IStringSeq}, {Top, IBoolSeq},
+                {Top, IUserSeq}};
         equals("?", e2);
     }
 

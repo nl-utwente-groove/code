@@ -22,6 +22,7 @@ import java.util.List;
 import nl.utwente.groove.algebra.syntax.CallExpr;
 import nl.utwente.groove.algebra.syntax.Expression;
 import nl.utwente.groove.annotation.Seq;
+import nl.utwente.groove.annotation.UserSeq;
 import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.Exceptions;
 
@@ -114,8 +115,22 @@ public final class TermSeqAlgebra
         return constant;
     }
 
+    /**
+     * Returns the constant for a Java value of the sequence sort. For the sequences of
+     * user values, that is either a value of the default family (see {@link UserSeqAlgebra})
+     * or a {@link UserSeq}, and the elements are user constants
+     * (see {@link JavaUserAlgebra#toConstant(Object)}).
+     */
     @Override
     public Expression toValueFromJava(Object value) throws IllegalArgumentException {
+        if (getSort() == Sort.USERSEQ) {
+            var seq = UserSeqAlgebra.DEFAULT.toValueFromJava(value);
+            var elems = new ArrayList<Constant>();
+            for (var elem : ((ValueSeq) seq).getElems()) {
+                elems.add(JavaUserAlgebra.DEFAULT.toConstant(elem));
+            }
+            return Constant.instance(getSort(), elems);
+        }
         if (!(value instanceof Seq<?> seq) || !JavaSeqAlgebra.isSeq(getSort(), value)) {
             throw Exceptions
                 .illegalArg("Native %s type is not %s", getSort(),
@@ -154,4 +169,8 @@ public final class TermSeqAlgebra
     /** The algebra of the sequences of booleans. */
     @AIGenerated("Claude Opus 5.5, 2026-12")
     public static final TermSeqAlgebra BOOLSEQ = new TermSeqAlgebra(Sort.BOOLSEQ);
+
+    /** The algebra of the sequences of user values. */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    public static final TermSeqAlgebra USERSEQ = new TermSeqAlgebra(Sort.USERSEQ);
 }

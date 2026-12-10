@@ -73,7 +73,12 @@ public class SequenceSortTest {
         assertFalse(Sort.INT.isSequence());
         assertNull(Sort.INT.getElementSort());
         assertNull(Sort.INTSEQ.getSeqSort());
-        assertNull(Sort.USER.getSeqSort());
+        // the sequences of user values have no Java sequence type of their own (gh #942)
+        assertSame(Sort.USERSEQ, Sort.USER.getSeqSort());
+        assertSame(Sort.USER, Sort.USERSEQ.getElementSort());
+        assertNull(Sort.USERSEQ.getSeqSort());
+        assertSame(Sort.USERSEQ, Sort.toSort("userseq"));
+        assertFalse(Sort.USERSEQ.isSystem());
         assertSame(Sort.INTSEQ, Sort.toSort("intseq"));
         assertSame(Sort.INTSEQ, Sort.toSort(IntSeq.class));
         // the new sorts come after the existing ones, whose ordinals feed hash codes
@@ -90,6 +95,7 @@ public class SequenceSortTest {
         assertEquals(6, Sort.REALSEQ.ordinal());
         assertEquals(7, Sort.STRINGSEQ.ordinal());
         assertEquals(8, Sort.BOOLSEQ.ordinal());
+        assertEquals(9, Sort.USERSEQ.ordinal());
     }
 
     /**
@@ -120,7 +126,7 @@ public class SequenceSortTest {
             assertEquals(expected, opProfiles(sort, s -> s), sort.getName());
             count++;
         }
-        assertEquals(4, count);
+        assertEquals(5, count);
     }
 
     /**

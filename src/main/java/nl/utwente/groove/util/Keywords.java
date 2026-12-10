@@ -106,6 +106,10 @@ public class Keywords {
     @Reserved
     public static final String NAU = "NaU";
 
+    /** Error value denotation of {@link Sort#USERSEQ}. */
+    @Reserved
+    public static final String NAUS = "NaUS";
+
     /** Denotation of the single {@link Sort#USER} value of the point algebra family. */
     @Reserved
     public static final String ANYU = "AnyU";
@@ -172,6 +176,12 @@ public class Keywords {
      */
     @Reserved
     public static final String USER = "user";
+    /** The type of sequences of user-defined values.
+     * @see Sort#USERSEQ
+     * @see AspectKind#USERSEQ
+     */
+    @Reserved
+    public static final String USERSEQ = "userseq";
 
     /** Tests whether a given (identifier) string is a reserved keyword. */
     public static boolean isReserved(String id) {

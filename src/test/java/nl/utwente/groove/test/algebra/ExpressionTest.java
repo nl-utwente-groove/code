@@ -142,7 +142,8 @@ public class ExpressionTest {
                 case REALSEQ -> this.realSeqOperands[i];
                 case STRINGSEQ -> this.stringSeqOperands[i];
                 case BOOLSEQ -> this.boolSeqOperands[i];
-                case USER -> throw Exceptions.unreachable();
+                // the operators on user values are tested where there are user classes
+                case USER, USERSEQ -> throw Exceptions.unreachable();
                 };
                 args.add(arg);
                 call = call + arg;

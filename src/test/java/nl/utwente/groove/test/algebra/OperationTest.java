@@ -92,11 +92,11 @@ public class OperationTest {
         }
     }
 
-    /** Tests if an operator involves the user-defined sort, which has no
-     * algebra outside the DEFAULT family. */
+    /** Tests if an operator involves the user-defined sort or the sequences of its values,
+     * which have no sample values without user classes. */
     private boolean involvesUserSort(Operator op) {
-        return op.getDeclaringSort() == Sort.USER || op.getResultSort() == Sort.USER
-            || op.getParamSorts().contains(Sort.USER);
+        return !op.getDeclaringSort().isSystem() || !op.getResultSort().isSystem()
+            || op.getParamSorts().stream().anyMatch(s -> !s.isSystem());
     }
 
     /** Builds a sample argument list for an operator in a given family. */

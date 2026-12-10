@@ -366,6 +366,27 @@ public class RuleApplicationTest extends TestCase {
         Assert.assertEquals(0, countRejected("userSeqOps", AlgebraFamily.TERM));
     }
 
+    /** Tests the sort of the sequences of user values (gh #942) at the level of rules,
+     * in the two algebra families that compute with them: its operators, bracket
+     * expressions, sequence constants in rules and host graphs, equality and the
+     * enumerator {@code elems}. */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    @Test
+    public void testUserSeqs() {
+        test("userSeqs");
+        test("userSeqs", AlgebraFamily.BIG);
+    }
+
+    /** Tests the sequences of user values in the point and term algebra families:
+     * every rule can be matched and applied, except that the term family rejects
+     * the rule with the enumerator {@code elems}. */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    @Test
+    public void testUserSeqsPointAndTerm() {
+        Assert.assertEquals(0, countRejected("userSeqs", AlgebraFamily.POINT));
+        Assert.assertEquals(1, countRejected("userSeqs", AlgebraFamily.TERM));
+    }
+
     /**
      * Matches and applies every rule of a named grammar under a given algebra family,
      * in place of the one in the grammar properties, on each of the start graphs of the rule

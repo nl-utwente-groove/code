@@ -461,7 +461,7 @@ in_atom
 
 // Type of a typed input argument
 sort_prefix
-  : BOOL | INT | REAL | STRING | INTSEQ | REALSEQ | STRINGSEQ | BOOLSEQ | USER
+  : BOOL | INT | REAL | STRING | INTSEQ | REALSEQ | STRINGSEQ | BOOLSEQ | USERSEQ | USER
   ;
 
 // Unary operator
@@ -527,6 +527,9 @@ var_type
 	| //@S BOOLSEQ
 	  //@B The type of boolean sequence values.
 	  BOOLSEQ
+	| //@S USERSEQ
+	  //@B The type of sequences of user-defined values.
+	  USERSEQ
 	| //@S USER
 	  //@B User-defined type.
 	  //@S USER.LANGLE.id.RANGLE
@@ -570,6 +573,7 @@ TRY      : 'try';
 TRUE     : 'true';
 UNTIL    : 'until';
 USER     : 'user';
+USERSEQ  : 'userseq';
 WHILE    : 'while';
 
 fragment Digit : '0'..'9';

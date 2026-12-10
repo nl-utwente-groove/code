@@ -82,6 +82,8 @@ public enum AspectKind {
     BOOLSEQ(Category.SORT, Keywords.BOOLSEQ, ContentKind.BOOLSEQ),
     /** Indicates a user-defined value or operator. */
     USER(Category.SORT, Keywords.USER, ContentKind.USER),
+    /** Indicates a sequence of user-defined values, or an operator on one. */
+    USERSEQ(Category.SORT, Keywords.USERSEQ, ContentKind.USERSEQ),
 
     // auxiliary attribute-related aspects
     /** Indicates an argument edge. */
@@ -866,6 +868,7 @@ public enum AspectKind {
         case REALSEQ:
         case STRINGSEQ:
         case BOOLSEQ:
+        case USERSEQ:
             // covered by the general help of BOOL;
             // the syntax of a constant, as in intseq:[1, 2, 3], is that of the sort
             break;
@@ -1212,17 +1215,18 @@ public enum AspectKind {
             case HOST:
                 nodeKinds = EnumSet
                     .of(REMARK, INT, BOOL, REAL, STRING, INTSEQ, REALSEQ, STRINGSEQ, BOOLSEQ, USER,
-                        COLOR, ID);
+                        USERSEQ, COLOR, ID);
                 edgeKinds = EnumSet.of(REMARK, ATOM, LITERAL, LET, MULT);
                 break;
             case RULE:
                 nodeKinds = EnumSet
                     .of(REMARK, READER, ERASER, CREATOR, ADDER, EMBARGO, BOOL, INT, REAL, STRING,
-                        INTSEQ, REALSEQ, STRINGSEQ, BOOLSEQ, USER, PRODUCT, PARAM_BI, PARAM_IN,
-                        PARAM_OUT, PARAM_ASK, FORALL, FORALL_POS, EXISTS, EXISTS_OPT, ID, COLOR);
+                        INTSEQ, REALSEQ, STRINGSEQ, BOOLSEQ, USER, USERSEQ, PRODUCT, PARAM_BI,
+                        PARAM_IN, PARAM_OUT, PARAM_ASK, FORALL, FORALL_POS, EXISTS, EXISTS_OPT, ID, COLOR);
                 edgeKinds = EnumSet
                     .of(REMARK, READER, ERASER, CREATOR, ADDER, EMBARGO, CONNECT, BOOL, INT, REAL,
-                        STRING, INTSEQ, REALSEQ, STRINGSEQ, BOOLSEQ, USER, ARGUMENT, ATOM, PATH,
+                        STRING, INTSEQ, REALSEQ, STRINGSEQ, BOOLSEQ, USER, USERSEQ, ARGUMENT, ATOM,
+                        PATH,
                         LITERAL, FORALL, FORALL_POS, EXISTS, EXISTS_OPT, NESTED, LET, TEST);
                 break;
             case TYPE:
@@ -1231,7 +1235,7 @@ public enum AspectKind {
                         ABSTRACT, IMPORT, COLOR, EDGE);
                 edgeKinds = EnumSet
                     .of(REMARK, ATOM, INT, BOOL, REAL, STRING, INTSEQ, REALSEQ, STRINGSEQ, BOOLSEQ,
-                        USER, ABSTRACT, SUBTYPE, MULT_IN, MULT_OUT, COMPOSITE);
+                        USER, USERSEQ, ABSTRACT, SUBTYPE, MULT_IN, MULT_OUT, COMPOSITE);
                 break;
             default:
                 assert !role.inGrammar();

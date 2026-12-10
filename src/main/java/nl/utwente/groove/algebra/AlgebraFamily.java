@@ -66,12 +66,14 @@ public enum AlgebraFamily implements DocumentedEnum {
         "Java-based values (<tt>int</tt>, <tt>boolean</tt>, <tt>String</tt>, <tt>double</tt>)",
         JavaIntAlgebra.instance, JavaBoolAlgebra.instance, JavaStringAlgebra.instance,
         JavaRealAlgebra.instance, JavaUserAlgebra.DEFAULT, JavaSeqAlgebra.INTSEQ,
-        JavaSeqAlgebra.REALSEQ, JavaSeqAlgebra.STRINGSEQ, JavaSeqAlgebra.BOOLSEQ),
+        JavaSeqAlgebra.REALSEQ, JavaSeqAlgebra.STRINGSEQ, JavaSeqAlgebra.BOOLSEQ,
+        UserSeqAlgebra.DEFAULT),
     /** Point algebra family: every sort has a single value. */
     POINT("point", "A single value for every type (so all values are equal)",
         PointIntAlgebra.instance, PointBoolAlgebra.instance, PointStringAlgebra.instance,
         PointRealAlgebra.instance, PointUserAlgebra.instance, PointSeqAlgebra.INTSEQ,
-        PointSeqAlgebra.REALSEQ, PointSeqAlgebra.STRINGSEQ, PointSeqAlgebra.BOOLSEQ),
+        PointSeqAlgebra.REALSEQ, PointSeqAlgebra.STRINGSEQ, PointSeqAlgebra.BOOLSEQ,
+        PointSeqAlgebra.USERSEQ),
     /** High-precision algebra family:
      * {@link BigInteger} for {@code int},
      * {@link Boolean} for {@code bool},
@@ -82,12 +84,13 @@ public enum AlgebraFamily implements DocumentedEnum {
         "High-precision values (<tt>BigInteger</tt>, <tt>boolean</tt>, <tt>String</tt>, <tt>BigDecimal</tt>)",
         BigIntAlgebra.instance, BigBoolAlgebra.instance, BigStringAlgebra.instance,
         BigRealAlgebra.instance, JavaUserAlgebra.BIG, BigSeqAlgebra.INTSEQ,
-        BigSeqAlgebra.REALSEQ, BigSeqAlgebra.STRINGSEQ, BigSeqAlgebra.BOOLSEQ),
+        BigSeqAlgebra.REALSEQ, BigSeqAlgebra.STRINGSEQ, BigSeqAlgebra.BOOLSEQ,
+        UserSeqAlgebra.BIG),
     /** Term algebra: symbolic representations for all values. */
     TERM("term", "Symbolic term representations", TermIntAlgebra.instance, TermBoolAlgebra.instance,
         TermStringAlgebra.instance, TermRealAlgebra.instance, TermUserAlgebra.instance,
         TermSeqAlgebra.INTSEQ, TermSeqAlgebra.REALSEQ, TermSeqAlgebra.STRINGSEQ,
-        TermSeqAlgebra.BOOLSEQ);
+        TermSeqAlgebra.BOOLSEQ, TermSeqAlgebra.USERSEQ);
 
     /**
      * Constructs a new register, loaded with a given set of algebras.

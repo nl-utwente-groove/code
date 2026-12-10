@@ -255,6 +255,10 @@ public sealed interface AspectContent
          */
         USER(Sort.USER),
         /**
+         * Sequence of user-defined values, or an operation on one, used in a typed value aspect.
+         */
+        USERSEQ(Sort.USERSEQ),
+        /**
          * Multiplicity: either a single number,
          * or of the form {@code n..m} where {@code n<m} or {@code m=*}.
          */

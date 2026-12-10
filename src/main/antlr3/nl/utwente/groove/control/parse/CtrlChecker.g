@@ -198,6 +198,7 @@ type
   | REALSEQ -> REALSEQ
   | STRINGSEQ -> STRINGSEQ
   | BOOLSEQ -> BOOLSEQ
+  | USERSEQ -> USERSEQ
   | ^(USER ID) -> ^(USER ID)
   | USER -> USER
   ;
@@ -217,7 +218,7 @@ arg
   ;
 
 sort_prefix
-  : BOOL | INT | REAL | STRING | INTSEQ | REALSEQ | STRINGSEQ | BOOLSEQ | USER
+  : BOOL | INT | REAL | STRING | INTSEQ | REALSEQ | STRINGSEQ | BOOLSEQ | USERSEQ | USER
   ;
 
 literal

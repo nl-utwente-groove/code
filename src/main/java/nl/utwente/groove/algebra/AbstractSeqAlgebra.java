@@ -39,7 +39,7 @@ import nl.utwente.groove.util.Exceptions;
  */
 @AIGenerated("Claude Fable 5.2, 2026-12")
 public abstract sealed class AbstractSeqAlgebra<SEQ,ELEM,INT>
-    extends SeqAlgebra<SEQ,ELEM,INT,Boolean> permits JavaSeqAlgebra, BigSeqAlgebra {
+    extends SeqAlgebra<SEQ,ELEM,INT,Boolean> permits JavaSeqAlgebra, BigSeqAlgebra, UserSeqAlgebra {
     /**
      * Constructs the algebra of a given sequence sort.
      * @param sort the sequence sort
@@ -163,10 +163,15 @@ public abstract sealed class AbstractSeqAlgebra<SEQ,ELEM,INT>
         @SuppressWarnings("unchecked")
         var elems = toList((SEQ) value);
         var elementAlgebra = getElementAlgebra();
-        // in these families the term for an element is a constant
+        // in these families the term for an element of a system sort is a constant;
+        // that for a user value is the constructor call, of which the user constant is made
         return Constant
-            .instance(getSort(),
-                      elems.stream().map(e -> (Constant) elementAlgebra.toValidTerm(e)).toList());
+            .instance(getSort(), elems
+                .stream()
+                .map(e -> elementAlgebra instanceof JavaUserAlgebra user
+                    ? user.toConstant(e)
+                    : (Constant) elementAlgebra.toValidTerm(e))
+                .toList());
     }
 
     @Override

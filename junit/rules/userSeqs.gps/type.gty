@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<gxl xmlns="http://www.gupro.de/GXL/gxl-1.0.dtd">
+    <graph role="type" edgeids="false" edgemode="directed" id="type">
+        <attr name="$version">
+            <string>curly</string>
+        </attr>
+        <node id="cell">
+            <attr name="layout">
+                <string>80 80 60 30</string>
+            </attr>
+        </node>
+        <node id="num">
+            <attr name="layout">
+                <string>300 80 60 30</string>
+            </attr>
+        </node>
+        <node id="flag">
+            <attr name="layout">
+                <string>520 80 60 30</string>
+            </attr>
+        </node>
+        <edge from="cell" to="cell">
+            <attr name="label">
+                <string>type:Cell</string>
+            </attr>
+        </edge>
+        <edge from="num" to="num">
+            <attr name="label">
+                <string>int:</string>
+            </attr>
+        </edge>
+        <edge from="flag" to="flag">
+            <attr name="label">
+                <string>bool:</string>
+            </attr>
+        </edge>
+        <edge from="cell" to="num">
+            <attr name="label">
+                <string>n</string>
+            </attr>
+        </edge>
+        <edge from="cell" to="flag">
+            <attr name="label">
+                <string>same</string>
+            </attr>
+        </edge>
+        <edge from="cell" to="cell">
+            <attr name="label">
+                <string>userseq:xs</string>
+            </attr>
+        </edge>
+        <edge from="cell" to="cell">
+            <attr name="label">
+                <string>userseq:ys</string>
+            </attr>
+        </edge>
+        <edge from="cell" to="cell">
+            <attr name="label">
+                <string>user:p</string>
+            </attr>
+        </edge>
+    </graph>
+</gxl>

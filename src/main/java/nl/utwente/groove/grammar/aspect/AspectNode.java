@@ -248,6 +248,8 @@ public class AspectNode extends ANode implements AspectElement, Fixable {
                     errors.add("User-provided parameter must be a data value");
                 } else if (getSort() == Sort.USER) {
                     errors.add("User-provided parameter cannot be of user type");
+                } else if (getSort() == Sort.USERSEQ) {
+                    errors.add("User-provided parameter cannot be a sequence of user values");
                 }
             }
             if (has(PARAM_IN) && has(CREATOR)) {

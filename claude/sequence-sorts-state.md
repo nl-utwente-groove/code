@@ -1,10 +1,10 @@
-# Sequence sorts (gh #942): state after phase B
+# Sequence sorts (gh #942): state after slice C1
 
-Handoff state of 2026-12-09. The plan is
+Handoff state of 2026-12-10. The plan is
 [sequence-sorts-user-typing-plan.md](sequence-sorts-user-typing-plan.md); this file says
 where the work stands and what the slices so far settled. Phase B is built and
-merged; phase C is designed (section 5 of the plan) and not started. Start it from
-"Next" at the end.
+merged; phase C is designed (section 5 of the plan), and its slice C1 is built on
+branch `userseq-sort` (section "The sort `userseq`"). Continue from "Next" at the end.
 
 This is the compacted note. The record per slice (what was built in which order, the
 gates of every slice, the history of the family restriction on user operations) is in
@@ -19,7 +19,15 @@ the version of 315547c05: `git show 315547c05:claude/sequence-sorts-state.md`.
   operations in all four families and the user point constant. Arend merged the
   branches of B4 and B5 on 2026-12-09 and deleted them; a consistency test for the
   sequence signatures came in with them (61cd0a698, another session).
-- **Gates of the last slice** (B5, 2026-12-09, on 8103fb66a before the merge): suite
+- **Slice C1** is on branch `userseq-sort` off `userseq-design` (not pushed), one
+  commit. Its gates (2026-12-10): suite with slow tests, without GUI tests, against
+  the corpus, from a clean build, 1190 run, no failures after the repair of
+  `RegExprTyperTest` (which the run found and a rerun of the class confirmed);
+  `DeterminismTest` 3, `CacheReconstructionTest` 5, `CrossJvmDeterminismTest` 1 pass;
+  whole-project null check no errors, 13 warnings, the baseline; yFiles backend 74
+  run, 6 skips (the Robot tests). The GUI tests were not run: they wait for Arend's
+  go-ahead.
+- **Gates of the slice B5** (2026-12-09, on 8103fb66a before the merge): suite
   with slow tests, without GUI tests, against the corpus, from a clean build, 1174
   run, no failures, no skips; whole-project null check no errors, 13 warnings, the
   baseline; `DeterminismTest` 3 and `CacheReconstructionTest` 5 pass. Not rerun on
@@ -368,6 +376,50 @@ expressions with non-constant elements". Built that day.
   `junit/control/seqArgs`, explored by the unit test under the four families. Both
   fixtures are generated. `SequenceSortTest.testTypingErrors` lost `[1, x]`.
 
+## The sort `userseq`, undeclared (C1)
+
+Built on 2026-12-10 on branch `userseq-sort` off `userseq-design`, as section 5 of the
+plan says, without declarations (C3) and without user operations on the sort (C2).
+
+- **Sort and signature.** `Sort.USERSEQ` after `BOOLSEQ` (ordinal 9), element sort
+  `USER`, prefix `userseq:`, error symbol `NaUS` (`Keywords.USERSEQ`, `NAUS`).
+  `UserSeqSignature<INT,BOOL,USER,USERSEQ>`, a copy of the others; `Operator.toSort`
+  resolves the type variable `USER` by its name, as planned. `Sort.isSystem` is false
+  for it as for `user`. `Sort.toSort(Type)` does not map `UserSeq` to the sort: that
+  would make `UserSeq` tails whole-tail capable, which is C2.
+- **Algebras.** `UserSeqAlgebra` (default `userseq`, big `buserseq`), one class with a
+  flag as `JavaUserAlgebra`, a third subclass of `AbstractSeqAlgebra`; a value is a
+  `ValueSeq` of the user objects. Its representation type is `Object`, so that a
+  constant with an element that has no value there (`AnyU`) gives the error value
+  rather than a `ValueSeq` holding an `ErrorValue`. `toValueFromJava` takes a `UserSeq`
+  as well, for C2. Point: `PointSeqAlgebra` lost its bound `SEQ extends Seq<?>`, its
+  value is the empty `ValueSeq`. Term: `TermSeqAlgebra.USERSEQ`.
+- **The repairs of 5.2**, as the survey said: `AbstractSeqAlgebra.toValidTerm` makes
+  the user constant of an element through the new `JavaUserAlgebra.toConstant`, and
+  `TermSeqAlgebra.toValueFromJava` has a case for the sort. `JavaSeqAlgebra.newSeq`
+  and `isSeq` are not reached for it.
+- **Syntax.** Nothing in the parser: `[p, q]` and `[UserTypeStack("a")]` are typed by
+  the code of B1 and B5 once `USER` has a sequence sort. A host graph value is written
+  `userseq:[...]`. A user constant takes system constants only as arguments
+  (`ExprTree.addArg` tests `isSystem`), so a user constructor applied to a sequence of
+  user values is a call, which then fails to type. `Constant.hasUserPoint` looks into
+  the elements, so `userseq:[AnyU]` is refused where `AnyU` is.
+- **Per-sort sites**: `Constant.getRepr`/`getSymbol`, `AlgebraFamily`, `AspectKind`
+  (kind, the help case of the sequences, allowed in host and rule nodes and edges and
+  type edges, not type nodes, as `user`), `AspectContent`, `CtrlType`, `Ctrl.g` (type
+  and sort prefix; `userseq<...>` is C3), `CtrlChecker.g`, `CtrlTokenMaker`, `Look`.
+  Refused as `user` is: `ask` parameters (`AspectNode`, a message of its own),
+  `DefaultOracle` (assertion), `RandomOracle` and `Predicate_convert_valuenode` (their
+  default cases), Ecore (every sequence).
+- **Not done.** `@UserDisplay` is not applied to the elements of a sequence in a
+  state; the elements print as constructor calls. Not tried in the Simulator.
+- **Tests.** `UserSeqSortTest` (8), `UserSeqControlTest` (4, exploration included),
+  the fixture `junit/rules/userSeqs` under `RuleApplicationTest` (`testUserSeqs`,
+  `testUserSeqsPointAndTerm`; the term family rejects `pick` for `elems`) with its
+  golden; generated by a script (one node per graph). `SequenceSortTest`,
+  `OperationTest`, `ExpressionTest` adjusted for the fifth sequence sort; the golden of
+  `rules/varTypes` shifted again, as foreseen.
+
 ## Found on the way, not touched
 
 - An expression over a parameter of a function that is called with a constant fails
@@ -411,13 +463,12 @@ grammar needs phase A.
 1. Phase C, `userseq`: the design is section 5 of the plan, written on 2026-12-09
    after Arend took decision 8 (declarations possible, none needed). Slices C1 (the
    sort, undeclared), C2 (user operations), C3 (declared element types), C4
-   (documentation), each on a branch of its own off `sequence-sorts`. The five
-   points that the design left for Arend (section 5.6 of the plan) are taken as
-   recommended, so nothing of his is open for C1 to C3; decision 2 (release and
-   grammar version) is, and matters for C4. The design was not compiled: the repairs it lists in the
-   generic algebras (5.2) are from a survey, and C1 is where they are tried. C1
-   touches `gui/look`, so it has the GUI tests (ask Arend first) and the yFiles
-   backend among its gates, the first slice since B2 that does.
+   (documentation). C1 is on `userseq-sort`, off `userseq-design` (Arend's choice),
+   for review. Next is C2, the user operations (5.4): the mapping of `UserSeq` to the
+   sort in `Sort.toSort(Type)`, the two rejections in `Operator`, the packing at the
+   boundary in `AlgebraFamily.UserOperation`. The five points that the design left
+   for Arend (section 5.6 of the plan) are taken as recommended, so nothing of his is
+   open for C2 and C3; decision 2 (release and grammar version) is, and matters for C4.
 2. Put to Arend and not answered, not to be asked again: that `let:xs = []` in a
    host graph needs its prefix.
 3. `CHANGES` and the web manual, together with those of phase A. The manual says that

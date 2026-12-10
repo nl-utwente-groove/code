@@ -50,7 +50,9 @@ public enum CtrlType {
     /** Boolean sequence type. */
     BOOLSEQ(Sort.BOOLSEQ),
     /** User-defined type. */
-    USER(Sort.USER);
+    USER(Sort.USER),
+    /** Sequence of user-defined values type. */
+    USERSEQ(Sort.USERSEQ);
 
     /** Constructs the unique a control node type. */
     private CtrlType() {

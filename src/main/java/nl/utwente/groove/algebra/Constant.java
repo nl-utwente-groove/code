@@ -288,12 +288,16 @@ public final class Constant extends Expression {
 
     /**
      * Indicates if this is the user point constant, or a user constant that
-     * has it among the (nested) arguments of its constructor call.
+     * has it among the (nested) arguments of its constructor call,
+     * or a sequence of user values that has such a constant among its elements.
      * @see #isUserPoint()
      */
     @Override
     @AIGenerated("Claude Fable 5.2, 2026-12")
     public boolean hasUserPoint() {
+        if (getSort() == Sort.USERSEQ) {
+            return !isError() && getSeqRepr().stream().anyMatch(Constant::hasUserPoint);
+        }
         if (getSort() != Sort.USER) {
             return false;
         }
@@ -327,7 +331,7 @@ public final class Constant extends Expression {
         case USER -> isUserPoint()
             ? Keywords.ANYU
             : getUserRepr();
-        case INTSEQ, REALSEQ, STRINGSEQ, BOOLSEQ -> getSeqRepr();
+        case INTSEQ, REALSEQ, STRINGSEQ, BOOLSEQ, USERSEQ -> getSeqRepr();
         };
     }
 
@@ -338,7 +342,7 @@ public final class Constant extends Expression {
             this.symbol = result = switch (getSort()) {
             case STRING -> StringHandler.toQuoted(getStringRepr(), '"');
             case USER -> getUserRepr().toDisplayString();
-            case INTSEQ, REALSEQ, STRINGSEQ, BOOLSEQ -> getSeqRepr()
+            case INTSEQ, REALSEQ, STRINGSEQ, BOOLSEQ, USERSEQ -> getSeqRepr()
                 .stream()
                 .map(Constant::getSymbol)
                 .collect(Collectors
