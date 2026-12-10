@@ -41,6 +41,10 @@ public class Predicate_convert_valuenode extends AlgebraPrologCode {
             ValueNode node = getValueNode(args[0]);
 
             Algebra<?> alg = node.getAlgebra();
+            if (alg.isErrorValue(node.getValue())) {
+                // an error value has no Java counterpart; it is wrapped as it is, whatever the sort
+                return interpreter.unify(args[1], new JavaObjectTerm(node.getValue()));
+            }
             Object value = alg.toJavaValue(node.getValue());
             // no default: a new sort should be a compile error here, not a silent failure
             Term result = switch (alg.getSort()) {
