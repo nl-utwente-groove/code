@@ -17,12 +17,16 @@
 package nl.utwente.groove.test.algebra;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import java.util.HashSet;
 import java.util.Set;
 
+import org.junit.Test;
+
+import nl.utwente.groove.algebra.Algebra;
 import nl.utwente.groove.algebra.AlgebraFamily;
 import nl.utwente.groove.algebra.PointAlgebra;
 import nl.utwente.groove.algebra.PointBoolAlgebra;
@@ -30,6 +34,13 @@ import nl.utwente.groove.algebra.PointIntAlgebra;
 import nl.utwente.groove.algebra.PointRealAlgebra;
 import nl.utwente.groove.algebra.PointStringAlgebra;
 import nl.utwente.groove.algebra.Sort;
+import nl.utwente.groove.algebra.syntax.Expression;
+import nl.utwente.groove.grammar.aspect.AspectGraph;
+import nl.utwente.groove.grammar.aspect.GraphConverter;
+import nl.utwente.groove.grammar.host.DefaultHostGraph;
+import nl.utwente.groove.grammar.host.HostNode;
+import nl.utwente.groove.util.AIGenerated;
+import nl.utwente.groove.util.parse.FormatException;
 
 /** Tests the functionality of the java algebra family. */
 public class PointAlgebraTest extends NonFinalAlgebraTest<Object,Object,Object,Object> {
@@ -80,6 +91,37 @@ public class PointAlgebraTest extends NonFinalAlgebraTest<Object,Object,Object,O
         super.testString();
         assertEquals(createString("a"), createString("b"));
         assertEquals(PointStringAlgebra.singleString, createString("a"));
+    }
+
+    /** Tests that the symbol of every point value parses back to the term of that value (gh #961). */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    @Test
+    public void testPointSymbols() throws FormatException {
+        for (Sort sort : Sort.values()) {
+            if (sort == Sort.USER) {
+                continue;
+            }
+            Algebra<?> algebra = AlgebraFamily.POINT.getAlgebra(sort);
+            Object point = ((PointAlgebra<?>) algebra).getPointValue();
+            String symbol = algebra.toSymbol(point);
+            assertEquals(algebra.toTerm(point), Expression.parse(symbol).toExpression(sort));
+        }
+        assertEquals("\"\"", PointStringAlgebra.instance.toSymbol(PointStringAlgebra.singleString));
+    }
+
+    /**
+     * Tests that a state with a point string attribute converts to an aspect graph
+     * that parses back without errors (gh #961).
+     */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    @Test
+    public void testPointStringState() {
+        DefaultHostGraph state = new DefaultHostGraph("state");
+        HostNode node = state.addNode();
+        HostNode value = state.addNode(PointStringAlgebra.instance, PointStringAlgebra.singleString);
+        state.addEdge(node, "name", value);
+        AspectGraph aspect = GraphConverter.toAspect(state);
+        assertFalse(aspect.getErrors().toString(), aspect.hasErrors());
     }
 
     @Override
