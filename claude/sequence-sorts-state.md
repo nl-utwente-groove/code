@@ -1,10 +1,12 @@
-# Sequence sorts (gh #942): state after slice C1
+# Sequence sorts (gh #942): state after slice C2
 
 Handoff state of 2026-12-10. The plan is
 [sequence-sorts-user-typing-plan.md](sequence-sorts-user-typing-plan.md); this file says
 where the work stands and what the slices so far settled. Phase B is built and
-merged; phase C is designed (section 5 of the plan), and its slice C1 is built on
-branch `userseq-sort` (section "The sort `userseq`"). Continue from "Next" at the end.
+merged; phase C is designed (section 5 of the plan), its slice C1 is built on
+branch `userseq-sort` (section "The sort `userseq`") and its slice C2 on branch
+`userseq-user-ops` off it (section "User operations on `userseq`"). Continue from "Next"
+at the end.
 
 This is the compacted note. The record per slice (what was built in which order, the
 gates of every slice, the history of the family restriction on user operations) is in
@@ -29,6 +31,11 @@ the version of 315547c05: `git show 315547c05:claude/sequence-sorts-state.md`.
   run, 6 skips (the Robot tests). The GUI tests were not run: they wait for Arend's
   go-ahead. The second commit was checked with the classes it touches (algebra,
   sequence, display, rule application and compilation tests) and a clean null check.
+- **Slice C2** is on branch `userseq-user-ops` off `userseq-sort` (c33b01bae, Arend's
+  last commit there), not pushed: the slice (18398c904), a merge of `user-value-check`
+  (2c761e5d7, the check of user-operation outcomes, Arend's ruling), the extension of
+  that check to `userseq` results (a0c9f8c60), and this note. Its gates are recorded
+  in its section below.
 - **Gates of the slice B5** (2026-12-09, on 8103fb66a before the merge): suite
   with slow tests, without GUI tests, against the corpus, from a clean build, 1174
   run, no failures, no skips; whole-project null check no errors, 13 warnings, the
@@ -387,8 +394,8 @@ plan says, without declarations (C3) and without user operations on the sort (C2
   `USER`, prefix `userseq:`, error symbol `NaUS` (`Keywords.USERSEQ`, `NAUS`).
   `UserSeqSignature<INT,BOOL,USER,USERSEQ>`, a copy of the others; `Operator.toSort`
   resolves the type variable `USER` by its name, as planned. `Sort.isSystem` is false
-  for it as for `user`. `Sort.toSort(Type)` does not map `UserSeq` to the sort: that
-  would make `UserSeq` tails whole-tail capable, which is C2.
+  for it as for `user`. `Sort.toSort(Type)` did not map `UserSeq` to the sort: that
+  made `UserSeq` tails whole-tail capable, which C2 did.
 - **Algebras.** `UserSeqAlgebra` (default `userseq`, big `buserseq`), one class with a
   flag as `JavaUserAlgebra`, a third subclass of `AbstractSeqAlgebra`; a value is an
   unmodifiable `List` of the user objects (not a `UserSeq`, whose equality looks at
@@ -433,6 +440,77 @@ plan says, without declarations (C3) and without user operations on the sort (C2
   `OperationTest`, `ExpressionTest` adjusted for the fifth sequence sort; the golden of
   `rules/varTypes` shifted again, as foreseen.
 
+## User operations on `userseq` (C2)
+
+Built on 2026-12-10 on branch `userseq-user-ops` off `userseq-sort`, as 5.4 of the plan
+says, with one addition (the fourth point).
+
+- **Any position.** `Sort.toSort(Type)` maps `UserSeq` to `USERSEQ`, which is all the
+  typing needed: a `UserSeq<X>` that is not the last parameter is a parameter of sort
+  `userseq`, a result of that type gives the operator the sort, and a `UserSeq<X>` tail
+  has `getTailSeqSort` = `USERSEQ`, so `takesSort`, `isWholeTail`, the element reading
+  of B3 (`ExprTree.newCallExpr`), the empty sequence in the position of the tail
+  (`reversed([])`) and the help text ("or one userseq-typed expression") come from B3.
+  `Operator` lost its two rejections; the lookup of the element type is
+  `Operator.getUserSeqElementType`, shared by tail, other parameters and result
+  (`getSeqElementTypes` gives it per parameter), and still rejects an untyped `UserSeq`,
+  a type variable and a system sort as element type, now also for a result.
+- **The boundary.** `AlgebraFamily.UserOperation` caches the element types per
+  parameter. `packSeqs` turns the list at a `userseq` parameter into
+  `UserSeq.copyOf(X, list)`, after `packTail`, which does the same for a whole tail:
+  a single tail argument is the whole tail if it is a list that is no user value
+  (`JavaUserAlgebra.isValidValue`). An element of another class than `X` throws, so the
+  outcome is the error value of the result sort, in the default and the big family
+  alike (`invokeBig` converts the arguments with `toJavaValueExact`, which keeps the
+  list). A `UserSeq` result is turned into the list of the family: big through
+  `toValueFromJava` as for any result, default through `unpackSeq`, since the default
+  family used the outcome as it was. Point and term invoke nothing and needed nothing;
+  under term `reversed([p, q])` and `reversed(p, q)` are two terms, as in B3.
+- **Not checked before run time.** The type checker of phase A ignores arguments of
+  sort `userseq` (`UserSignature.getTypeSet` is null for them), so `reversed([b])` for a
+  value `b` of another user type types and yields `NaUS`, while `reversed(b)` is a type
+  error. That is 5.5's "undeclared is safe": declared element types are C3.
+- **Not in the plan: a user interface method without parameters that yields a
+  `UserSeq`** was taken for the declaration of a sequence-valued field (`UserSignature`,
+  the branch of `isUserInterface` with no parameters) and rejected as one ("is a sequence
+  of user values, which is only allowed as an operation parameter"). Since a field
+  cannot be a sequence of user values, it is now an operation of the interface, which a
+  user type implements with a method (fixture `UserGroup`, `UserTypeRoster.members`).
+  The alternative was to keep it an error and say so; the plan said that C2 lifts no
+  rejection of `UserSignature`, which did not foresee this case. For Arend to confirm.
+  A `UserSeq` component of a user type is rejected as before, with the message "only
+  allowed as a parameter or result of a user operation".
+- **Declared classes.** `UserSignature.checkMethod` asks that the element type of a
+  `userseq` parameter or result is among the loaded user classes, as for `user`.
+- **Improper results.** Settled by Arend on 2026-12-10 in the session of C1: the rules
+  and graphs only give rise to proper user values, so the outcome of user code is
+  checked where it comes in. Branch `user-value-check` (2c761e5d7, off `userseq-sort`)
+  has `AlgebraFamily.UserOperation.checkResult`, merged here (d503ac66f; the one
+  conflict was the default case of `invoke`, now `unpackSeq(checkResult(...))`). C2
+  extends it (a0c9f8c60): every element of a returned `UserSeq` has to pass
+  `JavaUserAlgebra.checkValue`, since the element type can be a user interface that a
+  class that is no user type implements, and an element can have a null component;
+  otherwise the outcome is `NaUS`. `UserSeqOpsTest.testImproperResults`.
+- **Tests.** `UserSeqOpsTest` (9: operators, default, wrong elements, improper results,
+  typing, big, point, term, help); the fixture `junit/rules/userSeqUserOps` under `RuleApplicationTest`
+  (`testUserSeqUserOps` for default and big, `testUserSeqUserOpsPointAndTerm`), with its
+  golden, generated by a script like the others (one node per graph; one rule,
+  `wrongElement`, yields an error state, expressed by a result graph holding `NaI`,
+  which does not load); fixture classes `UserOpsUserSeq`, `UserTypeRoster`, `UserGroup`.
+  `SequencePositionTest` (the tail of `countCoeffs` has the sequence sort now),
+  `UserSignatureTest` (`UserOpsSeqErrors` lost the two cases that are legal now and
+  gained three about results and a non-last `UserSeq<String>`; the interface field
+  `polys` of `UserInterfaceSeqErrors` is gone, see the fourth point).
+- **Gates** (2026-12-10, on a0c9f8c60): suite with slow tests, without GUI tests, against the
+  corpus, from a clean build, 1203 run, no failures, no skips; `DeterminismTest` 3,
+  `CacheReconstructionTest` 5, `CrossJvmDeterminismTest` 1 pass; whole-project null
+  check no errors, 13 warnings, the baseline.
+  The yFiles backend was not built: nothing under `gui/` changed. The GUI tests were not
+  run (nor were C1's): they wait for Arend's go-ahead.
+- **Not done.** Control: a user operation with a `userseq` parameter called from a
+  control program was not tried; the control language reaches user operations through
+  the same expressions. Nothing tried in the Simulator.
+
 ## Found on the way, not touched
 
 - An expression over a parameter of a function that is called with a constant fails
@@ -444,12 +522,20 @@ plan says, without declarations (C3) and without user operations on the sort (C2
   The fixture `junit/control/seqArgs` has a top-level variable for that reason.
 
 - The point value of sort `string` has an empty symbol rather than `""`, so a state
-  under point gives `Can't parse name=`. On master as well.
-- `Predicate_convert_valuenode` has no case for sort `user` (an assertion).
-- `JavaUserAlgebra.isValidValue` is true for anything.
-- `TermStringAlgebra.ite` passes only its first argument to `newTerm`.
+  under point gives `Can't parse name=`. On master as well: gh #961, fixed in a session
+  of its own off master.
+- `Predicate_convert_valuenode` has no case for sort `user` (an assertion): gh #962,
+  fixed in a session of its own off master.
 - The Ecore export runs into the assertion in `defaultTypeName` for a `user`
-  attribute.
+  attribute: gh #963, fixed in a session of its own off master.
+- `JavaUserAlgebra.isValidValue` was true for anything, and `TermStringAlgebra.ite`
+  passed only its first argument to `newTerm`: both fixed by Arend on `userseq-sort`
+  (c33b01bae, 95c87452b). The `ite` fix and the removal of the constructor
+  `transform.Model(GrammarModel, AspectGraph)` (c4ea3b89a) are cherry-picked to master.
+- A user operation could return a record with a null component, or (default family)
+  null itself, which c33b01bae's `assert field != null` in `JavaUserAlgebra.toValidTerm`
+  did not allow for. Found in the review of `userseq-sort`; repaired on
+  `user-value-check` (2c761e5d7), merged into `userseq-user-ops`.
 - The error message of `RuleGraphMorphism.varTyping` lists two edge types out of a
   hash set; sorting them would stop the golden of `rules/varTypes` from shifting
   with every new sort.
@@ -477,11 +563,11 @@ grammar needs phase A.
    after Arend took decision 8 (declarations possible, none needed). Slices C1 (the
    sort, undeclared), C2 (user operations), C3 (declared element types), C4
    (documentation). C1 is on `userseq-sort`, off `userseq-design` (Arend's choice),
-   for review. Next is C2, the user operations (5.4): the mapping of `UserSeq` to the
-   sort in `Sort.toSort(Type)`, the two rejections in `Operator`, the packing at the
-   boundary in `AlgebraFamily.UserOperation`. The five points that the design left
-   for Arend (section 5.6 of the plan) are taken as recommended, so nothing of his is
-   open for C2 and C3; decision 2 (release and grammar version) is, and matters for C4.
+   and C2 on `userseq-user-ops` off it, both for review; open with Arend for C2: the
+   interface method without parameters that yields a `UserSeq` (its section), and the
+   GUI tests of C1 and C2. Next is C3, declared element types (5.5), the slice to
+   review for its reasoning. Decision 2 (release and grammar version) is open and
+   matters for C4.
 2. Put to Arend and not answered, not to be asked again: that `let:xs = []` in a
    host graph needs its prefix.
 3. `CHANGES` and the web manual, together with those of phase A. The manual says that
