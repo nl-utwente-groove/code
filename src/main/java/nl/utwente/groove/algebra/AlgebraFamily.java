@@ -406,6 +406,7 @@ public enum AlgebraFamily implements DocumentedEnum {
         UserOperation(Operator op, Impl impl) {
             super(AlgebraFamily.this, op);
             this.impl = impl;
+            this.seqElemTypes = Operator.getSeqElementTypes(impl.executable());
         }
 
         /**
@@ -426,7 +427,7 @@ public enum AlgebraFamily implements DocumentedEnum {
         @AIGenerated("Claude Fable 5.2, 2026-12")
         protected Object invoke(List<Object> args) throws ReflectiveOperationException {
             return switch (AlgebraFamily.this) {
-            case DEFAULT -> invokeJava(args);
+            case DEFAULT -> unpackSeq(invokeJava(args));
             case BIG -> invokeBig(args);
             case POINT -> ((PointAlgebra<?>) getResultAlgebra()).getPointValue();
             case TERM -> TermUserAlgebra.instance.newTerm(getOperator(), args);
@@ -462,6 +463,19 @@ public enum AlgebraFamily implements DocumentedEnum {
             return getResultAlgebra().toValueFromJava(result);
         }
 
+        /**
+         * Converts the outcome of the implementation of this operation into a value
+         * of the default family. This is the outcome itself, except for a sequence of
+         * user values, which user code returns as a {@link UserSeq} and the default family
+         * represents as a list (see {@link UserSeqAlgebra}).
+         */
+        @AIGenerated("Claude Opus 5.5, 2026-12")
+        private Object unpackSeq(Object result) {
+            return result instanceof UserSeq<?> seq
+                ? UserSeqAlgebra.DEFAULT.toValueFromJava(seq)
+                : result;
+        }
+
         /** Invokes the implementation of this operation on the given list of arguments,
          * which are values of the default family.
          * For an operation of a user interface, this is the method of the interface,
@@ -477,6 +491,7 @@ public enum AlgebraFamily implements DocumentedEnum {
             var argsArray = getOperator().hasTail()
                 ? packTail(impl.executable(), args)
                 : args.toArray();
+            packSeqs(argsArray);
             switch (impl.executable()) {
             case Method m:
                 if (Modifier.isStatic(m.getModifiers())) {
@@ -572,10 +587,18 @@ public enum AlgebraFamily implements DocumentedEnum {
             var tail = args.subList(fixed, args.size());
             var parTypes = executable.getParameterTypes();
             var seqType = parTypes[parTypes.length - 1];
-            if (getOperator().getTailSeqSort() != null && tail.size() == 1
-                && seqType.isInstance(tail.get(0))) {
-                // no element of a tail of system values is a sequence
-                return result;
+            if (getOperator().getTailSeqSort() != null && tail.size() == 1) {
+                var arg = tail.get(0);
+                if (seqType.isInstance(arg)) {
+                    // no element of a tail of system values is a sequence
+                    return result;
+                }
+                if (seqType == UserSeq.class && arg instanceof List<?> list
+                    && !JavaUserAlgebra.DEFAULT.isValidValue(arg)) {
+                    // the tail as a whole: a sequence of user values is a list (gh #942)
+                    result[fixed] = toUserSeq(parTypes.length - 1, list);
+                    return result;
+                }
             }
             try {
                 Seq<?> seq;
@@ -604,9 +627,7 @@ public enum AlgebraFamily implements DocumentedEnum {
                     }
                     seq = StringSeq.of(elems);
                 } else {
-                    var elemType = Operator.getTailType(executable);
-                    assert elemType != null; // the operator has a tail
-                    seq = UserSeq.copyOf(elemType, tail);
+                    seq = toUserSeq(parTypes.length - 1, tail);
                 }
                 result[fixed] = seq;
             } catch (ClassCastException exc) {
@@ -616,7 +637,60 @@ public enum AlgebraFamily implements DocumentedEnum {
             return result;
         }
 
+        /**
+         * Converts the arguments for the parameters of the executable of this operation
+         * that are sequences of user values (gh #942), other than a variable argument tail,
+         * from the lists that the default family has for them into {@link UserSeq}s
+         * of the element types of the parameters.
+         * @param argsArray the arguments of the executable, preceded by the receiving
+         * object if there is one; with a variable argument tail, the tail has been
+         * packed already (see {@link #packTail})
+         * @throws IllegalArgumentException if such an argument is not a list, or one
+         * of its elements is not of the element type of the parameter
+         */
+        @AIGenerated("Claude Opus 5.5, 2026-12")
+        private void packSeqs(Object[] argsArray) throws IllegalArgumentException {
+            var op = getOperator();
+            // the number of arguments before those of the parameters: the receiving object
+            int offset = argsArray.length - this.seqElemTypes.length;
+            if (offset < 0) {
+                throw Exceptions.illegalArg("Too few arguments for %s", op);
+            }
+            for (int j = 0; j < this.seqElemTypes.length; j++) {
+                int i = offset + j;
+                // at the position of a tail, the parameter sort is that of the elements
+                if (op.getParamSort(i) == Sort.USERSEQ) {
+                    if (!(argsArray[i] instanceof List<?> list)) {
+                        throw Exceptions
+                            .illegalArg("Argument %s of user operation '%s' is not a sequence",
+                                        argsArray[i], op.getName());
+                    }
+                    argsArray[i] = toUserSeq(j, list);
+                }
+            }
+        }
+
+        /**
+         * Returns the sequence of given user values for a given parameter of the
+         * executable of this operation, which is a {@link UserSeq}.
+         * @param index the position of the parameter in the executable, counting from 0
+         * @param elems the elements of the sequence
+         * @throws IllegalArgumentException if one of the elements is not of the element type
+         * of the parameter
+         */
+        @AIGenerated("Claude Opus 5.5, 2026-12")
+        private UserSeq<?> toUserSeq(int index, List<?> elems) throws IllegalArgumentException {
+            var elemType = this.seqElemTypes[index];
+            assert elemType != null; // the parameter is a sequence
+            return UserSeq.copyOf(elemType, elems);
+        }
+
         /** The implementation of this operation. */
         private final Impl impl;
+        /** The types of the elements of the sequence-typed parameters of the executable
+         * of the implementation, one for each parameter, {@code null} for the others
+         * (see {@link Operator#getSeqElementTypes}).
+         */
+        private final @Nullable Class<?>[] seqElemTypes;
     }
 }

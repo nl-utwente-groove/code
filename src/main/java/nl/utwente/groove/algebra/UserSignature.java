@@ -635,8 +635,10 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
             } else if (!isStatic && implementsInterfaceOp(result, m, implemented)) {
                 // the operation is that of the user interface
             } else if (isUserInterface && !isStatic && m.getParameterCount() == 0
-                && Seq.class.isAssignableFrom(m.getReturnType())) {
-                // the declaration of a sequence-valued field
+                && Seq.class.isAssignableFrom(m.getReturnType())
+                && m.getReturnType() != UserSeq.class) {
+                // the declaration of a sequence-valued field; a sequence of user values
+                // cannot be a field, so an operation yielding one is an operation (gh #942)
                 if (checkSeqField(result, m)) {
                     addSeqAccessors(result, m);
                 }
@@ -664,7 +666,7 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
         var className = field.getDeclaringClass().getCanonicalName();
         if (field.getReturnType() == UserSeq.class) {
             result
-                .addError("Field '%s.%s' is a sequence of user values, which is only allowed as an operation parameter",
+                .addError("Field '%s.%s' is a sequence of user values, which is only allowed as a parameter or result of a user operation",
                           className, field.getName());
             return false;
         } else if (Operator.getSeqElementType(field.getReturnType()) == null) {
@@ -1545,6 +1547,7 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
             var op = new Operator(m);
             boolean isObjectMethod = !Modifier.isStatic(m.getModifiers());
             var tailType = Operator.getTailType(m);
+            var elemTypes = Operator.getSeqElementTypes(m);
             for (int i = 0; i < op.getArity(); i++) {
                 var parType = isObjectMethod
                     ? (i == 0
@@ -1554,15 +1557,29 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
                 if (tailType != null && i == op.getArity() - 1) {
                     // the arguments are the elements of the sequence
                     parType = tailType;
+                } else if (op.getParamSorts().get(i) == Sort.USERSEQ) {
+                    // a sequence of user values in another position (gh #942)
+                    var elemType = elemTypes[isObjectMethod
+                        ? i - 1
+                        : i];
+                    assert elemType != null; // the parameter is a UserSeq
+                    parType = elemType;
                 }
-                if (op.getParamSorts().get(i) == Sort.USER && !userClasses.contains(parType)) {
+                var parSort = op.getParamSorts().get(i);
+                if ((parSort == Sort.USER || parSort == Sort.USERSEQ)
+                    && !userClasses.contains(parType)) {
                     errors
                         .add("User-defined parameter type %s of user operation '%s.%s' not declared in systems properties",
                              parType.getName(), className, m.getName());
                 }
             }
             var returnType = m.getReturnType();
-            if (op.getResultSort() == Sort.USER && !userClasses.contains(returnType)) {
+            if (op.getResultSort() == Sort.USERSEQ) {
+                // the elements of a sequence of user values (gh #942)
+                returnType = Operator.getUserSeqElementType(m.getGenericReturnType());
+            }
+            if ((op.getResultSort() == Sort.USER || op.getResultSort() == Sort.USERSEQ)
+                && !userClasses.contains(returnType)) {
                 errors
                     .add("User-defined return type %s of user operation '%s.%s' not declared in systems properties",
                          returnType.getName(), className, m.getName());

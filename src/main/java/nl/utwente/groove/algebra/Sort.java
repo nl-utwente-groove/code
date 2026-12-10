@@ -41,6 +41,7 @@ import nl.utwente.groove.annotation.ToolTipBody;
 import nl.utwente.groove.annotation.ToolTipHeader;
 import nl.utwente.groove.annotation.ToolTipPars;
 import nl.utwente.groove.annotation.UserInterface;
+import nl.utwente.groove.annotation.UserSeq;
 import nl.utwente.groove.annotation.UserType;
 import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.Exceptions;
@@ -585,6 +586,7 @@ public enum Sort {
     /** Returns the sort for a given Java type.
      * A user type has sort {@link #USER}, and so has a user interface,
      * which is a type for the values of the user types that implement it.
+     * A {@link UserSeq}, of whatever element type, has sort {@link #USERSEQ}.
      * @return the sort for {@code javaType}, or {@code null} if {@code javaType} is not a sort name
      */
     public static @Nullable Sort toSort(Type javaType) {
@@ -628,6 +630,7 @@ public enum Sort {
             case REALSEQ -> RealSeq.class;
             case STRINGSEQ -> StringSeq.class;
             case BOOLSEQ -> BoolSeq.class;
+            case USERSEQ -> UserSeq.class;
             default -> null;
             }, kind);
             var elementSort = kind.getElementSort();

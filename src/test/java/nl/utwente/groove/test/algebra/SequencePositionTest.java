@@ -139,11 +139,11 @@ public class SequencePositionTest {
         assertTrue(pick.takesSort(0, 2, Sort.INTSEQ));
         assertFalse(pick.takesSort(0, 2, Sort.INT));
         assertFalse(pick.isWholeTail(1, 2));
-        // a tail of user values has no sequence sort
+        // a tail of user values has the sort of the sequences of user values (see UserSeqOpsTest)
         var countCoeffs = operator("countCoeffs");
         assertTrue(countCoeffs.hasTail());
-        assertNull(countCoeffs.getTailSeqSort());
-        assertFalse(countCoeffs.isWholeTail(0, 1));
+        assertEquals(Sort.USERSEQ, countCoeffs.getTailSeqSort());
+        assertTrue(countCoeffs.isWholeTail(0, 1));
         assertTrue(countCoeffs.takesSort(0, 1, Sort.USER));
         assertFalse(countCoeffs.takesSort(0, 1, Sort.INTSEQ));
     }

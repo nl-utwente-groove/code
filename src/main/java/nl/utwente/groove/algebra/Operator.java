@@ -62,7 +62,7 @@ public class Operator implements Comparable<Operator> {
         }
         var tailType = getTailType(executable);
         this.tail = tailType != null;
-        // the sort of the last parameter itself, if that is a sequence of a system sort
+        // the sort of the last parameter itself, which is a sequence sort
         this.tailSeqSort = tailType == null
             ? null
             : Sort.toSort(parTypes[parTypes.length - 1]);
@@ -77,10 +77,13 @@ public class Operator implements Comparable<Operator> {
         case Method m -> m.getReturnType();
         case Constructor<?> c -> c.getDeclaringClass();
         };
-        if (Seq.class.isAssignableFrom(returnType) && getSeqElementType(returnType) == null) {
+        if (executable instanceof Method m && returnType == UserSeq.class) {
+            // a sequence of user values (gh #942); this checks its element type
+            getUserSeqElementType(m.getGenericReturnType());
+        } else if (Seq.class.isAssignableFrom(returnType)
+            && getSeqElementType(returnType) == null) {
             throw Exceptions
-                .illegalArg("Return type %s is not a sequence of values of a system sort",
-                            returnType.getSimpleName());
+                .illegalArg("Return type %s has no known element type", returnType.getSimpleName());
         }
         if (executable instanceof Method && Collection.class.isAssignableFrom(returnType)) {
             throw Exceptions
@@ -160,64 +163,86 @@ public class Operator implements Comparable<Operator> {
      * corresponding Java type (for instance {@code int} for {@link IntSeq});
      * for a {@link UserSeq} it is the type argument, which is a user type or
      * a user interface (the raw one, if it is generic).
-     * A parameter other than the last that is of a sequence type of a system sort
-     * is no tail: it is an ordinary parameter of the corresponding sequence sort (gh #942).
-     * @throws IllegalArgumentException if a parameter other than the last is of a sequence type
-     * that is not one of a system sort, such as a {@link UserSeq},
-     * or if the last parameter is a sequence type without a known element type,
-     * or a {@link UserSeq} of a system sort
+     * A parameter other than the last that is of a sequence type is no tail:
+     * it is an ordinary parameter of the corresponding sequence sort (gh #942),
+     * {@link Sort#USERSEQ} for a {@link UserSeq}.
+     * @throws IllegalArgumentException if a parameter is a sequence type without
+     * a known element type, or a {@link UserSeq} of a system sort
      * @see #hasTail()
      */
     @AIGenerated("Claude Fable 5.2, 2026-11")
     static @Nullable Class<?> getTailType(Executable executable) throws IllegalArgumentException {
+        var elemTypes = getSeqElementTypes(executable);
+        int last = elemTypes.length - 1;
+        return last < 0
+            ? null
+            : elemTypes[last];
+    }
+
+    /**
+     * Returns the types of the elements of the sequence-typed parameters of a
+     * user-defined constructor or method, one for each parameter: for the sequence types of
+     * the system sorts the corresponding Java type (for instance {@code int} for {@link IntSeq}),
+     * for a {@link UserSeq} its type argument (see {@link #getUserSeqElementType}),
+     * and {@code null} for a parameter that is not of a sequence type.
+     * @throws IllegalArgumentException if a parameter is a sequence type without
+     * a known element type, or a {@link UserSeq} of a system sort
+     * @see #getTailType(Executable)
+     */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    static @Nullable Class<?>[] getSeqElementTypes(Executable executable) throws IllegalArgumentException {
         Class<?>[] parTypes = executable.getParameterTypes();
-        int last = parTypes.length - 1;
-        for (int i = 0; i < last; i++) {
-            if (Seq.class.isAssignableFrom(parTypes[i])
-                && getSeqElementType(parTypes[i]) == null) {
-                throw Exceptions
-                    .illegalArg("Sequence type %s is only allowed for the last parameter",
-                                parTypes[i].getSimpleName());
-            }
-        }
-        if (last < 0) {
-            return null;
-        }
-        Class<?> lastType = parTypes[last];
-        var elementType = getSeqElementType(lastType);
-        if (elementType != null) {
-            return elementType;
-        } else if (lastType == UserSeq.class) {
-            // the generic types can only fall short of the parameters for constructors
-            // of inner classes, which do not occur here
-            Type[] genTypes = executable.getGenericParameterTypes();
-            if (genTypes.length == parTypes.length
-                && genTypes[last] instanceof ParameterizedType parType) {
-                Type argType = parType.getActualTypeArguments()[0];
-                if (argType instanceof ParameterizedType genArgType) {
-                    // a generic user interface, of which only the raw type matters
-                    argType = genArgType.getRawType();
-                }
-                if (argType instanceof Class<?> result) {
-                    var sort = Sort.toSort(result);
-                    if (sort != null && sort != Sort.USER) {
-                        // the system sorts have sequence types of their own
-                        throw Exceptions
-                            .illegalArg("Sequence type %s is for user values, not for elements of type %s",
-                                        lastType.getSimpleName(), result.getSimpleName());
-                    }
-                    return result;
+        // the generic types can only fall short of the parameters for constructors
+        // of inner classes, which do not occur here
+        Type[] genTypes = executable.getGenericParameterTypes();
+        var result = new @Nullable Class<?>[parTypes.length];
+        for (int i = 0; i < parTypes.length; i++) {
+            var parType = parTypes[i];
+            if (parType == UserSeq.class) {
+                result[i] = getUserSeqElementType(genTypes.length == parTypes.length
+                    ? genTypes[i]
+                    : parType);
+            } else if (Seq.class.isAssignableFrom(parType)) {
+                result[i] = getSeqElementType(parType);
+                if (result[i] == null) {
+                    throw Exceptions
+                        .illegalArg("Sequence type %s has no known element type",
+                                    parType.getSimpleName());
                 }
             }
-            throw Exceptions
-                .illegalArg("Sequence type %s does not specify the type of its elements",
-                            lastType.getSimpleName());
-        } else if (Seq.class.isAssignableFrom(lastType)) {
-            throw Exceptions
-                .illegalArg("Sequence type %s has no known element type", lastType.getSimpleName());
-        } else {
-            return null;
         }
+        return result;
+    }
+
+    /**
+     * Returns the type of the elements of a {@link UserSeq} type, being the type argument,
+     * which is a user type or a user interface (the raw one, if it is generic).
+     * @param type the generic type of a parameter or a result that is a {@link UserSeq}
+     * @throws IllegalArgumentException if the type does not specify the type of its elements,
+     * or specifies a type of a system sort
+     */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    static Class<?> getUserSeqElementType(Type type) throws IllegalArgumentException {
+        if (type instanceof ParameterizedType parType) {
+            Type argType = parType.getActualTypeArguments()[0];
+            if (argType instanceof ParameterizedType genArgType) {
+                // a generic user interface, of which only the raw type matters
+                argType = genArgType.getRawType();
+            }
+            if (argType instanceof Class<?> result) {
+                var sort = Sort.toSort(result);
+                if (sort != null && sort != Sort.USER) {
+                    // the system sorts have sequence types of their own
+                    throw Exceptions
+                        .illegalArg("Sequence type %s is for user values, not for elements of type %s",
+                                    UserSeq.class.getSimpleName(), result.getSimpleName());
+                }
+                return result;
+            }
+        }
+        throw Exceptions
+            .illegalArg("Sequence type %s does not specify the type of its elements",
+                        UserSeq.class.getSimpleName());
     }
 
     /**

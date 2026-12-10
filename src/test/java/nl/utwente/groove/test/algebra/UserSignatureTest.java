@@ -473,11 +473,10 @@ public class UserSignatureTest {
         load("UserTitled");
         checkMessages(List.of(named, titled),
                       "Duplicate user operation 'name' in '%s' and '%s'".formatted(named, titled));
-        // sequence-valued fields of an interface that are not sequences of a system sort
+        // a sequence-valued field of an interface that is not a sequence of a system sort;
+        // a sequence of user values would be an operation (gh #942)
         var seqErrors = PACKAGE_NAME.extend("UserInterfaceSeqErrors");
         checkMessages(List.of(seqErrors),
-                      "Field '%s.polys' is a sequence of user values, which is only allowed as an operation parameter"
-                          .formatted(seqErrors),
                       "Type of field '%s.raw' is not a sequence of a system sort"
                           .formatted(seqErrors));
         // a non-static operation of an interface that is not a user interface
@@ -628,9 +627,10 @@ public class UserSignatureTest {
     }
 
     /** Tests that a sequence type is rejected where it is not allowed: a sequence of
-     * a system sort is allowed in any position (gh #942), a sequence of user values only
-     * as the last parameter of an operation, and a sequence type without a known element
-     * type nowhere.
+     * a system sort is allowed in any position (gh #942), and so is a sequence of user values
+     * in an operation, but not as a field of a user type; a sequence type without a known
+     * element type, or a sequence of user values with a system sort as element type, is
+     * allowed nowhere.
      */
     @Test
     @AIGenerated("Claude Fable 5.2, 2026-11")
@@ -641,12 +641,22 @@ public class UserSignatureTest {
         checkErrors("UserTypeUserSeq", ".polys' is a sequence of user values",
                     "User operation 'size' in 'nl.utwente.groove.test.algebra.user.UserTypeUserSeq' hides");
         checkErrors("UserOpsSeqErrors",
-                    "notLast': Sequence type UserSeq is only allowed for the last parameter",
-                    "result': Return type UserSeq is not a sequence of values of a system sort",
-                    "rawResult': Return type Seq is not a sequence of values of a system sort",
+                    "stringsResult': Sequence type UserSeq is for user values, not for elements of type String",
+                    "untypedResult': Sequence type UserSeq does not specify the type of its elements",
+                    "stringsFirst': Sequence type UserSeq is for user values, not for elements of type String",
+                    "rawResult': Return type Seq has no known element type",
                     "untyped': Sequence type UserSeq does not specify the type of its elements",
                     "generic': Sequence type UserSeq does not specify the type of its elements",
                     "strings': Sequence type UserSeq is for user values, not for elements of type String");
+        // the element types of sequences of user values have to be loaded as well
+        checkErrors("UserOpsUserSeq",
+                    "parameter type nl.utwente.groove.test.algebra.user.UserTypePoly of user operation 'nl.utwente.groove.test.algebra.user.UserOpsUserSeq.coeffCountAt'",
+                    "parameter type nl.utwente.groove.test.algebra.user.UserTypePoly of user operation 'nl.utwente.groove.test.algebra.user.UserOpsUserSeq.reversed'",
+                    // one message for both parameters
+                    "parameter type nl.utwente.groove.test.algebra.user.UserNamed of user operation 'nl.utwente.groove.test.algebra.user.UserOpsUserSeq.extend'",
+                    "return type nl.utwente.groove.test.algebra.user.UserTypePoly of user operation 'nl.utwente.groove.test.algebra.user.UserOpsUserSeq.polys'",
+                    "return type nl.utwente.groove.test.algebra.user.UserTypePoly of user operation 'nl.utwente.groove.test.algebra.user.UserOpsUserSeq.reversed'",
+                    "return type nl.utwente.groove.test.algebra.user.UserNamed of user operation 'nl.utwente.groove.test.algebra.user.UserOpsUserSeq.extend'");
     }
 
     /** Tests the operators of a sequence-valued field of a user type: the one of the
