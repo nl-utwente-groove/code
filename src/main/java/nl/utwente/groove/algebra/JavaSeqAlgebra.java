@@ -18,6 +18,8 @@ package nl.utwente.groove.algebra;
 
 import java.util.List;
 
+import org.eclipse.jdt.annotation.NonNullByDefault;
+
 import nl.utwente.groove.annotation.BoolSeq;
 import nl.utwente.groove.annotation.IntSeq;
 import nl.utwente.groove.annotation.RealSeq;
@@ -37,6 +39,7 @@ import nl.utwente.groove.util.Exceptions;
  * @version $Revision$
  */
 @AIGenerated("Claude Fable 5.2, 2026-12")
+@NonNullByDefault
 public final class JavaSeqAlgebra<SEQ extends Seq<ELEM>,ELEM>
     extends AbstractSeqAlgebra<SEQ,ELEM,Integer> {
     /**

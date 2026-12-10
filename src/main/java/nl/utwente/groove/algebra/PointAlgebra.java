@@ -16,7 +16,10 @@
  */
 package nl.utwente.groove.algebra;
 
+import org.eclipse.jdt.annotation.NonNullByDefault;
+
 /** Special algebra that guarantees the existence of a single value. */
+@NonNullByDefault
 public interface PointAlgebra<T> extends Algebra<T> {
     /** Returns the single value of the algebra. */
     public T getPointValue();

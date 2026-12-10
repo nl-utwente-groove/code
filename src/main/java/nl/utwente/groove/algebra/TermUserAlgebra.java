@@ -19,6 +19,8 @@ package nl.utwente.groove.algebra;
 import java.util.List;
 import java.util.stream.Collectors;
 
+import org.eclipse.jdt.annotation.NonNullByDefault;
+
 import nl.utwente.groove.algebra.syntax.Expression;
 import nl.utwente.groove.util.AIGenerated;
 
@@ -32,6 +34,7 @@ import nl.utwente.groove.util.AIGenerated;
  * @version $Revision$
  */
 @AIGenerated("Claude Fable 5.2, 2026-12")
+@NonNullByDefault
 public final class TermUserAlgebra extends UserAlgebra<Expression> {
     /** Private constructor for the singleton instance. */
     private TermUserAlgebra() {

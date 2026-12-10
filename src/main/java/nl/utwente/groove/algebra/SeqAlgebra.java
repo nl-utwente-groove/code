@@ -19,6 +19,9 @@ package nl.utwente.groove.algebra;
 import java.util.List;
 import java.util.Set;
 
+import org.eclipse.jdt.annotation.NonNullByDefault;
+import org.eclipse.jdt.annotation.Nullable;
+
 import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.Exceptions;
 
@@ -39,6 +42,7 @@ import nl.utwente.groove.util.Exceptions;
  * @version $Revision$
  */
 @AIGenerated("Claude Fable 5.2, 2026-12")
+@NonNullByDefault
 public abstract sealed class SeqAlgebra<SEQ,ELEM,INT,BOOL>
     implements GSignature<SEQ,ELEM,INT,Void,BOOL,Void>, Algebra<SEQ>
     permits AbstractSeqAlgebra, PointSeqAlgebra, TermSeqAlgebra {
@@ -131,7 +135,7 @@ public abstract sealed class SeqAlgebra<SEQ,ELEM,INT,BOOL>
     }
 
     /** The algebra of the elements, once it has been looked up. */
-    private Algebra<?> elementAlgebra;
+    private @Nullable Algebra<?> elementAlgebra;
 
     @Override
     public String toString() {

@@ -16,11 +16,14 @@
  */
 package nl.utwente.groove.algebra;
 
+import org.eclipse.jdt.annotation.NonNullByDefault;
+
 import nl.utwente.groove.util.Exceptions;
 
 /** Abstract superclass of all boolean algebras.
  * <Bool> Representation type for boolean values
  */
+@NonNullByDefault
 public abstract sealed class BoolAlgebra<BOOL> extends BoolSignature<BOOL> implements Algebra<BOOL>
     permits AbstractBoolAlgebra, PointBoolAlgebra, TermBoolAlgebra {
     /*

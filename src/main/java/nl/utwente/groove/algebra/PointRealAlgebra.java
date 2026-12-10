@@ -18,6 +18,8 @@ package nl.utwente.groove.algebra;
 
 import java.util.List;
 
+import org.eclipse.jdt.annotation.NonNullByDefault;
+
 import nl.utwente.groove.algebra.syntax.Expression;
 
 /**
@@ -26,6 +28,7 @@ import nl.utwente.groove.algebra.syntax.Expression;
  * @author Arend Rensink
  * @version $Revision$
  */
+@NonNullByDefault
 public final class PointRealAlgebra extends RealAlgebra<Integer,Double,Boolean,String>
     implements PointAlgebra<Double> {
     /** Private constructor for the singleton instance. */

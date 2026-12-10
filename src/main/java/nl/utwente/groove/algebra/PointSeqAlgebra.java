@@ -18,6 +18,8 @@ package nl.utwente.groove.algebra;
 
 import java.util.List;
 
+import org.eclipse.jdt.annotation.NonNullByDefault;
+
 import nl.utwente.groove.algebra.syntax.Expression;
 import nl.utwente.groove.annotation.BoolSeq;
 import nl.utwente.groove.annotation.IntSeq;
@@ -35,6 +37,7 @@ import nl.utwente.groove.util.AIGenerated;
  * @version $Revision$
  */
 @AIGenerated("Claude Fable 5.2, 2026-12")
+@NonNullByDefault
 public final class PointSeqAlgebra<SEQ>
     extends SeqAlgebra<SEQ,Object,Integer,Boolean> implements PointAlgebra<SEQ> {
     /**

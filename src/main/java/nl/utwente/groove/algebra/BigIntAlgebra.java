@@ -21,6 +21,7 @@ import java.math.BigInteger;
 import java.util.List;
 import java.util.Set;
 
+import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
 
 import nl.utwente.groove.algebra.syntax.Expression;
@@ -32,6 +33,7 @@ import nl.utwente.groove.util.Exceptions;
  * @author Arend Rensink
  * @version $Revision$
  */
+@NonNullByDefault
 public final class BigIntAlgebra extends IntAlgebra<BigInteger,BigDecimal,Boolean,String> {
     /** Private constructor for the singleton instance. */
     private BigIntAlgebra() {

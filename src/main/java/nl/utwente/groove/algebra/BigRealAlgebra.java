@@ -20,6 +20,8 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.List;
 
+import org.eclipse.jdt.annotation.NonNullByDefault;
+
 import nl.utwente.groove.algebra.syntax.Expression;
 import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.Exceptions;
@@ -30,6 +32,7 @@ import nl.utwente.groove.util.Exceptions;
  * @author Arend Rensink
  * @version $Revision$
  */
+@NonNullByDefault
 public final class BigRealAlgebra extends RealAlgebra<BigInteger,BigDecimal,Boolean,String> {
     /** Private constructor for the singleton instance. */
     private BigRealAlgebra() {

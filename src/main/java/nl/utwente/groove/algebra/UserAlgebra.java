@@ -19,6 +19,7 @@ package nl.utwente.groove.algebra;
 import java.util.ArrayList;
 import java.util.stream.Collectors;
 
+import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
 
 import nl.utwente.groove.annotation.UserDisplay;
@@ -44,6 +45,7 @@ import nl.utwente.groove.util.AIGenerated;
  * @version $Revision$
  */
 @AIGenerated("Claude Fable 5.2, 2026-12")
+@NonNullByDefault
 public sealed abstract class UserAlgebra<T> extends UserSignature implements Algebra<T>
     permits JavaUserAlgebra, PointUserAlgebra, TermUserAlgebra {
     @Override

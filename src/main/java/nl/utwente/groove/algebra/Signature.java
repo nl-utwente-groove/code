@@ -16,6 +16,8 @@
  */
 package nl.utwente.groove.algebra;
 
+import org.eclipse.jdt.annotation.NonNullByDefault;
+
 /**
  * General interface for attribute data signatures. All data signatures should
  * be abstract classes implementing this, and in addition adhere to the
@@ -34,6 +36,7 @@ package nl.utwente.groove.algebra;
  * @author Arend Rensink
  * @version $Revision$
  */
+@NonNullByDefault
 public interface Signature {
 
     /** Returns the primary sort of this signature. */
