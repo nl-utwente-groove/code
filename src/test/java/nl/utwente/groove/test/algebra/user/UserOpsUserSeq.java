@@ -61,6 +61,14 @@ public class UserOpsUserSeq {
         return UserSeq.copyOf(UserTypePoly.class, result);
     }
 
+    /** Returns a sequence of a named value that is not of a user type, which the
+     * sequence allows, since its element type is a user interface. */
+    @UserOperation
+    static public UserSeq<UserNamed> stranger() {
+        UserNamed stranger = () -> "stranger";
+        return UserSeq.of(UserNamed.class, stranger);
+    }
+
     /** Returns a sequence of named values extended by any number of further ones. */
     @UserOperation
     static public UserSeq<UserNamed> extend(UserSeq<UserNamed> named, UserSeq<UserNamed> more) {

@@ -656,7 +656,8 @@ public class UserSignatureTest {
                     "parameter type nl.utwente.groove.test.algebra.user.UserNamed of user operation 'nl.utwente.groove.test.algebra.user.UserOpsUserSeq.extend'",
                     "return type nl.utwente.groove.test.algebra.user.UserTypePoly of user operation 'nl.utwente.groove.test.algebra.user.UserOpsUserSeq.polys'",
                     "return type nl.utwente.groove.test.algebra.user.UserTypePoly of user operation 'nl.utwente.groove.test.algebra.user.UserOpsUserSeq.reversed'",
-                    "return type nl.utwente.groove.test.algebra.user.UserNamed of user operation 'nl.utwente.groove.test.algebra.user.UserOpsUserSeq.extend'");
+                    "return type nl.utwente.groove.test.algebra.user.UserNamed of user operation 'nl.utwente.groove.test.algebra.user.UserOpsUserSeq.extend'",
+                    "return type nl.utwente.groove.test.algebra.user.UserNamed of user operation 'nl.utwente.groove.test.algebra.user.UserOpsUserSeq.stranger'");
     }
 
     /** Tests the operators of a sequence-valued field of a user type: the one of the

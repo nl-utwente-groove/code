@@ -19,6 +19,7 @@ package nl.utwente.groove.test.algebra.user;
 import org.eclipse.jdt.annotation.Nullable;
 
 import nl.utwente.groove.annotation.UserOperation;
+import nl.utwente.groove.annotation.UserSeq;
 import nl.utwente.groove.annotation.UserType;
 import nl.utwente.groove.util.AIGenerated;
 
@@ -41,6 +42,12 @@ public record UserTypeChecked(@Nullable String text) {
     @UserOperation
     public UserTypeChecked nullComponent() {
         return new UserTypeChecked(null);
+    }
+
+    /** Returns a sequence of this value and one with a {@code null} component (gh #942). */
+    @UserOperation
+    public UserSeq<UserTypeChecked> withNullComponent() {
+        return UserSeq.of(UserTypeChecked.class, this, new UserTypeChecked(null));
     }
 
     /** Returns {@code null} rather than a string. */

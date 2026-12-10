@@ -70,7 +70,8 @@ public class UserSeqOpsTest {
         UserSignature
             .setUserClass(Stream
                 .of("UserTypePoly", "UserTypeIntBool", "UserNamed", "UserGroup", "UserTypeRoster",
-                    "UserOpsUserSeq", "UserOpsInterfaceSeq", "UserContainer", "UserTypeStack")
+                    "UserOpsUserSeq", "UserOpsInterfaceSeq", "UserContainer", "UserTypeStack",
+                    "UserTypeChecked")
                 .map(PACKAGE_NAME::extend)
                 .toList());
     }
@@ -182,6 +183,21 @@ public class UserSeqOpsTest {
         assertInstanceOf(ErrorValue.class, value(family, "coeffCountAt([" + P + "], 1)"));
         // listed elements are checked by the typing, a whole sequence is not
         assertThrows(FormatException.class, () -> value(family, "reversed(" + intBool + ")"));
+    }
+
+    /**
+     * A sequence of user values that user code returns is checked in the families that
+     * invoke it: an element that is not of a user type, or that has a {@code null}
+     * component, makes the outcome an error value.
+     */
+    @Test
+    public void testImproperResults() throws FormatException {
+        for (var family : List.of(AlgebraFamily.DEFAULT, AlgebraFamily.BIG)) {
+            assertInstanceOf(ErrorValue.class, value(family, "stranger()"), family.getName());
+            assertInstanceOf(ErrorValue.class,
+                             value(family, "withNullComponent(UserTypeChecked(\"a\"))"),
+                             family.getName());
+        }
     }
 
     /** The element reading of the single argument of a tail wins, and the sorts decide. */

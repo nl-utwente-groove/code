@@ -463,7 +463,8 @@ public enum AlgebraFamily implements DocumentedEnum {
         /**
          * Checks the outcome of the implementation of this operation, which is user code:
          * it may not be {@code null}, and a user value must be a proper one
-         * (see {@link JavaUserAlgebra#checkValue(Object)}).
+         * (see {@link JavaUserAlgebra#checkValue(Object)}), as must every element of
+         * a sequence of user values (gh #942).
          * @return the outcome, if it passes the check
          * @throws IllegalArgumentException if the outcome does not pass the check,
          * which makes the outcome of the operation an error value
@@ -476,6 +477,18 @@ public enum AlgebraFamily implements DocumentedEnum {
             }
             if (getOperator().getResultSort() == Sort.USER) {
                 JavaUserAlgebra.DEFAULT.checkValue(result);
+            } else if (getOperator().getResultSort() == Sort.USERSEQ) {
+                // a UserSeq has no null elements, and elements of its element type;
+                // that is a user type or a user interface, which classes can implement
+                // that are no user types
+                if (!(result instanceof UserSeq<?> seq)) {
+                    throw Exceptions
+                        .illegalArg("User operation '%s' returned %s, which is not a sequence of user values",
+                                    getOperator().getName(), result);
+                }
+                for (int i = 0; i < seq.size(); i++) {
+                    JavaUserAlgebra.DEFAULT.checkValue(seq.get(i));
+                }
             }
             return result;
         }
