@@ -18,6 +18,9 @@ package nl.utwente.groove.algebra;
 
 import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
+import java.util.List;
+
+import org.eclipse.jdt.annotation.Nullable;
 
 import nl.utwente.groove.algebra.syntax.CallExpr;
 import nl.utwente.groove.algebra.syntax.Expression;
@@ -86,6 +89,7 @@ public final class JavaUserAlgebra extends UserAlgebra<Object> {
         for (int i = 0; i < rc.length; i++) {
             try {
                 var field = rc[i].getAccessor().invoke(value);
+                // user values from user code are checked when they come in (see #checkValue)
                 assert field != null;
                 // the components are Java values, whatever the family of this algebra
                 var algebra = AlgebraFamily.DEFAULT.getAlgebra(op.getParamSorts().get(i));
@@ -103,6 +107,58 @@ public final class JavaUserAlgebra extends UserAlgebra<Object> {
             }
         }
         return new CallExpr(op, args.toArray(new Expression[0]));
+    }
+
+    /**
+     * Checks that a value returned by user code is a proper user value: an instance of
+     * a user type of which every component is a valid value of its sort in the default
+     * family, as for the values that the rules and graphs give rise to. User code can
+     * break this, for instance by returning a record with a {@code null} component;
+     * the rest of GROOVE relies on it (see {@link #toValidTerm(Object)}).
+     * The components are taken as {@link #toValidTerm(Object)} takes them.
+     * @throws IllegalArgumentException if the value is not a proper user value
+     */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    public void checkValue(Object value) throws IllegalArgumentException {
+        Class<?> claz = value.getClass();
+        if (!isValidValue(value)) {
+            throw Exceptions
+                .illegalArg("Value '%s' of class %s is not an instance of a user type", value,
+                            claz.getName());
+        }
+        var op = UserSignature.getOperators().get(claz.getSimpleName());
+        assert op != null; // every user type has a constructor operator of the same name
+        var rc = claz.getRecordComponents();
+        assert rc != null : "User type '%s' is not a record".formatted(claz);
+        for (int i = 0; i < rc.length; i++) {
+            Object field;
+            try {
+                field = rc[i].getAccessor().invoke(value);
+            } catch (IllegalAccessException exc) {
+                throw Exceptions.unreachable();
+            } catch (InvocationTargetException exc) {
+                throw Exceptions
+                    .illegalArg("Accessor of component '%s' of %s failed: %s", rc[i].getName(),
+                                claz.getSimpleName(), exc.getCause());
+            }
+            List<@Nullable Object> elems = new ArrayList<>();
+            if (field instanceof Seq<?> seq && i == rc.length - 1) {
+                for (int j = 0; j < seq.size(); j++) {
+                    elems.add(seq.value(j));
+                }
+            } else {
+                elems.add(field);
+            }
+            var algebra = AlgebraFamily.DEFAULT.getAlgebra(op.getParamSorts().get(i));
+            for (var elem : elems) {
+                if (elem == null || !algebra.isValidValue(elem)) {
+                    throw Exceptions
+                        .illegalArg("Component '%s' of %s has %s, which is not a %s value",
+                                    rc[i].getName(), claz.getSimpleName(), elem,
+                                    algebra.getSort());
+                }
+            }
+        }
     }
 
     /**
