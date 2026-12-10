@@ -23,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigDecimal;
@@ -51,6 +52,7 @@ import nl.utwente.groove.algebra.ValueSeq;
 import nl.utwente.groove.algebra.syntax.CallExpr;
 import nl.utwente.groove.algebra.syntax.Expression;
 import nl.utwente.groove.annotation.IntSeq;
+import nl.utwente.groove.test.algebra.user.UserTypeChecked;
 import nl.utwente.groove.test.algebra.user.UserTypeIntBool;
 import nl.utwente.groove.test.algebra.user.UserTypePoly;
 import nl.utwente.groove.test.algebra.user.UserTypeSeqPair;
@@ -300,6 +302,25 @@ public class UserFamilyTest {
         }
         // as a value it is of no user type, so that no declared type is checked against it
         assertNull(UserSignature.getValueSet(constant));
+    }
+
+    /**
+     * The outcome of a user operation is checked in the families that invoke it: a
+     * {@code null} outcome, or a user value with a {@code null} component, is an error value.
+     */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    @Test
+    public void testImproperResults() throws FormatException {
+        UserSignature.setUserClass(List.of(PACKAGE_NAME.extend("UserTypeChecked")));
+        var checked = "UserTypeChecked(\"a\")";
+        for (var family : List.of(AlgebraFamily.DEFAULT, AlgebraFamily.BIG)) {
+            assertEquals(new UserTypeChecked("a"), value(family, "sameChecked(" + checked + ")"));
+            checkError(family, Sort.USER, "nullComponent(" + checked + ")");
+            checkError(family, Sort.STRING, "nullString(" + checked + ")");
+        }
+        var exc = assertThrows(IllegalArgumentException.class,
+                               () -> JavaUserAlgebra.DEFAULT.checkValue("a"));
+        assertTrue(String.valueOf(exc.getMessage()).contains("not an instance of a user type"));
     }
 
     /** Tests that an expression has the error value of a given sort under a given family. */

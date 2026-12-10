@@ -413,7 +413,8 @@ public enum AlgebraFamily implements DocumentedEnum {
          * Applies this operation to the given list of arguments, in the way of the
          * algebra family:
          * <ul>
-         * <li>the default family invokes the implementation (see {@link #invokeJava});
+         * <li>the default family invokes the implementation (see {@link #invokeJava}),
+         * and checks its outcome (see {@link #checkResult});
          * <li>the big family does so on the Java values of the arguments, and converts
          * the outcome back. An argument that is out of the range of its Java type makes
          * the outcome an error value (see {@link Algebra#toJavaValueExact});
@@ -427,7 +428,7 @@ public enum AlgebraFamily implements DocumentedEnum {
         @AIGenerated("Claude Fable 5.2, 2026-12")
         protected Object invoke(List<Object> args) throws ReflectiveOperationException {
             return switch (AlgebraFamily.this) {
-            case DEFAULT -> unpackSeq(invokeJava(args));
+            case DEFAULT -> unpackSeq(checkResult(invokeJava(args)));
             case BIG -> invokeBig(args);
             case POINT -> ((PointAlgebra<?>) getResultAlgebra()).getPointValue();
             case TERM -> TermUserAlgebra.instance.newTerm(getOperator(), args);
@@ -439,7 +440,7 @@ public enum AlgebraFamily implements DocumentedEnum {
          * list of arguments, which are values of the big family, and converts the
          * outcome to a value of that family.
          * @throws IllegalArgumentException if an argument is out of the range of its
-         * Java type, or the implementation returns {@code null};
+         * Java type, or the outcome does not pass {@link #checkResult};
          * either makes the outcome of the operation an error value
          */
         @AIGenerated("Claude Fable 5.2, 2026-12")
@@ -456,11 +457,27 @@ public enum AlgebraFamily implements DocumentedEnum {
                 }
                 javaArgs.add(algebra.toJavaValueExact(args.get(i)));
             }
-            var result = invokeJava(javaArgs);
+            return getResultAlgebra().toValueFromJava(checkResult(invokeJava(javaArgs)));
+        }
+
+        /**
+         * Checks the outcome of the implementation of this operation, which is user code:
+         * it may not be {@code null}, and a user value must be a proper one
+         * (see {@link JavaUserAlgebra#checkValue(Object)}).
+         * @return the outcome, if it passes the check
+         * @throws IllegalArgumentException if the outcome does not pass the check,
+         * which makes the outcome of the operation an error value
+         */
+        @AIGenerated("Claude Opus 5.5, 2026-12")
+        private Object checkResult(@Nullable Object result) throws IllegalArgumentException {
             if (result == null) {
-                throw Exceptions.illegalArg("User operation '%s' returned null", op.getName());
+                throw Exceptions
+                    .illegalArg("User operation '%s' returned null", getOperator().getName());
             }
-            return getResultAlgebra().toValueFromJava(result);
+            if (getOperator().getResultSort() == Sort.USER) {
+                JavaUserAlgebra.DEFAULT.checkValue(result);
+            }
+            return result;
         }
 
         /**
