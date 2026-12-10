@@ -16,6 +16,8 @@
  */
 package nl.utwente.groove.algebra;
 
+import org.eclipse.jdt.annotation.NonNullByDefault;
+
 import nl.utwente.groove.algebra.syntax.Expression;
 import nl.utwente.groove.util.AIGenerated;
 
@@ -25,6 +27,7 @@ import nl.utwente.groove.util.AIGenerated;
  * @author Arend Rensink
  * @version $Revision$
  */
+@NonNullByDefault
 public interface Algebra<T> extends Signature {
     /** Tests if a given object is a value of this algebra (i.e., either a correct value
      * or an error value).

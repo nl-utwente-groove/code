@@ -53,7 +53,8 @@ public final class JavaUserAlgebra extends UserAlgebra<Object> {
 
     @Override
     public boolean isValidValue(Object value) {
-        return true;
+        Class<?> claz = value.getClass();
+        return claz.getAnnotation(UserType.class) != null;
     }
 
     /**
@@ -85,6 +86,7 @@ public final class JavaUserAlgebra extends UserAlgebra<Object> {
         for (int i = 0; i < rc.length; i++) {
             try {
                 var field = rc[i].getAccessor().invoke(value);
+                assert field != null;
                 // the components are Java values, whatever the family of this algebra
                 var algebra = AlgebraFamily.DEFAULT.getAlgebra(op.getParamSorts().get(i));
                 if (field instanceof Seq<?> seq && i == rc.length - 1) {
