@@ -12,6 +12,9 @@ Release 8.0.1, unreleased
 - gh #952 (first step): the Simulator checks at start-up, at most once a week,
   whether a newer release exists, and offers to open its release page;
   Help > Check for Updates checks at once, and the check can be switched off
+- gh #952 (second step): a Windows installation made by the installer can
+  install a newer release from the update dialog: Install Now downloads the
+  installer, verifies its SHA-256, closes GROOVE and starts the installation
 - Resolved gh #917: File > Restart quits the Simulator and starts it again,
   reopening the grammar; the dialog after a change of graph backend offers it
 
