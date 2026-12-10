@@ -34,8 +34,10 @@ the version of 315547c05: `git show 315547c05:claude/sequence-sorts-state.md`.
 - **Slice C2** is on branch `userseq-user-ops` off `userseq-sort` (c33b01bae, Arend's
   last commit there), not pushed: the slice (18398c904), a merge of `user-value-check`
   (2c761e5d7, the check of user-operation outcomes, Arend's ruling), the extension of
-  that check to `userseq` results (a0c9f8c60), and this note. Its gates are recorded
-  in its section below.
+  that check to `userseq` results (a0c9f8c60), this note, and a merge of
+  `userseq-sort` at d9ab8140d (dd62fe9a5; Arend's `@NonNullByDefault` over the algebra
+  and signature hierarchy, no conflict, no null-check fallout in C2 code). Its gates are
+  recorded in its section below.
 - **Gates of the slice B5** (2026-12-09, on 8103fb66a before the merge): suite
   with slow tests, without GUI tests, against the corpus, from a clean build, 1174
   run, no failures, no skips; whole-project null check no errors, 13 warnings, the
@@ -504,7 +506,10 @@ says, with one addition (the fourth point).
 - **Gates** (2026-12-10, on a0c9f8c60): suite with slow tests, without GUI tests, against the
   corpus, from a clean build, 1203 run, no failures, no skips; `DeterminismTest` 3,
   `CacheReconstructionTest` 5, `CrossJvmDeterminismTest` 1 pass; whole-project null
-  check no errors, 13 warnings, the baseline.
+  check no errors, 13 warnings, the baseline. Again on the merge of `userseq-sort`
+  (dd62fe9a5): the same suite 1203 run, no failures, two skips for want of a display
+  (`GraphPreviewDialogTest`, one test of `UserDisplayViewTest`), both of which pass in a
+  rerun of the two classes; the three determinism classes pass; null check the baseline.
   The yFiles backend was not built: nothing under `gui/` changed. The GUI tests were not
   run (nor were C1's): they wait for Arend's go-ahead.
 - **Not done.** Control: a user operation with a `userseq` parameter called from a
