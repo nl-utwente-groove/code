@@ -16,6 +16,8 @@
  */
 package nl.utwente.groove.algebra;
 
+import org.eclipse.jdt.annotation.NonNullByDefault;
+
 import nl.utwente.groove.algebra.syntax.Expression;
 
 /**
@@ -24,6 +26,7 @@ import nl.utwente.groove.algebra.syntax.Expression;
  * @author Arend Rensink
  * @version $Revision$
  */
+@NonNullByDefault
 public final class PointStringAlgebra extends StringAlgebra<Integer,Double,Boolean,String>
     implements PointAlgebra<String> {
     /** Private constructor for the singleton instance. */

@@ -18,12 +18,16 @@ package nl.utwente.groove.algebra;
 
 import java.util.List;
 
+import org.eclipse.jdt.annotation.NonNullByDefault;
+import org.eclipse.jdt.annotation.Nullable;
+
 /**
  * Signature for boolean algebras.
  * <Bool> Representation type for boolean values
  * @author Arend Rensink
  * @version $Revision$
  */
+@NonNullByDefault
 public sealed abstract class BoolSignature<BOOL> implements GSignature<BOOL,Void,Void,Void,BOOL,Void>
     permits BoolAlgebra {
     @Override
@@ -77,13 +81,14 @@ public sealed abstract class BoolSignature<BOOL> implements GSignature<BOOL,Void
 
         @Override
         public Operator getOperator() {
-            if (this.operator == null) {
-                this.operator = Operator.newInstance(Sort.BOOL, this);
+            Operator result = this.operator;
+            if (result == null) {
+                this.operator = result = Operator.newInstance(Sort.BOOL, this);
             }
-            return this.operator;
+            return result;
         }
 
         /** Corresponding operator object. */
-        private Operator operator;
+        private @Nullable Operator operator;
     }
 }

@@ -19,6 +19,8 @@ package nl.utwente.groove.algebra;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.eclipse.jdt.annotation.NonNullByDefault;
+
 import nl.utwente.groove.algebra.syntax.CallExpr;
 import nl.utwente.groove.algebra.syntax.Expression;
 import nl.utwente.groove.annotation.Seq;
@@ -32,6 +34,7 @@ import nl.utwente.groove.util.Exceptions;
  * @version $Revision$
  */
 @AIGenerated("Claude Fable 5.2, 2026-12")
+@NonNullByDefault
 public final class TermSeqAlgebra
     extends SeqAlgebra<Expression,Expression,Expression,Expression> {
     /** Constructs the algebra of a given sequence sort. */

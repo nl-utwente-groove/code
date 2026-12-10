@@ -81,6 +81,7 @@ import nl.utwente.groove.util.parse.Severity;
  * @author Arend Rensink
  * @version $Revision: 6239 $
  */
+@NonNullByDefault
 public sealed abstract class UserSignature implements Signature permits UserAlgebra {
     /** Sets the user-defined classes containing the operator definitions,
      * loaded through the class path of a given grammar directory
@@ -762,7 +763,7 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
      */
     static private final ClassValue<Optional<Method>> DISPLAY_METHODS = new ClassValue<>() {
         @Override
-        protected Optional<Method> computeValue(Class<?> claz) {
+        protected @Nullable Optional<Method> computeValue(Class<?> claz) {
             Optional<Method> result = Optional.empty();
             if (Sort.toSort(claz) == Sort.USER && claz.isRecord()) {
                 var methods = Arrays
@@ -986,7 +987,6 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
      * (see {@link #of}), by which it is named in messages.
      * Sets are compared by their members only.
      */
-    @NonNullByDefault
     @AIGenerated("Claude Opus 5.5, 2026-11")
     public static final class TypeSet {
         private TypeSet(BitSet members, @Nullable Class<?> label) {
@@ -1164,7 +1164,6 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
      * operation with a receiver, this is the implementation refined for one user type
      * (see {@link Impl#refine})
      */
-    @NonNullByDefault
     @AIGenerated("Claude Opus 5.5, 2026-11")
     public record Profile(@NonNull List<@Nullable TypeSet> args, @Nullable TypeSet result,
         @NonNull Impl impl) {
@@ -1234,7 +1233,6 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
      * the position after the arguments stands for the target; -1 if there is none
      * @param message the error message for the faulty position; {@code null} if there is none
      */
-    @NonNullByDefault
     @AIGenerated("Claude Opus 5.5, 2026-11")
     public record TypeCheck(@NonNull List<Profile> profiles, int faulty,
         @Nullable String message) {

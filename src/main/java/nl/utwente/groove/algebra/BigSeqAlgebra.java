@@ -21,6 +21,8 @@ import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.eclipse.jdt.annotation.NonNullByDefault;
+
 import nl.utwente.groove.annotation.Seq;
 import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.Exceptions;
@@ -34,6 +36,7 @@ import nl.utwente.groove.util.Exceptions;
  * @version $Revision$
  */
 @AIGenerated("Claude Fable 5.2, 2026-12")
+@NonNullByDefault
 public final class BigSeqAlgebra<ELEM> extends AbstractSeqAlgebra<ValueSeq,ELEM,BigInteger> {
     /** Constructs the algebra of a given sequence sort. */
     private BigSeqAlgebra(Sort sort) {

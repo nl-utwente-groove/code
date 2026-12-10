@@ -20,6 +20,7 @@ import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
 
 import nl.utwente.groove.algebra.syntax.CallExpr;
@@ -41,6 +42,7 @@ import nl.utwente.groove.util.parse.StringHandler;
  * Java value, such as an integer that is out of range, makes the outcome an error value
  * (see {@link Algebra#toJavaValueExact(Object)}).
  */
+@NonNullByDefault
 public final class JavaUserAlgebra extends UserAlgebra<Object> {
     /**
      * Constructs the user algebra of the default family or of the big family.
@@ -191,6 +193,8 @@ public final class JavaUserAlgebra extends UserAlgebra<Object> {
         for (int i = 0; i < rc.length; i++) {
             try {
                 var field = rc[i].getAccessor().invoke(value);
+                // user values from user code are checked when they come in (see #checkValue)
+                assert field != null;
                 if (!(field instanceof Seq<?> seq)) {
                     args.add(toArgSymbol(field));
                 } else if (i == rc.length - 1) {

@@ -19,6 +19,7 @@ package nl.utwente.groove.algebra;
 import java.util.List;
 import java.util.Set;
 
+import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
 
 import nl.utwente.groove.algebra.syntax.Expression;
@@ -28,6 +29,7 @@ import nl.utwente.groove.algebra.syntax.Expression;
  * @author Arend Rensink
  * @version $Revision$
  */
+@NonNullByDefault
 public final class JavaIntAlgebra extends IntAlgebra<Integer,Double,Boolean,String> {
     /** Private constructor for the singleton instance. */
     private JavaIntAlgebra() {

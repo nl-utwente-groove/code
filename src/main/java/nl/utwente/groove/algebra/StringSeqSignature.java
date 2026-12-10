@@ -19,6 +19,9 @@ package nl.utwente.groove.algebra;
 import java.util.List;
 import java.util.Set;
 
+import org.eclipse.jdt.annotation.NonNullByDefault;
+import org.eclipse.jdt.annotation.Nullable;
+
 import nl.utwente.groove.util.AIGenerated;
 
 /**
@@ -36,6 +39,7 @@ import nl.utwente.groove.util.AIGenerated;
  * @version $Revision$
  */
 @AIGenerated("Claude Opus 5.5, 2026-12")
+@NonNullByDefault
 public interface StringSeqSignature<INT,BOOL,STRING,STRINGSEQ>
     extends GSignature<STRINGSEQ,STRING,INT,Void,BOOL,STRING> {
     @Override
@@ -96,14 +100,15 @@ public interface StringSeqSignature<INT,BOOL,STRING,STRINGSEQ>
 
         @Override
         public Operator getOperator() {
-            if (this.operator == null) {
-                this.operator = Operator.newInstance(Sort.STRINGSEQ, this);
+            Operator result = this.operator;
+            if (result == null) {
+                this.operator = result = Operator.newInstance(Sort.STRINGSEQ, this);
             }
-            return this.operator;
+            return result;
         }
 
         /** Corresponding operator object. */
-        private Operator operator;
+        private @Nullable Operator operator;
 
         @Override
         public boolean isBracket() {

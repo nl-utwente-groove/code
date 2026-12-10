@@ -28,6 +28,8 @@ import static nl.utwente.groove.util.parse.OpKind.UNARY;
 import java.util.List;
 import java.util.Set;
 
+import org.eclipse.jdt.annotation.NonNullByDefault;
+
 import nl.utwente.groove.annotation.OpSymbol;
 import nl.utwente.groove.annotation.Syntax;
 import nl.utwente.groove.annotation.ToolTipBody;
@@ -48,6 +50,7 @@ import nl.utwente.groove.util.Exceptions;
  * @author Arend Rensink
  * @version $Revision$
  */
+@NonNullByDefault
 public interface GSignature<MAIN,ELEM,INT,REAL,BOOL,STRING> extends Signature {
     /** Absolute value of a real number. */
     @Syntax("[sort:]Q%s.LPAR.expr.RPAR")

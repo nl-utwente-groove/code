@@ -16,6 +16,8 @@
  */
 package nl.utwente.groove.algebra;
 
+import org.eclipse.jdt.annotation.NonNullByDefault;
+
 import nl.utwente.groove.util.Exceptions;
 
 /** Abstract superclass of all real-number algebras.
@@ -24,6 +26,7 @@ import nl.utwente.groove.util.Exceptions;
  * @param <BOOL> The representation type of the boolean algebra
  * @param <STRING> The representation type of the string algebra
  */
+@NonNullByDefault
 public abstract sealed class RealAlgebra<INT,REAL,BOOL,STRING>
     extends RealSignature<INT,REAL,BOOL,STRING> implements Algebra<REAL>
     permits BigRealAlgebra, JavaRealAlgebra, PointRealAlgebra, TermRealAlgebra {

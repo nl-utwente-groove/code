@@ -20,6 +20,8 @@ import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.eclipse.jdt.annotation.NonNullByDefault;
+
 import nl.utwente.groove.annotation.UserSeq;
 import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.Exceptions;
@@ -39,6 +41,7 @@ import nl.utwente.groove.util.Exceptions;
  * @version $Revision$
  */
 @AIGenerated("Claude Opus 5.5, 2026-12")
+@NonNullByDefault
 public final class UserSeqAlgebra extends AbstractSeqAlgebra<List<Object>,Object,Object> {
     /**
      * Constructs the algebra for the default or the big family.

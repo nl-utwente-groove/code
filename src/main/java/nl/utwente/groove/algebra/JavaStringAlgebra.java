@@ -16,11 +16,14 @@
  */
 package nl.utwente.groove.algebra;
 
+import org.eclipse.jdt.annotation.NonNullByDefault;
+
 /**
  * Default implementation of the string algebra.
  * @author Arend Rensink
  * @version $Revision$
  */
+@NonNullByDefault
 public final class JavaStringAlgebra extends AbstractStringAlgebra<Integer,Double> {
     /** Empty constructor for the singleton instance. */
     private JavaStringAlgebra() {
