@@ -41,7 +41,7 @@ public class QuitAction extends SimulatorAction {
      */
     @AIGenerated("Claude Opus 5, 2026-09")
     public boolean tryQuit() {
-        return shutDown(null);
+        return shutDown(null, "");
     }
 
     /**
@@ -55,17 +55,35 @@ public class QuitAction extends SimulatorAction {
      */
     @AIGenerated("Claude Opus 5.5, 2026-12")
     public boolean tryRestart(List<String> command) {
-        return shutDown(command);
+        return shutDown(command, "Could not restart the Simulator; please restart it by hand");
+    }
+
+    /**
+     * Tries to quit the simulator and start the installer of a newer release
+     * (gh #952), giving the user the chance to save unsaved changes or to
+     * cancel. On success, this JVM exits; the method returns only if it does
+     * not. The installer has to start before the exit, but replaces files
+     * only once the user has gone through its first pages, and asks to close
+     * GROOVE if it still runs by then.
+     * @param command the command that starts the installer
+     * @return {@code false} if the user cancelled, or if the installer could
+     * not be started, in which case the simulator stays open
+     */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    public boolean tryInstall(List<String> command) {
+        return shutDown(command, "Could not start the installer");
     }
 
     /**
      * Shuts the simulator down, if the user does not cancel when asked to
      * save unsaved changes, and optionally starts it anew.
-     * @param relaunch the command that starts the simulator anew, if it is to
-     * be restarted; {@code null} for an ordinary quit
+     * @param relaunch the command to start just before the exit, if any: one
+     * that starts the simulator anew or that installs a newer release;
+     * {@code null} for an ordinary quit
+     * @param failure the error message if the command cannot be started
      * @return {@code true} if the simulator was closed
      */
-    private boolean shutDown(@Nullable List<String> relaunch) {
+    private boolean shutDown(@Nullable List<String> relaunch, String failure) {
         boolean quit = getDisplaysPanel().saveAllEditors(true);
         if (quit) {
             // Saving the user settings is a convenience, whereas disposing of
@@ -84,7 +102,7 @@ public class QuitAction extends SimulatorAction {
                 try {
                     Relaunch.start(relaunch);
                 } catch (IOException exc) {
-                    showErrorDialog(exc, "Could not restart the Simulator; please restart it by hand");
+                    showErrorDialog(exc, failure);
                     return false;
                 }
             }

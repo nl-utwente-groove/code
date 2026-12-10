@@ -17,11 +17,11 @@ package nl.utwente.groove.gui.action;
 import java.awt.event.ActionEvent;
 
 import javax.swing.AbstractAction;
-import javax.swing.JFrame;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 
 import nl.utwente.groove.gui.Options;
+import nl.utwente.groove.gui.Simulator;
 import nl.utwente.groove.gui.UpdateChecker;
 import nl.utwente.groove.util.AIGenerated;
 
@@ -33,15 +33,15 @@ import nl.utwente.groove.util.AIGenerated;
 @NonNullByDefault
 public class CheckForUpdatesAction extends AbstractAction {
     /** Constructs an instance of the action. */
-    public CheckForUpdatesAction(JFrame frame) {
+    public CheckForUpdatesAction(Simulator simulator) {
         super(Options.CHECK_FOR_UPDATES_ACTION_NAME);
-        this.frame = frame;
+        this.simulator = simulator;
     }
 
     @Override
     public void actionPerformed(ActionEvent evt) {
-        UpdateChecker.checkNow(this.frame);
+        UpdateChecker.checkNow(this.simulator);
     }
 
-    private final JFrame frame;
+    private final Simulator simulator;
 }
