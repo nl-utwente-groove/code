@@ -16,6 +16,9 @@
  */
 package nl.utwente.groove.algebra;
 
+import java.util.ArrayList;
+import java.util.stream.Collectors;
+
 import org.eclipse.jdt.annotation.Nullable;
 
 import nl.utwente.groove.annotation.UserDisplay;
@@ -75,14 +78,20 @@ public sealed abstract class UserAlgebra<T> extends UserSignature implements Alg
         }
     }
 
-    /** Returns the custom display string of the value of a given user constant.
-     * @param constant a constant of sort {@link Sort#USER}
+    /** Returns the custom display string of the value of a given user constant,
+     * or of a given constant sequence of user values.
+     * The display string of a sequence shows every element that has a display string
+     * by that string and every other element by its symbol (gh #942).
+     * @param constant a constant of sort {@link Sort#USER} or {@link Sort#USERSEQ}
      * @return the display string; {@code null} if the constant has no valid value,
-     * or its value has no display string
+     * or its value has no display string, or, for a sequence, none of its elements has one
      * @see #toDisplayString(Object)
      */
     @AIGenerated("Claude Fable 5.2, 2026-11")
     public static @Nullable String toDisplayString(Constant constant) {
+        if (constant.getSort() == Sort.USERSEQ) {
+            return toSeqDisplayString(constant);
+        }
         assert constant.getSort() == Sort.USER;
         try {
             // the value is built by the record constructor, which is user code as well,
@@ -91,5 +100,28 @@ public sealed abstract class UserAlgebra<T> extends UserSignature implements Alg
         } catch (RuntimeException exc) {
             return null;
         }
+    }
+
+    /** Returns the custom display string of a constant sequence of user values,
+     * as {@link #toDisplayString(Constant)} describes it. */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    private static @Nullable String toSeqDisplayString(Constant constant) {
+        if (constant.isError()) {
+            return null;
+        }
+        boolean displayed = false;
+        var elems = new ArrayList<String>();
+        for (var elem : constant.getSeqRepr()) {
+            var display = toDisplayString(elem);
+            displayed |= display != null;
+            elems.add(display == null
+                ? elem.getSymbol()
+                : display);
+        }
+        return displayed
+            ? elems
+                .stream()
+                .collect(Collectors.joining(Sort.SEQ_SEPARATOR + " ", Sort.SEQ_START, Sort.SEQ_END))
+            : null;
     }
 }

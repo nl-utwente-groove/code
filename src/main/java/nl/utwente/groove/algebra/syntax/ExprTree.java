@@ -373,6 +373,9 @@ public class ExprTree extends AExprTree<ExprTree.ExprOp,ExprTree> {
             } else if (constant.isError()) {
                 throw new FormatException("Sequence element '%s' is an error value",
                     constant.getSymbol());
+            } else if (constant.isUserPoint()) {
+                // the point family has the empty sequence as its only value
+                throw new FormatException(SEQ_USER_POINT_ERROR, constant.getSymbol());
             }
         }
         if (!allConstants) {
@@ -460,6 +463,16 @@ public class ExprTree extends AExprTree<ExprTree.ExprOp,ExprTree> {
 
     /** The text of the empty sequence. */
     private static final String EMPTY_SEQ = Sort.SEQ_START + Sort.SEQ_END;
+
+    /**
+     * Message format for the user point constant as an element of a sequence, which is
+     * never correct: the only sequence of user values of the point family, the one
+     * family that has the constant as a value, is the empty one (gh #942).
+     * The parameter is the symbol of the constant.
+     */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    public static final String SEQ_USER_POINT_ERROR = "User value '%s' cannot be a sequence "
+        + "element: the only sequence of the point algebra family is " + EMPTY_SEQ;
 
     /**
      * Returns the constant expression this tree represents, if any.

@@ -124,9 +124,8 @@ public final class TermSeqAlgebra
     @Override
     public Expression toValueFromJava(Object value) throws IllegalArgumentException {
         if (getSort() == Sort.USERSEQ) {
-            var seq = UserSeqAlgebra.DEFAULT.toValueFromJava(value);
             var elems = new ArrayList<Constant>();
-            for (var elem : ((ValueSeq) seq).getElems()) {
+            for (var elem : UserSeqAlgebra.DEFAULT.toValueFromJava(value)) {
                 elems.add(JavaUserAlgebra.DEFAULT.toConstant(elem));
             }
             return Constant.instance(getSort(), elems);

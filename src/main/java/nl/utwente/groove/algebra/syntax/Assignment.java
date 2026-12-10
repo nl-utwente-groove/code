@@ -107,13 +107,15 @@ public class Assignment {
 
     /**
      * Returns the custom display string of the assigned value, if the right hand side
-     * is a constant of a user type that has a display method.
+     * is a constant of a user type that has a display method, or a constant sequence
+     * of user values of which an element is.
      * @return the display string, or {@code null} if the assigned value has none
      * @see UserAlgebra#toDisplayString(Constant)
      */
     @AIGenerated("Claude Fable 5.2, 2026-11")
     public @Nullable String getUserDisplay() {
-        return getRhs() instanceof Constant c && c.getSort() == Sort.USER
+        return getRhs() instanceof Constant c
+            && (c.getSort() == Sort.USER || c.getSort() == Sort.USERSEQ)
             ? UserAlgebra.toDisplayString(c)
             : null;
     }

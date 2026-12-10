@@ -20,13 +20,15 @@ the version of 315547c05: `git show 315547c05:claude/sequence-sorts-state.md`.
   branches of B4 and B5 on 2026-12-09 and deleted them; a consistency test for the
   sequence signatures came in with them (61cd0a698, another session).
 - **Slice C1** is on branch `userseq-sort` off `userseq-design` (not pushed), one
-  commit. Its gates (2026-12-10): suite with slow tests, without GUI tests, against
+  commit, plus a second one after Arend's review (`AnyU` refused as an element, list
+  values, `@UserDisplay` per element). Gates of the first commit (2026-12-10): suite with slow tests, without GUI tests, against
   the corpus, from a clean build, 1190 run, no failures after the repair of
   `RegExprTyperTest` (which the run found and a rerun of the class confirmed);
   `DeterminismTest` 3, `CacheReconstructionTest` 5, `CrossJvmDeterminismTest` 1 pass;
   whole-project null check no errors, 13 warnings, the baseline; yFiles backend 74
   run, 6 skips (the Robot tests). The GUI tests were not run: they wait for Arend's
-  go-ahead.
+  go-ahead. The second commit was checked with the classes it touches (algebra,
+  sequence, display, rule application and compilation tests) and a clean null check.
 - **Gates of the slice B5** (2026-12-09, on 8103fb66a before the merge): suite
   with slow tests, without GUI tests, against the corpus, from a clean build, 1174
   run, no failures, no skips; whole-project null check no errors, 13 warnings, the
@@ -388,12 +390,13 @@ plan says, without declarations (C3) and without user operations on the sort (C2
   for it as for `user`. `Sort.toSort(Type)` does not map `UserSeq` to the sort: that
   would make `UserSeq` tails whole-tail capable, which is C2.
 - **Algebras.** `UserSeqAlgebra` (default `userseq`, big `buserseq`), one class with a
-  flag as `JavaUserAlgebra`, a third subclass of `AbstractSeqAlgebra`; a value is a
-  `ValueSeq` of the user objects. Its representation type is `Object`, so that a
-  constant with an element that has no value there (`AnyU`) gives the error value
-  rather than a `ValueSeq` holding an `ErrorValue`. `toValueFromJava` takes a `UserSeq`
-  as well, for C2. Point: `PointSeqAlgebra` lost its bound `SEQ extends Seq<?>`, its
-  value is the empty `ValueSeq`. Term: `TermSeqAlgebra.USERSEQ`.
+  flag as `JavaUserAlgebra`, a third subclass of `AbstractSeqAlgebra`; a value is an
+  unmodifiable `List` of the user objects (not a `UserSeq`, whose equality looks at
+  the element class). `toValueFromJava` takes a `UserSeq` as well, for C2. Point:
+  `PointSeqAlgebra` lost its bound `SEQ extends Seq<?>`, its value is `List.of()`.
+  Term: `TermSeqAlgebra.USERSEQ`. A first version typed the values `Object`, so that
+  `userseq:[AnyU]` could evaluate to an error; Arend's review: the point value is
+  `[]`, so `AnyU` is never a correct element, and it is now refused by the parser.
 - **The repairs of 5.2**, as the survey said: `AbstractSeqAlgebra.toValidTerm` makes
   the user constant of an element through the new `JavaUserAlgebra.toConstant`, and
   `TermSeqAlgebra.toValueFromJava` has a case for the sort. `JavaSeqAlgebra.newSeq`
@@ -402,8 +405,10 @@ plan says, without declarations (C3) and without user operations on the sort (C2
   the code of B1 and B5 once `USER` has a sequence sort. A host graph value is written
   `userseq:[...]`. A user constant takes system constants only as arguments
   (`ExprTree.addArg` tests `isSystem`), so a user constructor applied to a sequence of
-  user values is a call, which then fails to type. `Constant.hasUserPoint` looks into
-  the elements, so `userseq:[AnyU]` is refused where `AnyU` is.
+  user values is a call, which then fails to type. `AnyU` is refused as a sequence
+  element by `ExprTree.setSeqElems` (`SEQ_USER_POINT_ERROR`), everywhere, since the
+  only sequence of the point family is `[]`; `Constant`'s sequence constructor asserts
+  it.
 - **Per-sort sites**: `Constant.getRepr`/`getSymbol`, `AlgebraFamily`, `AspectKind`
   (kind, the help case of the sequences, allowed in host and rule nodes and edges and
   type edges, not type nodes, as `user`), `AspectContent`, `CtrlType`, `Ctrl.g` (type
@@ -411,8 +416,16 @@ plan says, without declarations (C3) and without user operations on the sort (C2
   Refused as `user` is: `ask` parameters (`AspectNode`, a message of its own),
   `DefaultOracle` (assertion), `RandomOracle` and `Predicate_convert_valuenode` (their
   default cases), Ecore (every sequence).
-- **Not done.** `@UserDisplay` is not applied to the elements of a sequence in a
-  state; the elements print as constructor calls. Not tried in the Simulator.
+- **Display.** `UserAlgebra.toDisplayString(Constant)` takes a `userseq` constant: the
+  elements with a display string show by it, the others by their symbols, and a
+  sequence none of whose elements has one has none (so `[]` has none).
+  `Assignment.getUserDisplay` passes `userseq` constants to it, which is all the GUI
+  needs. Not tried in the Simulator.
+- **Error values.** `NaUS` occurs, as `NaIS` and its siblings do: `replace` with a
+  position out of range, and any sequence operation or bracket expression with an
+  error argument (`[at(s, 9)]`), yield the error value of the sequence sort
+  (`Operation.apply`); a state holding one is an error state (`DefaultHostGraph.addNode`).
+  As a written constant it is refused in host graphs (`AspectNode`, "Error value").
 - **Tests.** `UserSeqSortTest` (8), `UserSeqControlTest` (4, exploration included),
   the fixture `junit/rules/userSeqs` under `RuleApplicationTest` (`testUserSeqs`,
   `testUserSeqsPointAndTerm`; the term family rejects `pick` for `elems`) with its

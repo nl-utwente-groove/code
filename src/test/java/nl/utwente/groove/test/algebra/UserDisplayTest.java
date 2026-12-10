@@ -23,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collections;
 import java.util.LinkedHashSet;
@@ -49,6 +50,8 @@ import nl.utwente.groove.grammar.host.HostGraph;
 import nl.utwente.groove.grammar.host.ValueNode;
 import nl.utwente.groove.grammar.model.GrammarModel;
 import nl.utwente.groove.grammar.model.HostModel;
+import nl.utwente.groove.graph.GraphRole;
+import nl.utwente.groove.graph.plain.PlainGraph;
 import nl.utwente.groove.io.Groove;
 import nl.utwente.groove.test.algebra.user.UserTypeDisplay;
 import nl.utwente.groove.test.algebra.user.UserTypeDisplayFailing;
@@ -145,6 +148,41 @@ public class UserDisplayTest {
             assertFalse(field.hasUserDisplay(), name);
             assertEquals(toLine(field, false), toLine(field, true));
         }
+    }
+
+    /**
+     * The display string of a sequence of user values shows every element that has one
+     * by it and the others by their symbols; a sequence of which no element has one has
+     * none either (gh #942). In a state, the line of the field shows it if asked to.
+     */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    @Test
+    public void testSeqDisplay(@TempDir Path dir) throws IOException, FormatException {
+        // the grammar is untyped, so its implicit type graph is that of its own host graphs:
+        // the test graph becomes the start graph of a copy
+        var copy = dir.resolve("user-display.gps");
+        Files.createDirectories(copy);
+        Files.copy(Path.of(GRAMMAR, "system.properties"), copy.resolve("system.properties"));
+        var plain = new PlainGraph("start", GraphRole.HOST, true);
+        var node = plain.addNode();
+        plain.addEdge(node, "let:walks=userseq:[" + SYMBOL + ", UserTypeDisplayFailing(-1)]", node);
+        plain.addEdge(node, "let:failings=userseq:[UserTypeDisplayFailing(-1)]", node);
+        Groove.saveGraph(plain, copy.resolve("start.gst").toFile());
+        var host = loadStartGraph(Groove.loadGrammar(copy.toString()));
+        var state = GraphConverter.toAspectMap(host).getAspectGraph();
+        var walks = getField(state, "walks");
+        assertTrue(walks.hasUserDisplay());
+        assertEquals("[" + DISPLAY + ", UserTypeDisplayFailing(-1)]",
+                     walks.getAssign().getUserDisplay());
+        var plainLine = toLine(walks, false);
+        assertTrue(plainLine.endsWith("[" + TERM + ", UserTypeDisplayFailing(-1)]"), plainLine);
+        assertEquals(plainLine.substring(0, plainLine.indexOf('[')) + "[" + DISPLAY
+            + ", UserTypeDisplayFailing(-1)]", toLine(walks, true));
+        var failings = getField(state, "failings");
+        assertFalse(failings.hasUserDisplay());
+        assertEquals(toLine(failings, false), toLine(failings, true));
+        // the empty sequence has no display string either
+        assertNull(UserAlgebra.toDisplayString(Sort.USERSEQ.getDefaultValue()));
     }
 
     /** A state is saved with the constructor terms of its user values,

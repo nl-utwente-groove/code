@@ -28,7 +28,7 @@ import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
-import nl.utwente.groove.algebra.Constant;
+import nl.utwente.groove.algebra.syntax.ExprTree;
 import nl.utwente.groove.explore.Exploration;
 import nl.utwente.groove.grammar.aspect.AspectGraph;
 import nl.utwente.groove.grammar.model.GrammarModel;
@@ -91,7 +91,9 @@ public class UserSeqControlTest {
         assertFalse(errors("inSeq(UserTypeStack(\"x\"));").isEmpty());
         // the user point constant is not allowed, also not as an element
         var pointErrors = errors("inSeq(userseq:[AnyU]);");
-        assertTrue(pointErrors.contains(Constant.USER_POINT_ERROR.formatted("[AnyU]")),
+        assertTrue(pointErrors
+            .stream()
+            .anyMatch(e -> e.contains(ExprTree.SEQ_USER_POINT_ERROR.formatted("AnyU"))),
                    pointErrors::toString);
     }
 

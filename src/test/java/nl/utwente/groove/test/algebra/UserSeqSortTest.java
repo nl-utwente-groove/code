@@ -43,7 +43,6 @@ import nl.utwente.groove.algebra.Sort;
 import nl.utwente.groove.algebra.TermSeqAlgebra;
 import nl.utwente.groove.algebra.UserSeqAlgebra;
 import nl.utwente.groove.algebra.UserSignature;
-import nl.utwente.groove.algebra.ValueSeq;
 import nl.utwente.groove.algebra.syntax.CallExpr;
 import nl.utwente.groove.algebra.syntax.Expression;
 import nl.utwente.groove.annotation.IntSeq;
@@ -135,8 +134,13 @@ public class UserSeqSortTest {
         // elements of a user and a system sort
         assertThrows(FormatException.class,
                      () -> Expression.parse("[1, " + INT_BOOL_1 + "]").toExpression());
-        // the user point constant as an element
-        assertTrue(constant("userseq:[AnyU]").hasUserPoint());
+        // the user point constant cannot be an element: the point family has only []
+        for (var text : List.of("userseq:[AnyU]", "[AnyU]", "[" + INT_BOOL_1 + ", AnyU]")) {
+            var exc = assertThrows(FormatException.class, () -> constant(text), text);
+            var message = String.valueOf(exc.getMessage());
+            assertTrue(message.contains("'AnyU' cannot be a sequence element"), message);
+        }
+        assertThrows(FormatException.class, () -> Sort.USERSEQ.createConstant("[AnyU]"));
         assertFalse(c.hasUserPoint());
     }
 
@@ -164,7 +168,7 @@ public class UserSeqSortTest {
         assertThrows(FormatException.class, () -> Expression.parse("size([])").toExpression());
     }
 
-    /** The default family: a sequence is a {@link ValueSeq} of instances of user types. */
+    /** The default family: a sequence is a list of instances of user types. */
     @Test
     public void testDefault() throws FormatException {
         var family = AlgebraFamily.DEFAULT;
@@ -175,7 +179,12 @@ public class UserSeqSortTest {
         assertTrue(algebra.isValidValue(seq));
         assertEquals(2, value(family, "size(" + SEQ + ")"));
         assertEquals(INT_BOOL_2_VALUE, value(family, "at(" + SEQ + ", 1)"));
-        assertTrue(algebra.isErrorValue(value(family, "replace(" + SEQ + ", 2, " + POLY + ")")));
+        var outOfRange = value(family, "replace(" + SEQ + ", 2, " + POLY + ")");
+        assertTrue(algebra.isErrorValue(outOfRange));
+        assertEquals("NaUS", algebra.toSymbol(outOfRange));
+        // an error element makes the sequence an error
+        assertTrue(algebra.isErrorValue(value(family, "append(" + SEQ + ", at(" + SEQ + ", 2))")));
+        assertTrue(algebra.isErrorValue(value(family, "[at(" + SEQ + ", 2)]")));
         assertEquals(UserSeqAlgebra.DEFAULT
             .seqOf(List.of(INT_BOOL_1_VALUE, INT_BOOL_2_VALUE, POLY_VALUE)),
                      value(family, "append(" + SEQ + ", " + POLY + ")"));
@@ -244,14 +253,6 @@ public class UserSeqSortTest {
         assertEquals(seq, algebra.toValueFromJava(value(AlgebraFamily.DEFAULT, SEQ)));
         assertEquals(seq, algebra
             .toValueFromJava(UserSeq.of(Object.class, INT_BOOL_1_VALUE, INT_BOOL_2_VALUE)));
-    }
-
-    /** The user point constant as an element has no value in the default family. */
-    @Test
-    public void testUserPointElement() throws FormatException {
-        var family = AlgebraFamily.DEFAULT;
-        var algebra = family.getAlgebra(Sort.USERSEQ);
-        assertTrue(algebra.isErrorValue(family.toValue(constant("userseq:[AnyU]"))));
     }
 
     /**

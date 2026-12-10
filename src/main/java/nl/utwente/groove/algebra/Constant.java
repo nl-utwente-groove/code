@@ -123,7 +123,9 @@ public final class Constant extends Expression {
     /**
      * Constructs a new constant of a sequence sort from the constants for its elements.
      * @param sort the sequence sort
-     * @param elems the elements, which are valid constants of the element sort of {@code sort}
+     * @param elems the elements, which are valid constants of the element sort of {@code sort},
+     * and not the user point constant
+     * (see {@link nl.utwente.groove.algebra.syntax.ExprTree#SEQ_USER_POINT_ERROR})
      */
     @AIGenerated("Claude Fable 5.2, 2026-12")
     Constant(Sort sort, List<Constant> elems) {
@@ -131,7 +133,8 @@ public final class Constant extends Expression {
         assert sort.isSequence();
         assert elems
             .stream()
-            .allMatch(e -> e.getSort() == sort.getElementSort() && !e.isError());
+            .allMatch(e -> e.getSort() == sort.getElementSort() && !e.isError()
+                && !e.isUserPoint());
         this.sort = sort;
         this.intRepr = null;
         this.boolRepr = null;
@@ -288,16 +291,12 @@ public final class Constant extends Expression {
 
     /**
      * Indicates if this is the user point constant, or a user constant that
-     * has it among the (nested) arguments of its constructor call,
-     * or a sequence of user values that has such a constant among its elements.
+     * has it among the (nested) arguments of its constructor call.
      * @see #isUserPoint()
      */
     @Override
     @AIGenerated("Claude Fable 5.2, 2026-12")
     public boolean hasUserPoint() {
-        if (getSort() == Sort.USERSEQ) {
-            return !isError() && getSeqRepr().stream().anyMatch(Constant::hasUserPoint);
-        }
         if (getSort() != Sort.USER) {
             return false;
         }

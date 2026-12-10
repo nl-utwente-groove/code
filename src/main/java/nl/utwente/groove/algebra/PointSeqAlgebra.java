@@ -30,7 +30,7 @@ import nl.utwente.groove.util.AIGenerated;
  * Algebra of a sequence sort in the {@link AlgebraFamily#POINT} family:
  * the sort has a single value, which is the empty sequence of its sequence type.
  * @param <SEQ> The sequence type of the point value: a {@link Seq} for the sequences
- * of a system sort, and a {@link ValueSeq} for those of user values
+ * of a system sort, and a {@link List} for those of user values
  * @author Arend Rensink
  * @version $Revision$
  */
@@ -150,9 +150,9 @@ public final class PointSeqAlgebra<SEQ>
     public static final PointSeqAlgebra<BoolSeq> BOOLSEQ
         = new PointSeqAlgebra<>(Sort.BOOLSEQ, BoolSeq.of());
 
-    /** The algebra of the sequences of user values, whose value is that of the
-     * other families, which have no sequence type of their own (see {@link UserSeqAlgebra}). */
+    /** The algebra of the sequences of user values, whose value is a list, as in the
+     * other families, which have no sequence type for them (see {@link UserSeqAlgebra}). */
     @AIGenerated("Claude Opus 5.5, 2026-12")
-    public static final PointSeqAlgebra<ValueSeq> USERSEQ
-        = new PointSeqAlgebra<>(Sort.USERSEQ, new ValueSeq(Sort.USERSEQ, List.of()));
+    public static final PointSeqAlgebra<List<Object>> USERSEQ
+        = new PointSeqAlgebra<>(Sort.USERSEQ, List.of());
 }

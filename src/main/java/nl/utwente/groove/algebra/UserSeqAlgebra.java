@@ -27,22 +27,19 @@ import nl.utwente.groove.util.Exceptions;
 /**
  * Algebra of the sequences of user values (sort {@link Sort#USERSEQ}) for the
  * {@link AlgebraFamily#DEFAULT} and {@link AlgebraFamily#BIG} families (gh #942).
- * A sequence is a {@link ValueSeq} of the user values, which are the same objects in
- * both families (see {@link JavaUserAlgebra}); the families differ in their integers
- * only, so there is one class with an instance for each, as for the user values.
+ * A sequence is an unmodifiable {@link List} of the user values, which are the same
+ * objects in both families (see {@link JavaUserAlgebra}); the families differ in their
+ * integers only, so there is one class with an instance for each, as for the user values.
  * <p>
  * A sequence is not represented by a {@link UserSeq}: the equality of that class takes
  * the element type into account, which is the type of a parameter of a user operation
  * rather than a property of the value. A {@link UserSeq} is the form in which user code
  * receives and returns a sequence.
- * <p>
- * The representation type is {@link Object} rather than {@link ValueSeq}, so that a
- * constant of which an element has no value here can yield the error value.
  * @author Arend Rensink
  * @version $Revision$
  */
 @AIGenerated("Claude Opus 5.5, 2026-12")
-public final class UserSeqAlgebra extends AbstractSeqAlgebra<Object,Object,Object> {
+public final class UserSeqAlgebra extends AbstractSeqAlgebra<List<Object>,Object,Object> {
     /**
      * Constructs the algebra for the default or the big family.
      * @param big flag indicating that this is the algebra of the big family
@@ -58,18 +55,18 @@ public final class UserSeqAlgebra extends AbstractSeqAlgebra<Object,Object,Objec
     private final boolean big;
 
     @Override
-    protected int lengthOf(Object seq) {
-        return ((ValueSeq) seq).size();
+    protected int lengthOf(List<Object> seq) {
+        return seq.size();
     }
 
     @Override
-    protected Object elemOf(Object seq, int index) {
-        return ((ValueSeq) seq).getElems().get(index);
+    protected Object elemOf(List<Object> seq, int index) {
+        return seq.get(index);
     }
 
     @Override
-    public Object seqOf(List<Object> elems) {
-        return new ValueSeq(Sort.USERSEQ, elems);
+    public List<Object> seqOf(List<Object> elems) {
+        return List.copyOf(elems);
     }
 
     @Override
@@ -88,47 +85,28 @@ public final class UserSeqAlgebra extends AbstractSeqAlgebra<Object,Object,Objec
 
     @Override
     public boolean isValidValue(Object value) {
-        return value instanceof ValueSeq seq && seq.getSort() == Sort.USERSEQ;
+        return value instanceof List;
     }
 
     /**
-     * Returns the sequence of the values of the elements of a constant, or the error
-     * value if an element has no value in this family, as the user point constant has not.
+     * Returns the sequence for a given Java value, which is either a list of user values
+     * or a {@link UserSeq}, the form in which user code returns a sequence.
      */
     @Override
-    public Object toValueFromConstant(Constant constant) {
+    public List<Object> toValueFromJava(Object value) throws IllegalArgumentException {
         var elems = new ArrayList<>();
-        for (var elem : constant.getSeqRepr()) {
-            var value = getElementAlgebra().toValueFromConstant(elem);
-            if (value instanceof ErrorValue) {
-                return errorValue(Exceptions
-                    .illegalArg("Element '%s' of '%s' has no value in the %s algebra family",
-                                elem.getSymbol(), constant.getSymbol(), getFamily().getName()));
-            }
-            elems.add(value);
-        }
-        return seqOf(elems);
-    }
-
-    /**
-     * Returns the sequence for a given Java value, which is either a sequence of this
-     * algebra or a {@link UserSeq}, the form in which user code returns a sequence.
-     */
-    @Override
-    public Object toValueFromJava(Object value) throws IllegalArgumentException {
-        if (isValidValue(value)) {
-            return value;
+        if (value instanceof List<?> list) {
+            elems.addAll(list);
         } else if (value instanceof UserSeq<?> seq) {
-            var elems = new ArrayList<>(seq.size());
             for (int i = 0; i < seq.size(); i++) {
                 elems.add(seq.value(i));
             }
-            return seqOf(elems);
         } else {
             throw Exceptions
                 .illegalArg("Native %s type is not %s", getSort(),
                             value.getClass().getSimpleName());
         }
+        return seqOf(elems);
     }
 
     @Override
