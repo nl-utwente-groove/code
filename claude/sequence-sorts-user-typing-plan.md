@@ -266,7 +266,10 @@ Decision 8: a declaration is possible wherever `user` has one, and none is neede
   | `size`, `==`, `!=` | none |
 
   A `UserSeq<X>` parameter asks that the set of the argument is within the types that
-  `X` denotes; a whole tail likewise, a listed tail as now. In the narrowing step a
+  `X` denotes; a whole tail likewise, a listed tail as now. (**Built otherwise in
+  C3**: inclusion refuses every undeclared sequence, so the parameter is refused only
+  when the sets are disjoint, and the elements that are surely in the argument are
+  checked one by one. The state note has the reasons; for Arend to confirm.) In the narrowing step a
   built-in operator is treated as a tail is: what is asked of the result is asked of
   the sequence and of every element that goes into it.
 - **Strictness** is that of phase A: a declared position takes a value whose set is
@@ -307,7 +310,7 @@ Taken by Arend on 2026-12-09, all five "as recommended":
 4. **`userseq` is refused where `user` is**: `ask` parameters, oracles, Prolog, Ecore.
 5. **Grammar version**: `userseq:` is new syntax and takes the version of the
    sequence sorts. Which release and which version that is, is decision 2 of section
-   7, which this did not ask and which stays open.
+   7, which this did not ask; it was taken on 2026-12-12 (release 8.1.0, version 3.13).
 
 Mine unless objected to: `ValueSeq` as the value in the default and big families
 with `UserSeq<X>` at the boundary only; the check of every element at the boundary;
@@ -363,6 +366,10 @@ recourse, so that wouldn't be a showstopper." It is allowed for `user:`, and no
 problem of type safety was found (section 5.5, last item). Section 5 is the design
 that follows from it. The five points that it left for Arend (5.6) were taken the
 same day, as recommended. Open: 2.
+
+**Taken on 2026-12-12:** 2. Arend: "The whole sequence-sorts branch is planned to be
+part of the next release, which will be 8.1.0." One release with phase A and the
+sequences, grammar version 3.13. Nothing is open.
 
 New with this plan:
 

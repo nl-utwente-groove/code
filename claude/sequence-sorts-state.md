@@ -1,13 +1,13 @@
-# Sequence sorts (gh #942): state after slice C2 and the removal of the accessors
+# Sequence sorts (gh #942): state after slice C3
 
 Handoff state of 2026-12-12. The plan is
 [sequence-sorts-user-typing-plan.md](sequence-sorts-user-typing-plan.md); this file says
 where the work stands and what the slices so far settled. Phase B is built and
-merged; phase C is designed (section 5 of the plan), its slice C1 is built on
-branch `userseq-sort` (section "The sort `userseq`") and its slice C2 on branch
-`userseq-user-ops` off it (section "User operations on `userseq`"); the generated
-sequence accessors are removed on branch `seq-accessor-removal` off that (section
-"Generated accessors removed"). Continue from "Next" at the end.
+merged; of phase C (section 5 of the plan) the slices C1 (section "The sort
+`userseq`") and C2 (section "User operations on `userseq`") and the removal of the
+generated sequence accessors (section "Generated accessors removed") are merged into
+`sequence-sorts`, and slice C3 is built on branch `userseq-element-types` off it
+(section "Declared element types"). Continue from "Next" at the end.
 
 This is the compacted note. The record per slice (what was built in which order, the
 gates of every slice, the history of the family restriction on user operations) is in
@@ -15,13 +15,21 @@ the version of 315547c05: `git show 315547c05:claude/sequence-sorts-state.md`.
 
 ## Where things stand
 
-- **One branch.** Everything below is on `sequence-sorts` (7204f5411), not pushed and
-  not on master; master (e56f81c61) is merged in. It holds phase A (gh #944, closed;
-  slices A1 to A4, recorded in section 9 of [user-value-typing.md](user-value-typing.md))
-  and all of phase B of gh #942 (open, no comments): the slices B1 to B5, the user
-  operations in all four families and the user point constant. Arend merged the
-  branches of B4 and B5 on 2026-12-09 and deleted them; a consistency test for the
-  sequence signatures came in with them (61cd0a698, another session).
+- **Release.** Arend, 2026-12-12: the whole of `sequence-sorts` goes into the next
+  release, which is 8.1.0. That is decision 2 of the plan: one release with phase A
+  and the sequences, grammar version 3.13. The pom is still at 8.0.1-SNAPSHOT (as on
+  master), and the entries of this work in `release/include/CHANGES.md` stand under
+  "Release 8.0.1, unreleased": the heading changes with the version, not here.
+- **One branch.** Everything up to C3 is on `sequence-sorts` (63feadd75), not pushed
+  and not on master. It holds phase A (gh #944, closed; slices A1 to A4, recorded in
+  section 9 of [user-value-typing.md](user-value-typing.md)), all of phase B of
+  gh #942 (open, no comments), and of phase C the slices C1 and C2 and the removal of
+  the accessors, which Arend merged and whose branches (`userseq-sort`,
+  `userseq-user-ops`, `seq-accessor-removal`) are deleted; the bullets below name
+  those branches as they were.
+- **Slice C3** is on branch `userseq-element-types` off `sequence-sorts` (63feadd75),
+  not pushed: the slice (2990214f4) and a repair found in the review of C2
+  (e10ec94d2). Its gates are recorded in its section below.
 - **Slice C1** is on branch `userseq-sort` off `userseq-design` (not pushed), one
   commit, plus a second one after Arend's review (`AnyU` refused as an element, list
   values, `@UserDisplay` per element). Gates of the first commit (2026-12-10): suite with slow tests, without GUI tests, against
@@ -546,6 +554,87 @@ says, with one addition (the fourth point).
   `UserTypeSeqClash` and `UserTypeAccessorClash` now show the old names are free.
 - **The web manual** describes `cAt` and `cSize`; that goes with the batch of this work.
 
+## Declared element types (C3)
+
+Section 5.5 of the plan, on branch `userseq-element-types` (2990214f4).
+
+- **Syntax.** `userseq=Stack:` wherever `user=Stack:` stands: attribute declarations
+  in a type graph, nodes and `let` edges in rules and host graphs, and
+  `userseq<Stack>` for a control variable or parameter (`Ctrl.g`, `CtrlChecker.g`,
+  `CtrlTree.getUserType`). Storage is that of `user`: `Aspect.userType`,
+  `SortMap.userTypeMap` (now for both sorts), `UnitPar`. The syntax help of the
+  prefix has the two declared forms.
+- **Sets.** The set of a `userseq` value is the set of user types that its elements
+  can have; the empty set is a sequence without elements. `TypeSet.fits` is the test
+  for sequence positions: one of the two is empty, or they meet.
+- **Deviation from 5.5.** The plan asked inclusion for a `UserSeq<X>` parameter: the
+  set of the argument within the types of `X`. With undeclared sequences starting at
+  all types, that refuses every call on an undeclared sequence, which is the case
+  decision 8 wanted to keep. Built instead: such a parameter (and a whole tail) is
+  refused only when the two sets are known to be disjoint, as an inferred `user`
+  argument is. What 5.5 wanted to catch by inclusion, a mixed sequence such as
+  `[stack, queue]` passed where `UserSeq<Stack>` is asked, is caught through the
+  elements that are surely in the sequence: those of a constant or bracket
+  expression, the element put in by `append` or `replace`, the operands of `append`
+  and `concat` (`UserSignature.collectElems`, in `checkCall`; in the rule checker by
+  narrowing backwards over the operator, and by an inclusion test for a constant
+  sequence node, which is never narrowed). Declared positions keep the inclusion of
+  phase A: a `userseq=Stack` attribute, variable or parameter takes a sequence whose
+  set is known to lie within `Stack`. **For Arend to confirm.**
+- **Transfer through the built-in operators** as in the table of 5.5
+  (`UserSignature.getSeqOp`, `getSeqOpSources`, `getSeqOpSet`): `at` and `elems` give
+  the set of the sequence, `append`, `replace`, `concat` and the bracket operator the
+  join of their sources. In the rule checker (`UserTypeChecker.applySeqOp`) the
+  target is narrowed by that join; an element argument has to meet the target and is
+  narrowed by it, a whole-sequence argument has to fit and is narrowed. The sequence
+  argument of `replace` is neither checked nor narrowed backwards: the replaced
+  element may be the one that did not fit.
+- **User operations.** `Impl.returnClass` and `parClass` give the element type for a
+  `UserSeq<X>` result and parameter; `checkTypes` has a flag for a tail passed as a
+  whole (`isWholeUserTail`).
+- **The other checks**: host graph values per element (`TypeGraph.checkUserType`,
+  "Value ... should have elements of type ..."), control arguments and parameters
+  (`CtrlHelper.fits`, inclusion in the direction of the flow), creator edges and
+  reads (`checkWrites`, `addReads`).
+- **Run time is unchanged**: the declarations are static, and a value of the wrong
+  class still makes the operation yield the error value (C2).
+- **Tests.** `UserSeqElementTypeTest` (10: type graph and its errors, host graph,
+  reads, sure elements, reads into declared positions, declared expressions, writes,
+  `elems`, control), with the fixture `UserOpsStackSeq`;
+  `UserTypeDisplayTest.testSequenceLabelTree` for the display.
+  `UserSeqOpsTest.testWrongElements` used to feed sequences with a wrong element
+  through expressions; those no longer type, so it applies the operations to values.
+- **Repair from the review of C2** (e10ec94d2). `JavaUserAlgebra.checkValue` tested
+  only that the class of a result carries `@UserType` and then asserted that the type
+  has a constructor operator. An operation that yields a user interface can return an
+  instance of a user type that is not loaded: an `AssertionError`, a
+  `NullPointerException` without assertions, neither caught by `Operation.apply`. Such
+  a result is now refused and the call yields the error value
+  (`UserSeqOpsTest.testImproperResults`, fixtures `outsider`, `outsiders`). Nothing
+  else was found wrong in C1, C2 or the removal of the accessors (main code of
+  7204f5411..63feadd75 read: `AlgebraFamily.UserOperation`, the user and sequence
+  algebras, `Operator`, `UserSignature`).
+- **Found, not touched.**
+  - On a node label, `userseq:append(a.ss, a.s)` fails with "is not of required type
+    userseq" when a user operation named `append` is loaded: in the first parse pass
+    the fields have no sort yet, the call is typed as the user operation, and the
+    hiding rule of B1 then drops the built-in one. `userseq:userseq:append(...)`
+    works, and so does a `let:` edge. A wart of B1, with any sequence sort.
+  - The elements of a `userseq` constant print with a space after the comma of their
+    arguments (`[UserTypeCounter("z", 1)]`), a single user value without
+    (`UserTypeCounter("z",1)`). From C1.
+- **Gates** (2026-12-12): suite with slow tests, without GUI tests, against the
+  corpus, 1213 run, no skips, one failure: `UserSignatureTest.testSequenceErrors`
+  counted the messages for the fixture class that the repair extended. The
+  expectation was extended and the class rerun, which passes; the suite was not
+  rerun after that (a change of two expected strings). The determinism tests were
+  part of the suite run. Whole-project null check no errors, 13 warnings, the
+  baseline. Not run: the GUI tests and the yFiles backend, since nothing under `gui/`
+  is touched and no display code changes: a declared `userseq` goes through
+  `Sort.toLine` and shows as `userseq<Stack>`, which
+  `UserTypeDisplayTest.testSequenceLabelTree` tests for the label tree (added after
+  the suite run, run by itself, null check of the file clean).
+
 ## Found on the way, not touched
 
 - An expression over a parameter of a function that is called with a constant fails
@@ -594,15 +683,12 @@ grammar needs phase A.
 
 ## Next
 
-1. Phase C, `userseq`: the design is section 5 of the plan, written on 2026-12-09
-   after Arend took decision 8 (declarations possible, none needed). Slices C1 (the
-   sort, undeclared), C2 (user operations), C3 (declared element types), C4
-   (documentation). C1 is on `userseq-sort`, off `userseq-design` (Arend's choice),
-   and C2 on `userseq-user-ops` off it, the removal of the accessors on
-   `seq-accessor-removal` off that, all for review. The GUI tests passed on
-   2026-12-12 at 4a18e2858, which holds C1, C2 and the removal: 8 classes, 23 tests. Next is C3, declared element types (5.5), the slice to
-   review for its reasoning. Decision 2 (release and grammar version) is open and
-   matters for C4.
+1. Phase C, `userseq`: slices C1 to C3 are built; C3 is on `userseq-element-types`
+   for review, the slice to review for its reasoning, with one point for Arend to
+   confirm (the deviation from 5.5 in its section above). Next is C4,
+   documentation: `CHANGES` (under the heading that becomes 8.1.0), the syntax help
+   (item 3) and the manual batch. Decision 2 is taken: release 8.1.0 with everything
+   on `sequence-sorts`.
 2. Put to Arend and not answered, not to be asked again: that `let:xs = []` in a
    host graph needs its prefix.
 3. `CHANGES` and the web manual, together with those of phase A. The manual says that
