@@ -1,12 +1,13 @@
-# Sequence sorts (gh #942): state after slice C2
+# Sequence sorts (gh #942): state after slice C2 and the removal of the accessors
 
-Handoff state of 2026-12-10. The plan is
+Handoff state of 2026-12-12. The plan is
 [sequence-sorts-user-typing-plan.md](sequence-sorts-user-typing-plan.md); this file says
 where the work stands and what the slices so far settled. Phase B is built and
 merged; phase C is designed (section 5 of the plan), its slice C1 is built on
 branch `userseq-sort` (section "The sort `userseq`") and its slice C2 on branch
-`userseq-user-ops` off it (section "User operations on `userseq`"). Continue from "Next"
-at the end.
+`userseq-user-ops` off it (section "User operations on `userseq`"); the generated
+sequence accessors are removed on branch `seq-accessor-removal` off that (section
+"Generated accessors removed"). Continue from "Next" at the end.
 
 This is the compacted note. The record per slice (what was built in which order, the
 gates of every slice, the history of the family restriction on user operations) is in
@@ -216,10 +217,9 @@ Decided by Arend on 2026-12-07, with the symbol.
   its constant (`UserTypeSeqPair([1, 2],3,4)`), and `[]` in a user constant takes the
   sort of its position (`ExprTree.getConstant`, `getEmptySeqSort`).
 - **Accessors.** A sequence-valued field `c`, in any position, has the operator `c`
-  of the sequence sort next to the generated `cAt` and `cSize`
-  (`UserSignature.addSeqAccessors`); the reservation of the name is gone. The
-  generated two do not depend on the position, since a user interface declares a
-  field without one.
+  of the sequence sort; the reservation of the name is gone. The generated `cAt` and
+  `cSize` that it had next to it are removed since (section "Generated accessors
+  removed").
 - **The help text** of a tail parameter says "any number of INT-typed expressions,
   or one INTSEQ-typed expression".
 - **Tests.** `SequencePositionTest`; `UserFamilyTest.testBigSequences`,
@@ -473,15 +473,14 @@ says, with one addition (the fourth point).
   value `b` of another user type types and yields `NaUS`, while `reversed(b)` is a type
   error. That is 5.5's "undeclared is safe": declared element types are C3.
 - **Not in the plan: a user interface method without parameters that yields a
-  `UserSeq`** was taken for the declaration of a sequence-valued field (`UserSignature`,
-  the branch of `isUserInterface` with no parameters) and rejected as one ("is a sequence
-  of user values, which is only allowed as an operation parameter"). Since a field
-  cannot be a sequence of user values, it is now an operation of the interface, which a
-  user type implements with a method (fixture `UserGroup`, `UserTypeRoster.members`).
-  The alternative was to keep it an error and say so; the plan said that C2 lifts no
-  rejection of `UserSignature`, which did not foresee this case. For Arend to confirm.
-  A `UserSeq` component of a user type is rejected as before, with the message "only
-  allowed as a parameter or result of a user operation".
+  `UserSeq`** was taken for the declaration of a sequence-valued field and rejected as
+  one. C2 made it an operation of the interface, which a user type implements with a
+  method (fixture `UserGroup`, `UserTypeRoster.members`). Arend questioned the field
+  reading of interface methods as such, which led to the removal of the generated
+  accessors (next section); since then every such method is an operation, and the
+  exception of C2 is gone with the branch it patched. A `UserSeq` component of a user
+  type is rejected as before, with the message "only allowed as a parameter or result
+  of a user operation".
 - **Declared classes.** `UserSignature.checkMethod` asks that the element type of a
   `userseq` parameter or result is among the loaded user classes, as for `user`.
 - **Improper results.** Settled by Arend on 2026-12-10 in the session of C1: the rules
@@ -515,6 +514,37 @@ says, with one addition (the fourth point).
 - **Not done.** Control: a user operation with a `userseq` parameter called from a
   control program was not tried; the control language reaches user operations through
   the same expressions. Nothing tried in the Simulator.
+
+## Generated accessors removed
+
+- **Decision.** Arend, 2026-12-12: a parameterless sequence-valued method of a user
+  interface should not silently count as a field declaration with generated helpers.
+  Of the options (helpers declared by hand; `@UserOperation(field = true)`; helpers
+  for every sequence-valued operation of any arity; no helpers at all) he chose the
+  last, removed in the release with the sequence sorts, without a deprecation period.
+  Since B1 and B3, `at(c(v), i)` and `size(c(v))` do what `cAt(v, i)` and `cSize(v)`
+  did, for every operation that yields a sequence.
+- **What went.** `Operator.SeqAccessor` and the accessor constructor of `Operator`;
+  the component `accessor` of `UserSignature.Impl`; `UserSignature.addSeqAccessors`
+  and the interface branch that read a method without parameters as a field;
+  `AlgebraFamily.UserOperation.accessSeq`; the exception for accessors in the syntax
+  help (`Algebras`) and in `describeSource`. `checkSeqField` stays for record
+  components only. A sequence-valued interface method now goes through `checkMethod`
+  like any other: a raw `Seq` result is "Return type Seq has no known element type".
+- **Incompatible.** Grammars of 7.7.0 (record components) and 7.8.0/8.0.0 (interface
+  declarations) that call `cAt` or `cSize` no longer type ("unknown operator");
+  the rewrite is mechanical. The change-log entry is under 8.0.1 in
+  `release/include/CHANGES.md`, to move with decision 2. No grammar-version repair.
+- **Fixtures rewritten.** `junit/rules/userOps.gps` (rules `coeffsAt`, `coeffsSize`,
+  `coeffCells`, `coeffSumVar`, and `coeffSum`, whose product nodes now go through an
+  `intseq` node of `user:coeffs`), its rule-compilation golden, and
+  `junit/samples/poly-growth.gps` (`leap`, `step`, `spread`; exploration counts
+  unchanged). The corpus under `C:/Groove/samples` and `C:/Groove/grammars` has no
+  calls of the accessors. Test classes: `SequenceTailTest.testFieldElements` and
+  `testFieldElementErrors` replace the accessor tests; `UserSignatureTest`,
+  `UserCallCheckTest`, `UserFamilyTest`, `SequencePositionTest` adapted; the fixtures
+  `UserTypeSeqClash` and `UserTypeAccessorClash` now show the old names are free.
+- **The web manual** describes `cAt` and `cSize`; that goes with the batch of this work.
 
 ## Found on the way, not touched
 
@@ -568,16 +598,16 @@ grammar needs phase A.
    after Arend took decision 8 (declarations possible, none needed). Slices C1 (the
    sort, undeclared), C2 (user operations), C3 (declared element types), C4
    (documentation). C1 is on `userseq-sort`, off `userseq-design` (Arend's choice),
-   and C2 on `userseq-user-ops` off it, both for review; open with Arend for C2: the
-   interface method without parameters that yields a `UserSeq` (its section), and the
-   GUI tests of C1 and C2. Next is C3, declared element types (5.5), the slice to
+   and C2 on `userseq-user-ops` off it, the removal of the accessors on
+   `seq-accessor-removal` off that, all for review; open with Arend: the GUI tests of
+   C1, C2 and the removal. Next is C3, declared element types (5.5), the slice to
    review for its reasoning. Decision 2 (release and grammar version) is open and
    matters for C4.
 2. Put to Arend and not answered, not to be asked again: that `let:xs = []` in a
    host graph needs its prefix.
 3. `CHANGES` and the web manual, together with those of phase A. The manual says that
    user operations need the default family, that a sequence is allowed in last
-   position only and that the name of a sequence-valued field is reserved; all three
-   go when the batch of this work is written (the website-updates list), and the
+   position only, that the name of a sequence-valued field is reserved and that it
+   has the accessors `cAt` and `cSize`; all four go when the batch of this work is written (the website-updates list), and the
    bracket expressions come in with the sequence sorts. The syntax help has no entry
    for the sequence prefixes (the constant syntax is on the sorts).
