@@ -1,13 +1,11 @@
-# Sequence sorts (gh #942): state after slice C3
+# Sequence sorts (gh #942): state after slice C3, before C4
 
 Handoff state of 2026-12-12. The plan is
 [sequence-sorts-user-typing-plan.md](sequence-sorts-user-typing-plan.md); this file says
-where the work stands and what the slices so far settled. Phase B is built and
-merged; of phase C (section 5 of the plan) the slices C1 (section "The sort
-`userseq`") and C2 (section "User operations on `userseq`") and the removal of the
-generated sequence accessors (section "Generated accessors removed") are merged into
-`sequence-sorts`, and slice C3 is built on branch `userseq-element-types` off it
-(section "Declared element types"). Continue from "Next" at the end.
+where the work stands and what the slices so far settled. Phases A and B and the
+slices C1 to C3 of phase C are built and merged into `sequence-sorts` (4430eb87e);
+what is left is slice C4, documentation, on branch `sequence-sorts-documentation`
+off it. Continue from "Next" at the end.
 
 This is the compacted note. The record per slice (what was built in which order, the
 gates of every slice, the history of the family restriction on user operations) is in
@@ -20,16 +18,17 @@ the version of 315547c05: `git show 315547c05:claude/sequence-sorts-state.md`.
   and the sequences, grammar version 3.13. The pom is still at 8.0.1-SNAPSHOT (as on
   master), and the entries of this work in `release/include/CHANGES.md` stand under
   "Release 8.0.1, unreleased": the heading changes with the version, not here.
-- **One branch.** Everything up to C3 is on `sequence-sorts` (63feadd75), not pushed
+- **One branch.** Everything up to C3 is on `sequence-sorts` (4430eb87e), not pushed
   and not on master. It holds phase A (gh #944, closed; slices A1 to A4, recorded in
   section 9 of [user-value-typing.md](user-value-typing.md)), all of phase B of
-  gh #942 (open, no comments), and of phase C the slices C1 and C2 and the removal of
-  the accessors, which Arend merged and whose branches (`userseq-sort`,
-  `userseq-user-ops`, `seq-accessor-removal`) are deleted; the bullets below name
-  those branches as they were.
-- **Slice C3** is on branch `userseq-element-types` off `sequence-sorts` (63feadd75),
-  not pushed: the slice (2990214f4) and a repair found in the review of C2
-  (e10ec94d2). Its gates are recorded in its section below.
+  gh #942 (open, no comments), and of phase C the slices C1, C2 and C3 and the
+  removal of the accessors. Arend merged them and deleted their branches
+  (`userseq-sort`, `userseq-user-ops`, `seq-accessor-removal`,
+  `userseq-element-types`); the bullets and sections below name those branches as
+  they were.
+- **Slice C3** came in as 2990214f4 (the slice), e10ec94d2 (a repair found in the
+  review of C2), 76fa6c065 (a display test) and 4430eb87e (node labels without a
+  second prefix). Its gates are recorded in its section below.
 - **Slice C1** is on branch `userseq-sort` off `userseq-design` (not pushed), one
   commit, plus a second one after Arend's review (`AnyU` refused as an element, list
   values, `@UserDisplay` per element). Gates of the first commit (2026-12-10): suite with slow tests, without GUI tests, against
@@ -580,7 +579,7 @@ Section 5.5 of the plan, on branch `userseq-element-types` (2990214f4).
   narrowing backwards over the operator, and by an inclusion test for a constant
   sequence node, which is never narrowed). Declared positions keep the inclusion of
   phase A: a `userseq=Stack` attribute, variable or parameter takes a sequence whose
-  set is known to lie within `Stack`. **For Arend to confirm.**
+  set is known to lie within `Stack`. **Confirmed by Arend, 2026-12-12** ("The deviation from the plan is OK").
 - **Transfer through the built-in operators** as in the table of 5.5
   (`UserSignature.getSeqOp`, `getSeqOpSources`, `getSeqOpSet`): `at` and `elems` give
   the set of the sequence, `append`, `replace`, `concat` and the bracket operator the
@@ -707,12 +706,45 @@ grammar needs phase A.
 
 ## Next
 
-1. Phase C, `userseq`: slices C1 to C3 are built; C3 is on `userseq-element-types`
-   for review, the slice to review for its reasoning, with one point for Arend to
-   confirm (the deviation from 5.5 in its section above). Next is C4,
-   documentation: `CHANGES` (under the heading that becomes 8.1.0), the syntax help
-   (item 3) and the manual batch. Decision 2 is taken: release 8.1.0 with everything
-   on `sequence-sorts`.
+1. **Slice C4, documentation**, on branch `sequence-sorts-documentation` off
+   `sequence-sorts` (4430eb87e); Arend, 2026-12-12: "Go ahead with C4". Nothing of it
+   is written. It covers phase A (gh #944) and all of gh #942, which go out together
+   in release 8.1.0 (decision 2). Its parts, from section 6 of the plan:
+   - **`release/include/CHANGES.md`.** The entries go under the unreleased heading,
+     which reads 8.0.1 as long as the pom does; the heading and the pom change
+     together at the release, not in this slice. There is one entry of this work so
+     far (the removal of `cAt` and `cSize`). To write: declared user types (gh #944:
+     `user=Stack:` on rule nodes and attributes, `user<Stack>` in control, shown as
+     `user<Stack>`, grammar version 3.13, names of user types restricted); the
+     sequence sorts `intseq`, `realseq`, `stringseq`, `boolseq`, `userseq` with their
+     operators, constants `[1, 2, 3]`, bracket expressions, the enumerator `elems`,
+     the sort prefix on control arguments; sequence types (`IntSeq` ..., `UserSeq<X>`)
+     in any position of a user operation and of a user type (no `UserSeq`
+     component); declared element types `userseq=Stack:` and `userseq<Stack>`; user
+     operations under all four algebra families, with the constant `AnyU` under
+     point; results of user operations checked (an improper one is the error
+     value); a user operation that has the name of a built-in sequence operator
+     hides it in a call with arguments of unknown sort, with a warning (the one way
+     in which a grammar of 7.7.0 to 8.0.0 can change meaning); node labels typed by
+     the sorts of the type graph. The sections of this note have the facts per
+     item; check each claim against the code or a test before writing it down.
+   - **Syntax help.** `AspectKind.computeHelp` and the node and edge doc maps: the
+     four system sequence prefixes have no entry of their own (the constant syntax
+     is on the sorts); `userseq` got its declared forms in C3. The Ops tab
+     (`Algebras.get*DocMap`) and `OperatorLister`: check that every sequence sort and
+     the bracket operator, `elems` and the user operations appear as intended. The
+     help of the control language (`Ctrl.g` help comments) for `userseq<Name>`, the
+     sequence types and the sort prefix on arguments.
+   - **Web manual**, on a branch of the website repository (see the memory notes
+     on website updates and on the worktree command guard for where it is and how to
+     commit there), not pushed. Item 3 below lists what the manual says today that
+     is no longer true. The memory note lists what else is batched for the next
+     release (gh #948 among others); whether that goes into the same branch is
+     Arend's call, ask once. The reference pages are regenerated from a release
+     build, so they wait for the release.
+   - Gates: the slice changes help texts and possibly `gui/` (the syntax help
+     panels): default suite with slow tests, null check, and the GUI tests if
+     anything under `gui/` is touched (ask Arend before running them).
 2. Put to Arend and not answered, not to be asked again: that `let:xs = []` in a
    host graph needs its prefix.
 3. `CHANGES` and the web manual, together with those of phase A. The manual says that

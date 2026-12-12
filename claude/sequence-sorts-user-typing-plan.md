@@ -269,7 +269,7 @@ Decision 8: a declaration is possible wherever `user` has one, and none is neede
   `X` denotes; a whole tail likewise, a listed tail as now. (**Built otherwise in
   C3**: inclusion refuses every undeclared sequence, so the parameter is refused only
   when the sets are disjoint, and the elements that are surely in the argument are
-  checked one by one. The state note has the reasons; for Arend to confirm.) In the narrowing step a
+  checked one by one. The state note has the reasons; confirmed by Arend on 2026-12-12.) In the narrowing step a
   built-in operator is treated as a tail is: what is asked of the result is asked of
   the sequence and of every element that goes into it.
 - **Strictness** is that of phase A: a declared position takes a value whose set is
