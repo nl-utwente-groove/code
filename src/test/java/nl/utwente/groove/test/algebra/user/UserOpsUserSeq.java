@@ -78,4 +78,18 @@ public class UserOpsUserSeq {
         }
         return result;
     }
+
+    /** Returns a named value of a user type that is not among the user classes
+     * which the tests load next to this one. */
+    @UserOperation
+    static public UserNamed outsider() {
+        return new UserTypeCounter("c", 1);
+    }
+
+    /** Returns a sequence of a named value of a user type that is not among the
+     * user classes which the tests load next to this one. */
+    @UserOperation
+    static public UserSeq<UserNamed> outsiders() {
+        return UserSeq.of(UserNamed.class, new UserTypeCounter("c", 1));
+    }
 }

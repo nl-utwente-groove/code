@@ -211,6 +211,9 @@ public class UserSeqOpsTest {
     public void testImproperResults() throws FormatException {
         for (var family : List.of(AlgebraFamily.DEFAULT, AlgebraFamily.BIG)) {
             assertInstanceOf(ErrorValue.class, value(family, "stranger()"), family.getName());
+            // a value of a user type that is not loaded
+            assertInstanceOf(ErrorValue.class, value(family, "outsider()"), family.getName());
+            assertInstanceOf(ErrorValue.class, value(family, "outsiders()"), family.getName());
             assertInstanceOf(ErrorValue.class,
                              value(family, "withNullComponent(UserTypeChecked(\"a\"))"),
                              family.getName());

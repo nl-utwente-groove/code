@@ -113,7 +113,7 @@ public final class JavaUserAlgebra extends UserAlgebra<Object> {
 
     /**
      * Checks that a value returned by user code is a proper user value: an instance of
-     * a user type of which every component is a valid value of its sort in the default
+     * a loaded user type of which every component is a valid value of its sort in the default
      * family, as for the values that the rules and graphs give rise to. User code can
      * break this, for instance by returning a record with a {@code null} component;
      * the rest of GROOVE relies on it (see {@link #toValidTerm(Object)}).
@@ -126,6 +126,13 @@ public final class JavaUserAlgebra extends UserAlgebra<Object> {
         if (!isValidValue(value)) {
             throw Exceptions
                 .illegalArg("Value '%s' of class %s is not an instance of a user type", value,
+                            claz.getName());
+        }
+        // the user type has to be a loaded one: user code can return a value of
+        // another user type, for an operation that yields a user interface
+        if (UserSignature.getValueSet(value) == null) {
+            throw Exceptions
+                .illegalArg("Value '%s' is of user type %s, which is not loaded", value,
                             claz.getName());
         }
         var op = UserSignature.getOperators().get(claz.getSimpleName());

@@ -417,12 +417,11 @@ public class Operator implements Comparable<Operator> {
 
     /**
      * Returns the sequence sort of the variable argument tail of this operator, if it
-     * has a tail of values of a system sort (gh #942). Such an operator can be called
+     * has a tail (gh #942). Such an operator can be called
      * with a single argument of that sort in the position of its last parameter,
      * which then is the tail as a whole, instead of with the elements of the tail listed.
      * The sort of an argument tells the two apart (see {@link #takesSort}).
-     * @return the sequence sort, or {@code null} if this operator has no tail or
-     * the tail consists of user values
+     * @return the sequence sort, or {@code null} if this operator has no tail
      * @see #hasTail()
      */
     @AIGenerated("Claude Fable 5.2, 2026-12")
@@ -435,7 +434,7 @@ public class Operator implements Comparable<Operator> {
     /**
      * Tests if this operator takes the variable argument tail as a whole at a given
      * position of a call with a given number of arguments, as far as position and number go:
-     * the operator has a tail of values of a system sort, the position is that of
+     * the operator has a tail, the position is that of
      * its last parameter and no arguments follow.
      * The argument at such a position is either the only element of the tail
      * or the tail as a whole.
