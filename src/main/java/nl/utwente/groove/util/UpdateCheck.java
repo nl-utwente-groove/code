@@ -131,7 +131,8 @@ public final class UpdateCheck {
                 throw new IOException(String
                     .format("Fetching %s yielded HTTP status %d", uri, status));
             }
-            return parse(new StringReader(response.body()));
+            // the installers are assets of the release of this manifest
+            return parse(new StringReader(response.body()), uri);
         }
     }
 
