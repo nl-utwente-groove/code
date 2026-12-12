@@ -40,12 +40,12 @@ import nl.utwente.groove.util.AIGenerated;
  * a name that is not declared in a user interface they both implement can be used by
  * one user type only.
  * <p>
- * A method of the interface annotated with {@link UserOperation} that has no parameters
- * and returns a sequence of values of a system sort (an {@link IntSeq}, {@link RealSeq},
- * {@link BoolSeq} or {@link StringSeq}) declares a sequence-valued field: like such a
- * field {@code c} of a user type, it stands for the operations {@code cAt} and {@code cSize}
- * next to the operation {@code c} itself. User types that both have a sequence-valued
- * field of that name have to implement a user interface that declares it.
+ * In particular, user types that both have a sequence-valued field of the same name
+ * have to implement a user interface that declares it, by a method without parameters
+ * that returns the sequence (an {@link IntSeq}, {@link RealSeq}, {@link BoolSeq}
+ * or {@link StringSeq}). Like any operation that yields a sequence, its elements are
+ * reached through the operators of the sequence sort, as in {@code at(c(v), i)}
+ * and {@code size(c(v))}.
  * <p>
  * A user interface may be used as the type of a parameter or the return type of a user
  * operation, and it may extend other user interfaces; an operation belongs to the

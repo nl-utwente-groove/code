@@ -104,56 +104,6 @@ public class Operator implements Comparable<Operator> {
     }
 
     /**
-     * Constructs the operator for a generated accessor of a sequence-valued field
-     * of a user type or user interface. The operator takes a value of the user type
-     * as its first argument; its name is derived from the name of the field
-     * (see {@link SeqAccessor#getName(String)}).
-     * @param field the method that yields the sequence: the accessor method of the
-     * field of a user type, or the method that declares the field in a user interface
-     * @param accessor the kind of accessor
-     * @throws IllegalArgumentException if the type of the field is not a sequence type
-     * of a system sort
-     */
-    @AIGenerated("Claude Fable 5.2, 2026-11")
-    Operator(Method field, SeqAccessor accessor) throws IllegalArgumentException {
-        var elementType = getSeqElementType(field.getReturnType());
-        if (elementType == null) {
-            throw Exceptions
-                .illegalArg("Type %s of field '%s' is not a sequence type of a system sort",
-                            field.getReturnType().getSimpleName(), field.getName());
-        }
-        this.declaringSort = Sort.USER;
-        this.inverse = false;
-        this.varArgs = false;
-        this.bracket = false;
-        this.zeroArgs = false;
-        this.constructor = false;
-        this.tail = false;
-        this.tailSeqSort = null;
-        this.enumerator = false;
-        this.indeterminate = false;
-        this.name = accessor.getName(field.getName());
-        this.methodName = this.name;
-        this.parameterSorts = new ArrayList<>();
-        this.parameterSorts.add(Sort.USER);
-        switch (accessor) {
-        case AT -> {
-            this.parameterSorts.add(Sort.INT);
-            this.returnSort = toReturnSort(elementType);
-            this.description = "Element of sequence-valued field '" + field.getName() + "'";
-        }
-        case SIZE -> {
-            this.returnSort = Sort.INT;
-            this.description = "Length of sequence-valued field '" + field.getName() + "'";
-        }
-        default -> throw Exceptions.unreachable();
-        }
-        this.arity = this.parameterSorts.size();
-        this.symbol = null;
-        this.kind = OpKind.CALL;
-    }
-
-    /**
      * Returns the type of the elements of the variable argument tail of a user-defined
      * constructor or method, or {@code null} if it has no such tail.
      * There is a tail if the last parameter is of one of the sequence types
@@ -663,33 +613,6 @@ public class Operator implements Comparable<Operator> {
 
     /** Flag indicating if this operator is the constructor of a user type. */
     private final boolean constructor;
-
-    /**
-     * The accessors that are generated for a sequence-valued field of a user type,
-     * next to the operator of the name of the field itself, which yields the sequence
-     * as a whole, as the operator for a field of another type yields its value.
-     * The generated accessors are shorthand for the built-in operators of the sequence
-     * sort applied to that sequence.
-     */
-    @AIGenerated("Claude Fable 5.2, 2026-11")
-    public enum SeqAccessor {
-        /** Yields the element at a given position, counting from 0. */
-        AT("At"),
-        /** Yields the number of elements. */
-        SIZE("Size");
-
-        private SeqAccessor(String suffix) {
-            this.suffix = suffix;
-        }
-
-        /** Returns the name of the operator for this accessor of a field with a given name. */
-        public String getName(String fieldName) {
-            return fieldName + this.suffix;
-        }
-
-        /** The suffix that turns the name of a field into the name of the operator. */
-        private final String suffix;
-    }
 
     /**
      * Indicates if there are more operators with the same name

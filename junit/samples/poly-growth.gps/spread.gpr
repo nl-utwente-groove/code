@@ -46,7 +46,7 @@
         </edge>
         <edge from="c" to="c">
             <attr name="label">
-                <string>let:val = coeffsAt(t.p, range(coeffsSize(t.p)))</string>
+                <string>let:val = at(coeffs(t.p), range(size(coeffs(t.p))))</string>
             </attr>
         </edge>
         <edge from="c" to="f">

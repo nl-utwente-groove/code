@@ -24,9 +24,8 @@ import nl.utwente.groove.annotation.UserOperation;
 import nl.utwente.groove.util.AIGenerated;
 
 /**
- * Erroneous user interface: it declares a sequence-valued field of a type that is
- * not a sequence of a system sort (gh #933). An operation without parameters that
- * yields a sequence of user values is no field but an operation (gh #942; see {@link UserGroup}).
+ * Erroneous user interface: it declares an operation that yields a sequence
+ * of unknown elements (gh #933, gh #942).
  * @author Arend Rensink
  * @version $Revision$
  */

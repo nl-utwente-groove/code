@@ -14,6 +14,16 @@
                 <string>310 80 60 30</string>
             </attr>
         </node>
+        <node id="pc">
+            <attr name="layout">
+                <string>310 0 60 30</string>
+            </attr>
+        </node>
+        <node id="cs">
+            <attr name="layout">
+                <string>540 0 60 30</string>
+            </attr>
+        </node>
         <node id="psz">
             <attr name="layout">
                 <string>540 80 60 30</string>
@@ -62,6 +72,16 @@
         <edge from="pv" to="pv">
             <attr name="label">
                 <string>user:</string>
+            </attr>
+        </edge>
+        <edge from="pc" to="pc">
+            <attr name="label">
+                <string>prod:</string>
+            </attr>
+        </edge>
+        <edge from="cs" to="cs">
+            <attr name="label">
+                <string>intseq:</string>
             </attr>
         </edge>
         <edge from="psz" to="psz">
@@ -114,14 +134,24 @@
                 <string>p</string>
             </attr>
         </edge>
-        <edge from="psz" to="pv">
+        <edge from="pc" to="pv">
+            <attr name="label">
+                <string>arg:0</string>
+            </attr>
+        </edge>
+        <edge from="pc" to="cs">
+            <attr name="label">
+                <string>user:coeffs</string>
+            </attr>
+        </edge>
+        <edge from="psz" to="cs">
             <attr name="label">
                 <string>arg:0</string>
             </attr>
         </edge>
         <edge from="psz" to="n">
             <attr name="label">
-                <string>user:coeffsSize</string>
+                <string>intseq:size</string>
             </attr>
         </edge>
         <edge from="pr" to="f">
@@ -149,7 +179,7 @@
                 <string>at</string>
             </attr>
         </edge>
-        <edge from="pat" to="pv">
+        <edge from="pat" to="cs">
             <attr name="label">
                 <string>arg:0</string>
             </attr>
@@ -161,7 +191,7 @@
         </edge>
         <edge from="pat" to="e">
             <attr name="label">
-                <string>user:coeffsAt</string>
+                <string>intseq:at</string>
             </attr>
         </edge>
         <edge from="e" to="f">

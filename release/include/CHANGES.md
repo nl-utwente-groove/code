@@ -9,6 +9,11 @@ Release 8.0.1, unreleased
   that has a `@UserDisplay` method by the string that method returns, as the state
   display of the Simulator does; the editor view of the Imager (option `-e`) shows
   the constructor term
+- Incompatible: the operations `cAt` and `cSize` that were generated for a
+  sequence-valued field `c` of a `@UserType` record (since 7.7.0) or of a
+  `@UserInterface` (since 7.8.0) are gone; write `at(c(v), i)` and `size(c(v))`
+  instead. A method of a user interface without parameters that returns a sequence
+  is an operation like any other, no longer the declaration of a field (gh #942)
 
 Release 8.0.0, 24 November 2026
 -------------------------------

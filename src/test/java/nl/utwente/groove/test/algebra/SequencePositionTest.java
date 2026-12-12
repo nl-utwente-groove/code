@@ -201,12 +201,13 @@ public class SequencePositionTest {
         var pair = "UserTypeSeqPair([1,2],3,4)";
         assertEquals(IntSeq.of(1, 2), eval("first(" + pair + ")"));
         assertEquals(IntSeq.of(3, 4), eval("second(" + pair + ")"));
-        assertEquals(2, eval("firstAt(" + pair + ",1)"));
-        assertEquals(2, eval("firstSize(" + pair + ")"));
-        assertEquals(4, eval("secondAt(" + pair + ",1)"));
-        // the sequence-valued field of a user interface
+        assertEquals(2, eval("at(first(" + pair + "),1)"));
+        assertEquals(2, eval("size(first(" + pair + "))"));
+        assertEquals(4, eval("at(second(" + pair + "),1)"));
+        // an operation of a user interface that yields a sequence
         assertEquals(IntSeq.of(1, 2, 3), eval("items(UserTypeStack(\"s\",1,2,3))"));
         assertEquals(IntSeq.of(4, 5), eval("items(UserTypeQueue(\"q\",4,5))"));
+        assertEquals(5, eval("at(items(UserTypeQueue(\"q\",4,5)),1)"));
         // a value of another user type
         assertInstanceOf(ErrorValue.class, apply("coeffs", new UserTypeBag(IntSeq.of(1))));
     }

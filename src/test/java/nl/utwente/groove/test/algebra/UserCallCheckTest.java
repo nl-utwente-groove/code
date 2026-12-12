@@ -93,9 +93,9 @@ public class UserCallCheckTest {
         assertEquals("c", eval("name(UserTypeCounter(\"c\",5))"));
         assertEquals("s", eval("name(UserTypeStack(\"s\",1,2))"));
         assertEquals(5, eval("count(UserTypeCounter(\"c\",5))"));
-        // the generated accessors of a sequence-valued field of a user interface
-        assertEquals(2, eval("itemsSize(UserTypeStack(\"s\",1,2))"));
-        assertEquals(2, eval("itemsAt(UserTypeQueue(\"q\",1,2),1)"));
+        // the elements of a sequence yielded by an operation of a user interface
+        assertEquals(2, eval("size(items(UserTypeStack(\"s\",1,2)))"));
+        assertEquals(2, eval("at(items(UserTypeQueue(\"q\",1,2)),1)"));
         // a default method of a user interface
         assertEquals(true, eval("isEmpty(UserTypeQueue(\"q\"))"));
         assertEquals(false, eval("isEmpty(UserTypeStack(\"s\",1))"));
@@ -123,9 +123,9 @@ public class UserCallCheckTest {
         assertRejected("count(UserTypeStack(\"s\"))",
                        "User operation 'count' is not implemented for a value of type UserTypeStack, "
                            + "only for UserTypeCounter");
-        // a generated accessor
-        assertRejected("itemsAt(UserTypeCounter(\"c\",5),0)",
-                       "User operation 'itemsAt' is not implemented for a value of type UserTypeCounter, "
+        // an operation that yields a sequence
+        assertRejected("items(UserTypeCounter(\"c\",5))",
+                       "User operation 'items' is not implemented for a value of type UserTypeCounter, "
                            + "only for " + CONTAINER);
         // the receiver is a constructor call rather than a constant
         assertRejected("next(UserTypeCounter(n,5))",
@@ -216,7 +216,7 @@ public class UserCallCheckTest {
     public void testUnknownClass() throws FormatException {
         parse("next(x)");
         parse("count(x)");
-        parse("itemsSize(x)");
+        parse("size(items(x))");
         parse("sameItems(x,y)");
         parse("sameItems(UserTypeStack(\"s\"),y)");
         parse("countCoeffs(x,y)");
@@ -285,10 +285,10 @@ public class UserCallCheckTest {
         assertEquals(Collections.singletonList(stack), profiles.get(0).args());
         assertEquals(Collections.singletonList(queue), profiles.get(1).args());
         assertNull(profiles.get(0).result());
-        // a generated accessor only has a user-sorted receiver
-        profiles = UserSignature.getProfiles(getOperator("itemsAt"), 2);
+        // an operation that yields a sequence has no user-typed result
+        profiles = UserSignature.getProfiles(getOperator("items"), 1);
         assertEquals(2, profiles.size());
-        assertEquals(sets(stack, null), profiles.get(0).args());
+        assertEquals(Collections.singletonList(stack), profiles.get(0).args());
         assertNull(profiles.get(0).result());
         // the refined implementation yields the receiver's own type
         var push = getOperator("push");

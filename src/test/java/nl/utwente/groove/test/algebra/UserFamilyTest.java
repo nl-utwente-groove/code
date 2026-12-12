@@ -112,7 +112,7 @@ public class UserFamilyTest {
         assertEquals(true, value(family, "isNeg(UserTypeIntBool(-3, true))"));
         assertEquals(2.0, value(family, "sqrt(4.0)"));
         assertEquals(2, value(family, "degree(" + POLY + ")"));
-        assertEquals(20, value(family, "coeffsAt(" + POLY + ", 1)"));
+        assertEquals(20, value(family, "at(coeffs(" + POLY + "), 1)"));
     }
 
     /**
@@ -129,11 +129,11 @@ public class UserFamilyTest {
         assertEquals(BigInteger.valueOf(3), value(family, "getInt(" + INT_BOOL + ")"));
         assertEquals(true, value(family, "isNeg(UserTypeIntBool(-3, true))"));
         assertEquals(0, new BigDecimal("2.0").compareTo((BigDecimal) value(family, "sqrt(4.0)")));
-        // the tail of a constructor, and the accessors of a sequence-valued component
+        // the tail of a constructor, and the elements of a sequence-valued component
         assertEquals(new UserTypePoly("p", IntSeq.of(10, 20, 30)), value(family, POLY));
         assertEquals(BigInteger.valueOf(2), value(family, "degree(" + POLY + ")"));
-        assertEquals(BigInteger.valueOf(20), value(family, "coeffsAt(" + POLY + ", 1)"));
-        assertEquals(BigInteger.valueOf(3), value(family, "coeffsSize(" + POLY + ")"));
+        assertEquals(BigInteger.valueOf(20), value(family, "at(coeffs(" + POLY + "), 1)"));
+        assertEquals(BigInteger.valueOf(3), value(family, "size(coeffs(" + POLY + "))"));
         assertEquals(new UserTypePoly("p", IntSeq.of(10, 20, 30, 40)),
                      value(family, "append(" + POLY + ", 30 + 10)"));
         // the value prints and converts to a term as in the default family
@@ -155,7 +155,7 @@ public class UserFamilyTest {
         checkError(family, Sort.USER, "UserTypeIntBool(" + huge + ", true)");
         checkError(family, Sort.INT, "getInt(UserTypeIntBool(" + huge + ", true))");
         checkError(family, Sort.USER, "UserTypePoly(\"p\", 1, " + huge + ")");
-        checkError(family, Sort.INT, "coeffsAt(" + POLY + ", " + huge + ")");
+        checkError(family, Sort.INT, "sumAt(" + POLY + ", " + huge + ")");
         // a real that is out of range has no literal: the operation is applied as the matcher does
         var hugeReal = new BigDecimal("1e400");
         var sqrt = family.getOperation(operator("sqrt")).applyStrict(List.of(hugeReal));
@@ -194,7 +194,7 @@ public class UserFamilyTest {
         assertEquals(pointOf(Sort.BOOL), value(family, "isNeg(" + INT_BOOL + ")"));
         assertEquals(pointOf(Sort.REAL), value(family, "sqrt(4.0)"));
         // the operations themselves, as the matcher applies them
-        for (var name : List.of("UserTypeIntBool", "getInt", "append", "coeffsAt", "randomInt")) {
+        for (var name : List.of("UserTypeIntBool", "getInt", "append", "coeffs", "randomInt")) {
             var op = operator(name);
             var args = op.getParamSorts().stream().map(this::pointOf).toList();
             assertEquals(pointOf(op.getResultSort()), family.getOperation(op).applyStrict(args),

@@ -49,7 +49,6 @@ import org.eclipse.jdt.annotation.NonNull;
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
 
-import nl.utwente.groove.algebra.Operator.SeqAccessor;
 import nl.utwente.groove.algebra.syntax.CallExpr;
 import nl.utwente.groove.algebra.syntax.Expression;
 import nl.utwente.groove.algebra.syntax.FieldExpr;
@@ -555,9 +554,8 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
      * is not an operation of its own, and is not added (see {@link #implementsInterfaceOp}):
      * that is how user types share a name (gh #933).
      * A sequence-valued field has an operation of its own name, which yields the
-     * sequence, as any field has (gh #942), and two generated ones (see {@link SeqAccessor}),
-     * all based on the accessor method of the field. A user interface
-     * declares such a field by a method without parameters that returns the sequence.
+     * sequence, as any field has (gh #942); its elements are reached through the
+     * operators of the sequence sort.
      */
     private static void parseUserClass(FallibleObject<? extends Map<Operator,Impl>> result,
                                        Class<?> claz, Set<Class<?>> others) {
@@ -596,7 +594,7 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
                         // of the constructor arguments, elsewhere it is one argument (gh #942)
                         if (checkSeqField(result, rc.getAccessor())) {
                             if (!implementsInterfaceOp(result, rc.getAccessor(), implemented)) {
-                                addSeqAccessors(result, rc.getAccessor());
+                                addExecutable(result, rc.getAccessor());
                             }
                         } else {
                             clazOk = false;
@@ -635,14 +633,6 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
                 result.addError("User operation '%s.%s' is not public", className, m.getName());
             } else if (!isStatic && implementsInterfaceOp(result, m, implemented)) {
                 // the operation is that of the user interface
-            } else if (isUserInterface && !isStatic && m.getParameterCount() == 0
-                && Seq.class.isAssignableFrom(m.getReturnType())
-                && m.getReturnType() != UserSeq.class) {
-                // the declaration of a sequence-valued field; a sequence of user values
-                // cannot be a field, so an operation yielding one is an operation (gh #942)
-                if (checkSeqField(result, m)) {
-                    addSeqAccessors(result, m);
-                }
             } else {
                 try {
                     var newMethod = checkMethod(m, others);
@@ -655,11 +645,10 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
         checkDisplayMethods(result, claz, isUserType);
     }
 
-    /** Checks the type of a sequence-valued field of a user type or user interface,
+    /** Checks the type of a sequence-valued field of a user type,
      * which has to be a sequence of values of a system sort, and adds the error
      * to a given result if it is not.
-     * @param field the accessor method of the field, or the method that declares it
-     * in a user interface
+     * @param field the accessor method of the field
      * @return {@code true} if the type is correct
      */
     @AIGenerated("Claude Fable 5.2, 2026-11")
@@ -677,23 +666,6 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
             return false;
         } else {
             return true;
-        }
-    }
-
-    /** Adds the operations of a sequence-valued field of a user type
-     * or user interface to a given result: the one of the name of the field, which
-     * yields the sequence (gh #942), and the generated accessors.
-     * @param field the accessor method of the field, or the method that declares it
-     * in a user interface
-     * @see SeqAccessor
-     */
-    @AIGenerated("Claude Fable 5.2, 2026-11")
-    private static void addSeqAccessors(FallibleObject<? extends Map<Operator,Impl>> result,
-                                        Method field) {
-        addExecutable(result, field);
-        for (var accessor : SeqAccessor.values()) {
-            addOperator(result, new Operator(field, accessor),
-                        new Impl(field, field.getDeclaringClass(), accessor));
         }
     }
 
@@ -790,8 +762,6 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
     /** Adds a given operation, with its implementation, to a result, or reports
      * an error if the result already has an operation of that name. In that case the existing
      * operation is kept, so that an operator is never paired with the implementation of another.
-     * This also finds the clashes of the operations of a sequence-valued field,
-     * the generated accessors among them, with other operations, in both orders.
      * User types can only have a field or operation of the same name by implementing
      * an operation of a user interface, which is then the one operation of that name
      * (gh #933; see {@link #implementsInterfaceOp}).
@@ -841,38 +811,25 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
     }
 
     /** Returns a description of where a given implementation stems from, for error messages:
-     * the class of the executable on which it is based, and for a generated accessor
-     * the sequence-valued field as well.
+     * the class of the executable on which it is based.
      */
     @AIGenerated("Claude Fable 5.2, 2026-11")
     static private String describeSource(Impl impl) {
-        var exec = impl.executable();
-        var result = "'" + exec.getDeclaringClass().getCanonicalName() + "'";
-        if (impl.accessor() != null) {
-            result += " (generated for sequence-valued field '" + exec.getName() + "')";
-        }
-        return result;
+        return "'" + impl.executable().getDeclaringClass().getCanonicalName() + "'";
     }
 
     /**
      * The implementation of a user operator: the constructor or method that computes
      * its outcome, together with what determines how that is invoked.
-     * @param executable the constructor or method on which the implementation is based;
-     * for a generated accessor of a sequence-valued field, this is the accessor method
-     * of the field, or the method that declares the field in a user interface
+     * @param executable the constructor or method on which the implementation is based
      * @param receiver the user type or user interface whose values this implementation
      * applies to as first argument, if the executable is an instance method of that type;
      * {@code null} for a constructor or a static method. For a user interface,
      * the invocation of the method ends up in the user type of the value, which is
      * how user types share an operation (gh #933).
-     * @param accessor the kind of accessor that this implementation is for
-     * a sequence-valued field of the receiver, or {@code null} if it is not such an accessor.
-     * An accessor is generated, rather than declared by a user operation;
-     * it is evaluated by applying the accessor to the value of the field.
      */
     @AIGenerated("Claude Fable 5.2, 2026-11")
-    public record Impl(Executable executable, @Nullable Class<?> receiver,
-        @Nullable SeqAccessor accessor) {
+    public record Impl(Executable executable, @Nullable Class<?> receiver) {
         /** Returns the implementation consisting of the invocation of a given
          * constructor or method.
          */
@@ -880,13 +837,12 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
             var receiver = exec instanceof Method m && !Modifier.isStatic(m.getModifiers())
                 ? m.getDeclaringClass()
                 : null;
-            return new Impl(exec, receiver, null);
+            return new Impl(exec, receiver);
         }
 
         /** Returns the Java class of the outcome of this implementation:
          * the return type of a method, and the constructed type for a constructor.
-         * This is only meaningful for an operator with result sort {@link Sort#USER}:
-         * for a generated accessor, it is the type of the field rather than of the outcome.
+         * This is only meaningful for an operator with result sort {@link Sort#USER}.
          */
         Class<?> returnClass() {
             return switch (executable()) {
@@ -901,9 +857,8 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
          * of the executable, where every position in a variable argument tail
          * has the element type of the sequence (see {@link Operator#getTailType}).
          * @param index the position of the argument, counting from 0
-         * @return the required class, or {@code null} if this implementation does
-         * not pass the argument on to its executable, as for the position
-         * of a generated accessor
+         * @return the required class, or {@code null} if the executable has
+         * no parameter for the argument
          */
         @Nullable Class<?> parClass(int index) {
             var receiver = receiver();
@@ -943,7 +898,7 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
          */
         Impl refine(Class<?> receiverClass) {
             var receiver = receiver();
-            if (receiver == null || receiver == receiverClass || accessor() != null
+            if (receiver == null || receiver == receiverClass
                 || !receiver.isAssignableFrom(receiverClass)
                 || !(executable() instanceof Method method)) {
                 return this;
@@ -973,7 +928,7 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
                     : null;
             return result == null
                 ? this
-                : new Impl(result, receiverClass, null);
+                : new Impl(result, receiverClass);
         }
     }
 

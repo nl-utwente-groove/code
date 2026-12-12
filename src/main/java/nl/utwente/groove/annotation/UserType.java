@@ -39,11 +39,8 @@ import java.lang.annotation.Target;
  * printed with the elements as trailing arguments;
  * <li> if it is not the last component, the constructor operation takes the sequence
  * as one argument;
- * <li> next to the accessor {@code c}, which yields the sequence, there are two
- * more operations: {@code cAt}, which takes
- * a value of the user type and a position (counting from 0) and yields the element
- * at that position, or an error value if there is none; and {@code cSize}, which
- * yields the number of elements.
+ * <li> the accessor {@code c} yields the sequence, whose elements are reached through
+ * the operators of the sequence sort, as in {@code at(c(v), i)} and {@code size(c(v))}.
  * </ul>
  * Methods of the record annotated with {@link UserOperation} are operations as well.
  * <p>

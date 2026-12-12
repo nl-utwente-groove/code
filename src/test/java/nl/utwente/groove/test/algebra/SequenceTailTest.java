@@ -19,6 +19,7 @@ package nl.utwente.groove.test.algebra;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.Arrays;
@@ -134,41 +135,38 @@ public class SequenceTailTest {
         assertEquals(0, eval("sumAt(UserTypePoly(\"p\",1,1))"));
     }
 
-    /** The elements and the length of a sequence-valued field are read by generated accessors. */
+    /** The elements and the length of a sequence-valued field are read by the operators
+     * of the sequence sort, applied to the field; there are no generated accessors (gh #942).
+     */
     @Test
-    public void testAccessors() throws FormatException {
-        assertEquals(3, eval("coeffsSize(UserTypePoly(\"p\",1,2,3))"));
-        assertEquals(0, eval("coeffsSize(UserTypePoly(\"p\"))"));
-        assertEquals(1, eval("coeffsAt(UserTypePoly(\"p\",1,2,3),0)"));
-        assertEquals(3, eval("coeffsAt(UserTypePoly(\"p\",1,2,3),2)"));
-        assertEquals(4, eval("elemsAt(UserTypeBag(4,5),0)"));
-        // the position may be an expression, such as the last position
-        assertEquals(3,
-                     eval("coeffsAt(UserTypePoly(\"p\",1,2,3),coeffsSize(UserTypePoly(\"p\",1,2,3))-1)"));
+    public void testFieldElements() throws FormatException {
+        assertEquals(3, eval("size(coeffs(UserTypePoly(\"p\",1,2,3)))"));
+        assertEquals(0, eval("size(coeffs(UserTypePoly(\"p\")))"));
+        assertEquals(1, eval("at(coeffs(UserTypePoly(\"p\",1,2,3)),0)"));
+        assertEquals(3, eval("at(coeffs(UserTypePoly(\"p\",1,2,3)),2)"));
+        assertEquals(4, eval("at(elems(UserTypeBag(4,5)),0)"));
         // the elements have the sort of the sequence
-        assertEquals("b", eval("tagsAt(UserTypeTags(\"a\",\"b\"),1)"));
-        assertEquals("ab", eval("concat(tagsAt(UserTypeTags(\"a\",\"b\"),0),\"b\")"));
+        assertEquals("b", eval("at(tags(UserTypeTags(\"a\",\"b\")),1)"));
+        assertEquals("ab", eval("concat(at(tags(UserTypeTags(\"a\",\"b\")),0),\"b\")"));
+        // the accessors of releases 7.7.0 to 8.0.0 are gone
+        assertNull(UserSignature.getOperators().get("coeffsAt"));
+        assertNull(UserSignature.getOperators().get("coeffsSize"));
+        assertThrows(FormatException.class, () -> eval("coeffsSize(UserTypePoly(\"p\",1))"));
     }
 
     /** A position outside the sequence yields an error value, as does a value of another user type
      * if that type is not known when the call is parsed.
      */
     @Test
-    public void testAccessorErrors() throws FormatException {
-        assertInstanceOf(ErrorValue.class, eval("coeffsAt(UserTypePoly(\"p\",1,2,3),3)"));
-        assertInstanceOf(ErrorValue.class, eval("coeffsAt(UserTypePoly(\"p\",1,2,3),-1)"));
-        assertInstanceOf(ErrorValue.class, eval("coeffsAt(UserTypePoly(\"p\"),0)"));
+    public void testFieldElementErrors() throws FormatException {
+        assertInstanceOf(ErrorValue.class, eval("at(coeffs(UserTypePoly(\"p\",1,2,3)),3)"));
+        assertInstanceOf(ErrorValue.class, eval("at(coeffs(UserTypePoly(\"p\",1,2,3)),-1)"));
+        assertInstanceOf(ErrorValue.class, eval("at(coeffs(UserTypePoly(\"p\")),0)"));
         // all user types have the same sort
         var bag = new UserTypeBag(IntSeq.of(1));
-        assertInstanceOf(ErrorValue.class, apply("coeffsSize", bag));
-        assertInstanceOf(ErrorValue.class, apply("coeffsAt", bag, 0));
+        assertInstanceOf(ErrorValue.class, apply("coeffs", bag));
         // but the type of a constant is known
-        assertThrows(FormatException.class, () -> eval("coeffsSize(UserTypeBag(1))"));
-        assertThrows(FormatException.class, () -> eval("coeffsAt(UserTypeBag(1),0)"));
-        // the accessors are operators like any other, with their own arguments
-        assertThrows(FormatException.class, () -> eval("coeffsAt(UserTypePoly(\"p\",1))"));
-        assertThrows(FormatException.class, () -> eval("coeffsAt(UserTypePoly(\"p\",1),true)"));
-        assertThrows(FormatException.class, () -> eval("coeffsSize(UserTypePoly(\"p\",1),0)"));
+        assertThrows(FormatException.class, () -> eval("size(coeffs(UserTypeBag(1)))"));
         // the field itself is an operator, which yields the sequence (gh #942)
         assertEquals(IntSeq.of(1), eval("coeffs(UserTypePoly(\"p\",1))"));
     }
@@ -220,9 +218,9 @@ public class SequenceTailTest {
         // a constructor with a tail, and an operation of the user type with one
         assertTyping("UserTypePoly(name,x,y)", Sort.USER, Sort.STRING, Sort.INT, Sort.INT);
         assertTyping("sumAt(p,x)", Sort.INT, Sort.USER, Sort.INT);
-        // the generated accessors
-        assertTyping("coeffsAt(p,i)", Sort.INT, Sort.USER, Sort.INT);
-        assertTyping("coeffsSize(p)", Sort.INT, Sort.USER);
+        // the elements of a sequence-valued field
+        assertTyping("at(coeffs(p),i)", Sort.INT, Sort.INTSEQ, Sort.INT);
+        assertTyping("size(coeffs(p))", Sort.INT, Sort.INTSEQ);
         // a user operation of a name that suits a built-in operator on sequences
         assertTyping("append(p,c)", Sort.USER, Sort.USER, Sort.INT);
         // a tail call gives its sort to the other side of a comparison

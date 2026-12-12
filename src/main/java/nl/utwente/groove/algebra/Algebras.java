@@ -145,10 +145,7 @@ public class Algebras {
             sigMap.put("Q" + name, name);
             var impl = e.getValue();
             var exec = impl.executable();
-            // a generated accessor of a sequence-valued field has no documentation
-            Help help = impl.accessor() == null
-                ? createUserHelp(exec, sigMap)
-                : null;
+            Help help = createUserHelp(exec, sigMap);
             if (help != null) {
                 var sources = new StringBuilder("Declared in ");
                 sources.append(Help.source(exec.getDeclaringClass().getCanonicalName()));
