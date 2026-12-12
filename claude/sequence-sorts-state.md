@@ -614,16 +614,40 @@ Section 5.5 of the plan, on branch `userseq-element-types` (2990214f4).
   else was found wrong in C1, C2 or the removal of the accessors (main code of
   7204f5411..63feadd75 read: `AlgebraFamily.UserOperation`, the user and sequence
   algebras, `Operator`, `UserSignature`).
-- **Found, not touched.**
-  - On a node label, `userseq:append(a.ss, a.s)` fails with "is not of required type
-    userseq" when a user operation named `append` is loaded: in the first parse pass
-    the fields have no sort yet, the call is typed as the user operation, and the
-    hiding rule of B1 then drops the built-in one. `userseq:userseq:append(...)`
-    works, and so does a `let:` edge. A wart of B1, with any sequence sort.
-  - The elements of a `userseq` constant print with a space after the comma of their
-    arguments (`[UserTypeCounter("z", 1)]`), a single user value without
-    (`UserTypeCounter("z",1)`). From C1.
-- **Gates** (2026-12-12): suite with slow tests, without GUI tests, against the
+- **Node labels no longer need a second prefix** (Arend, 2026-12-12: "Having to type
+  userseq:userseq:append(...) makes no sense to me"). The cause was not in C3. A node
+  label is tested twice: when it is parsed (`AspectContent.parseContent`), with an
+  empty sort map, so that every field has every sort; and when the graph is typed
+  (`AspectNode.createExpression`), with the sorts of the type graph. The first test
+  asked for the unique typing, as the second does, and two things went wrong in it
+  that the second would not have got wrong:
+  - a user operation of the name (`append` of `UserTypePoly` in the fixture) typed
+    the call, since its arguments could be of any sort, and so hid the built-in
+    operator (the hiding rule of B1): "is not of required type userseq";
+  - an operator that every sequence sort has with one result sort was ambiguous:
+    `int:size(a.ss)` gave "Typing is ambiguous: add type prefixes", without any user
+    operation, as `bool:a.x == a.y` does since long before sequences.
+
+  Repaired in two places. The test at parse time is now `ExprTree.checkSort`: there
+  is a typing of the required sort for some sorts of the fields; no hiding and no
+  ambiguity there, since the sorts that decide both are not known yet. And where the
+  context requires a sort (`toExpression(Sort, SortMap)`), a user operation whose
+  result is not of that sort does not hide the built-in one, so that
+  `userseq:append(a.ss, a.s)` is also typed in a grammar without type graph. Left as
+  it is: inside another call in a grammar without type graph the user operation
+  still hides (`int:size(append(a.ss, a.s))` needs `userseq:append`), which is what
+  the warning on the user operation says. Errors that the first test used to give
+  for a node label now come from the second, with the same text. Tests:
+  `UserSeqElementTypeTest.testNodeExpressionSorts`, `SequenceSortTest.testCheckSort`
+  and `testHidingUserOperation`.
+- **Found, not touched.** The elements of a `userseq` constant print with a space
+  after the comma of their arguments (`[UserTypeCounter("z", 1)]`), a single user
+  value without (`UserTypeCounter("z",1)`). From C1.
+- **Gates after the repair of the node labels** (2026-12-12, on the tip): suite with
+  slow tests, without GUI tests, against the corpus, 1217 run, no failures, no skips;
+  whole-project null check no errors, 13 warnings, the baseline. No GUI tests:
+  nothing under `gui/` is touched.
+- **Gates of the slice** (2026-12-12): suite with slow tests, without GUI tests, against the
   corpus, 1213 run, no skips, one failure: `UserSignatureTest.testSequenceErrors`
   counted the messages for the fixture class that the repair extended. The
   expectation was extended and the class rerun, which passes; the suite was not

@@ -161,7 +161,7 @@ public class ExprTree extends AExprTree<ExprTree.ExprOp,ExprTree> {
     public Expression toExpression(SortMap sortMap) throws FormatException {
         assert isFixed();
         getErrors().throwException();
-        var choice = toExpressions(sortMap);
+        var choice = toExpressions(sortMap, null, false);
         if (choice.size() > 1) {
             throw new FormatException(
                 "Expression '%s' does not have a unique type; add type prefix", getParseString());
@@ -182,7 +182,7 @@ public class ExprTree extends AExprTree<ExprTree.ExprOp,ExprTree> {
     public Expression toExpression(Sort sort, SortMap sortMap) throws FormatException {
         assert isFixed();
         getErrors().throwException();
-        var choice = toExpressions(sortMap);
+        var choice = toExpressions(sortMap, sort, false);
         Expression result = choice.get(sort);
         if (result == null) {
             throw new FormatException("Expression '%s' is not of required type %s",
@@ -193,11 +193,38 @@ public class ExprTree extends AExprTree<ExprTree.ExprOp,ExprTree> {
     }
 
     /**
+     * Checks that this tree can be typed as a given sort for some choice of the
+     * sorts of its identifiers. This is the test for an expression of which the
+     * context is not known yet, such as a node label while it is parsed: the sorts of
+     * the fields are those of the type graph, which come in later
+     * (see {@link #toExpression(Sort, SortMap)}). The test therefore does not ask
+     * for a unique typing, and no operator hides another: both are decided by sorts
+     * that are not known here.
+     * @param sort the required sort
+     * @throws FormatException if this tree has errors, or no typing of the required sort
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public void checkSort(Sort sort) throws FormatException {
+        assert isFixed();
+        getErrors().throwException();
+        if (!toExpressions(SortMap.newInstance(), sort, true).containsKey(sort)) {
+            throw new FormatException("Expression '%s' is not of required type %s",
+                getParseString(), sort);
+        }
+    }
+
+    /**
      * Returns the multi-expression derived from this tree.
      * @param sortMap mapping from known variables to types. Only variables in this map are
      * allowed to occur in the term.
+     * @param required the sort that the expression is required to have, or {@code null}
+     * if any sort will do; a typing of another sort may be in the result
+     * @param lenient if {@code true}, the result has one typing for every sort that
+     * this tree can be typed as, also if there are more and if a user operator
+     * hides the one that is used (see {@link #checkSort(Sort)})
      */
-    private MultiExpression toExpressions(SortMap sortMap) throws FormatException {
+    private MultiExpression toExpressions(SortMap sortMap, @Nullable Sort required,
+                                          boolean lenient) throws FormatException {
         MultiExpression result;
         if (hasConstant()) {
             Constant constant = toConstant();
@@ -211,11 +238,11 @@ public class ExprTree extends AExprTree<ExprTree.ExprOp,ExprTree> {
                 }
             }
         } else if (this.seqElems != null) {
-            result = toSeqExprs(sortMap);
+            result = toSeqExprs(sortMap, lenient);
         } else if (getOp().getKind() == OpKind.ATOM) {
             result = toAtomExprs(sortMap);
         } else {
-            result = toCallExprs(sortMap);
+            result = toCallExprs(sortMap, required, lenient);
         }
         return result;
     }
@@ -228,12 +255,13 @@ public class ExprTree extends AExprTree<ExprTree.ExprOp,ExprTree> {
      * @see CallExpr#newSeq(boolean, Sort, List)
      */
     @AIGenerated("Claude Fable 5.2, 2026-12")
-    private MultiExpression toSeqExprs(SortMap sortMap) throws FormatException {
+    private MultiExpression toSeqExprs(SortMap sortMap,
+                                       boolean lenient) throws FormatException {
         var seqElems = this.seqElems;
         assert seqElems != null;
         var elemExprs = new ArrayList<MultiExpression>();
         for (var elem : seqElems) {
-            elemExprs.add(elem.toExpressions(sortMap));
+            elemExprs.add(elem.toExpressions(sortMap, null, lenient));
         }
         var result = new MultiExpression();
         // a sort that all elements have, for the error message
@@ -582,13 +610,19 @@ public class ExprTree extends AExprTree<ExprTree.ExprOp,ExprTree> {
     /**
      * Returns the set of derivable expressions in case the top level is
      * a non-atomic operator.
+     * @param required the sort that the call is required to have, or {@code null}
+     * if any sort will do
+     * @param lenient if {@code true}, no operator hides another and a second typing
+     * with the same result sort is no error
+     * @see #toExpressions(SortMap, Sort, boolean)
      */
-    private MultiExpression toCallExprs(SortMap sortMap) throws FormatException {
+    private MultiExpression toCallExprs(SortMap sortMap, @Nullable Sort required,
+                                        boolean lenient) throws FormatException {
         MultiExpression result = new MultiExpression();
         List<MultiExpression> resultArgs = new ArrayList<>();
         // all children are arguments
         for (ExprTree arg : getArgs()) {
-            resultArgs.add(arg.toExpressions(sortMap));
+            resultArgs.add(arg.toExpressions(sortMap, null, lenient));
         }
         // the error of a correctly sorted call of a user operator that
         // none of the implementations of that operator can be invoked with
@@ -604,7 +638,9 @@ public class ExprTree extends AExprTree<ExprTree.ExprOp,ExprTree> {
                 // a user operator hides the operators of its name on sequences (gh #942),
                 // so that a call that had one typing before there were such operators keeps it;
                 // this relies on the user operators coming first, which they do because
-                // the operators are ordered by sort and the sequence sorts are the last ones
+                // the operators are ordered by sort and the sequence sorts are the last ones.
+                // A user operator whose result is not of the required sort does not hide:
+                // that call was not typed by it before either
                 assert Sort.USER.compareTo(op.getDeclaringSort()) < 0;
                 continue;
             }
@@ -620,8 +656,9 @@ public class ExprTree extends AExprTree<ExprTree.ExprOp,ExprTree> {
                         throw e;
                     }
                 }
-                duplicate = (result.put(op.getResultSort(), expr) != null);
-                userTyped |= op.getDeclaringSort() == Sort.USER;
+                duplicate = (result.put(op.getResultSort(), expr) != null) && !lenient;
+                userTyped |= !lenient && op.getDeclaringSort() == Sort.USER
+                    && (required == null || required == op.getResultSort());
             } catch (FormatException e) {
                 // this candidate did not work out; proceed
             }

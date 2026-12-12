@@ -669,8 +669,9 @@ public sealed interface AspectContent
                 } else {
                     // then it must be an expression
                     ExprTree exprTree = Expression.parse(text);
-                    // check if the expression has the appropriate type
-                    exprTree.toExpression(getSort());
+                    // check if the expression can have the appropriate type; the sorts
+                    // of the fields in it are only known once the graph is typed
+                    exprTree.checkSort(getSort());
                     result = new ExprContent(this, exprTree);
                 }
             }

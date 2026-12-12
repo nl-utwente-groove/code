@@ -205,15 +205,53 @@ public class UserSeqElementTypeTest {
         assertRuleErrors(List.of("Unknown user type 'Stak'"), value("x", "userseq=Stak:", "ss"));
     }
 
+    /**
+     * An expression on a node is typed with the sorts that the type graph gives to
+     * its fields, and with the sort of the node: the call needs no sort prefix of its
+     * own, also where a user operation has the name of the built-in operator
+     * (the fixture has a user operation {@code append}, on another user type).
+     */
+    @Test
+    public void testNodeExpressionSorts() throws IOException {
+        var id = edge("a", "id:a", "a");
+        assertRuleErrors(List.of(), edge("x", "userseq:append(a.ss, a.s)", "x"), id);
+        assertRuleErrors(List.of(), edge("x", "int:size(append(a.ss, a.s))", "x"), id);
+        // an operator that every sequence sort has, with the same result sort
+        assertRuleErrors(List.of(), edge("x", "int:size(a.ss)", "x"), id);
+        assertRuleErrors(List.of(), edge("x", "bool:a.ss == a.cs", "x"), id);
+        // without a type graph the sort of the node is what there is to go by
+        assertEquals(List.of(), untypedErrors(edge("x", "userseq:append(a.ss, a.s)", "x"), id));
+        assertEquals(List.of("Typing of 'size(a.ss)' is ambiguous: add type prefixes"),
+                     untypedErrors(edge("x", "int:size(a.ss)", "x"), id));
+        assertEquals(List.of(), untypedErrors(edge("x", "int:userseq:size(a.ss)", "x"), id));
+        // inside another call the user operation still hides the built-in one
+        // when the sorts of the arguments are not known
+        assertEquals(List
+            .of("Operator 'size' not applicable to arguments in 'size(append(a.ss, a.s))'"),
+                     untypedErrors(edge("x", "int:size(append(a.ss, a.s))", "x"), id));
+        assertEquals(List.of(),
+                     untypedErrors(edge("x", "int:size(userseq:append(a.ss, a.s))", "x"), id));
+    }
+
+    /** Returns the errors of a rule of a grammar without type graph, in order.
+     * The rule is put into the grammar, since the labels that such a grammar knows
+     * are those of its own graphs.
+     */
+    private List<String> untypedErrors(String[][]... edges) throws IOException {
+        var grammar = UserTypeFixture.newGrammar(new AspectGraph[0]);
+        var rule = UserTypeFixture.graph(grammar, GraphRole.RULE, edges);
+        UserTypeFixture.putRules(grammar, rule);
+        var model = grammar.getRuleModel(rule.getQualName());
+        assertNotNull(model);
+        return UserTypeFixture.toStrings(model.getErrors(), model.getSource());
+    }
+
     /** The value of a declared expression node has to be known to have elements
      * of the declared type.
      */
     @Test
     public void testDeclaredExpression() throws IOException {
-        // the fixture has a user operation append, which hides the built-in one
-        // unless the call has a prefix of its own
-        assertRuleErrors(List.of(),
-                         edge("x", "userseq=UserTypeStack:userseq:append(a.ss, a.s)", "x"),
+        assertRuleErrors(List.of(), edge("x", "userseq=UserTypeStack:append(a.ss, a.s)", "x"),
                          edge("a", "id:a", "a"));
         assertRuleErrors(List.of(), edge("x", "userseq=UserTypeStack:stacks(2)", "x"));
         assertRuleErrors(List.of(), edge("x", "userseq=UserContainer:[a.s, a.q]", "x"),

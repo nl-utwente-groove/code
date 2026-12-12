@@ -734,8 +734,52 @@ public class SequenceSortTest {
             assertSame(Sort.INTSEQ, parse("intseq:append(p, c)").getSort());
             assertSame(Sort.INTSEQ, parse("append([1], c)").getSort());
             assertSame(Sort.USER, parse("user:append(p, c)").getSort());
+            // a sort that the context requires decides as the prefix does:
+            // the user operation does not yield a sequence, so it hides nothing there
+            var tree = Expression.parse("append(p, c)");
+            assertSame(Sort.INTSEQ, tree.toExpression(Sort.INTSEQ).getSort());
+            assertSame(Sort.USER, tree.toExpression(Sort.USER).getSort());
+            assertSame(Sort.USERSEQ,
+                       Expression.parse("append(ps, p)").toExpression(Sort.USERSEQ).getSort());
         } finally {
             UserSignature.setUserClass(Collections.emptyList());
+        }
+    }
+
+    /**
+     * The test of an expression of which the context is not known yet asks that
+     * there is a typing of the required sort, not that there is one only: the sorts
+     * of the fields decide that later. A user operation hides nothing in that test.
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    @Test
+    public void testCheckSort() throws FormatException {
+        var names = List.of(QualName.parse("nl.utwente.groove.test.algebra.user.UserTypePoly"));
+        for (boolean loaded : new boolean[] {false, true}) {
+            UserSignature.setUserClass(loaded
+                ? names
+                : Collections.emptyList());
+            try {
+                // one typing for every sequence sort, all of sort int
+                Expression.parse("size(a.xs)").checkSort(Sort.INT);
+                Expression.parse("a.x == a.y").checkSort(Sort.BOOL);
+                // an operator that a user operation of that name would hide
+                Expression.parse("append(a.xs, a.x)").checkSort(Sort.USERSEQ);
+                Expression.parse("append(a.xs, a.x)").checkSort(Sort.INTSEQ);
+                Expression.parse("size(append(a.xs, a.x))").checkSort(Sort.INT);
+                // what no sorts of the fields can repair is an error
+                for (var text : List.of("size(a.xs)", "append(a.xs, 1)", "a.x + \"a\"")) {
+                    assertThrows(FormatException.class,
+                                 () -> Expression.parse(text).checkSort(Sort.STRINGSEQ), text);
+                }
+                assertThrows(FormatException.class,
+                             () -> Expression.parse("append(a.xs, 1)").checkSort(Sort.USERSEQ));
+                // the unique typing is asked where the context is known, as ever
+                assertThrows(FormatException.class,
+                             () -> Expression.parse("size(a.xs)").toExpression(Sort.INT));
+            } finally {
+                UserSignature.setUserClass(Collections.emptyList());
+            }
         }
     }
 
