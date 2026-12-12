@@ -82,7 +82,7 @@ public final class TermStringAlgebra
 
     @Override
     public Expression ite(Expression arg0, Expression arg1, Expression arg2) {
-        return Op.ITE.getOperator().newTerm(arg0);
+        return Op.ITE.getOperator().newTerm(arg0, arg1, arg2);
     }
 
     @Override

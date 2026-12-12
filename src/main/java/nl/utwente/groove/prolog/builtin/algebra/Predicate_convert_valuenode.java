@@ -40,26 +40,21 @@ public class Predicate_convert_valuenode extends AlgebraPrologCode {
         try {
             ValueNode node = getValueNode(args[0]);
 
-            Term result;
             Algebra<?> alg = node.getAlgebra();
-            Object value = alg.toJavaValue(node.getValue());
-            switch (alg.getSort()) {
-            case BOOL:
-                result = new JavaObjectTerm(value);
-                break;
-            case INT:
-                result = IntegerTerm.get((Integer) value);
-                break;
-            case REAL:
-                result = new FloatTerm((Double) value);
-                break;
-            case STRING:
-                result = AtomTerm.get((String) value);
-                break;
-            default:
-                result = null;
-                assert false;
+            if (alg.isErrorValue(node.getValue())) {
+                // an error value has no Java counterpart; it is wrapped as it is, whatever the sort
+                return interpreter.unify(args[1], new JavaObjectTerm(node.getValue()));
             }
+            Object value = alg.toJavaValue(node.getValue());
+            // no default: a new sort should be a compile error here, not a silent failure
+            Term result = switch (alg.getSort()) {
+            case BOOL -> new JavaObjectTerm(value);
+            case INT -> IntegerTerm.get((Integer) value);
+            case REAL -> new FloatTerm((Double) value);
+            case STRING -> AtomTerm.get((String) value);
+            // the term holds the record itself; it unifies by reference only
+            case USER -> new JavaObjectTerm(value);
+            };
             return interpreter.unify(args[1], result);
         } catch (Exception e) {
             return FAIL;

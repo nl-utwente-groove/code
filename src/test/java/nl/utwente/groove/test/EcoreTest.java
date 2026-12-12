@@ -65,6 +65,7 @@ import nl.utwente.groove.io.external.format.ecore.EcoreNames;
 import nl.utwente.groove.io.external.format.ecore.EcorePorter;
 import nl.utwente.groove.io.external.format.ecore.GraphsToEcore;
 import nl.utwente.groove.io.store.SystemStore;
+import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.FileType;
 import nl.utwente.groove.util.QualName;
 import nl.utwente.groove.util.parse.FormatError;
@@ -454,6 +455,29 @@ public class EcoreTest {
                      root.getEClassifiers().stream().map(EClassifier::getName).toList());
         assertTrue(String.valueOf(root.getEClassifier("Voucher")),
                    root.getEClassifier("Voucher") instanceof EClass);
+    }
+
+    /**
+     * Tests that an attribute of sort {@code user} is refused with an error
+     * naming it, since Ecore has no data type for it (gh #963).
+     */
+    @Test
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    public void testUserAttribute() throws Exception {
+        Set<Imported> imported = importFrom("shop.ecore", Ordering.NONE, true);
+        PlainGraph plain = single(imported, ResourceKind.TYPE).toPlainGraph().clone();
+        PlainNode node = plain.addNode();
+        plain.addEdge(node, "type:Voucher", node);
+        plain.addEdge(node, "user:token", node);
+        GraphsToEcore converter = new GraphsToEcore(mapping(settings(imported)));
+        List<EPackage> roots = converter.addTypeGraph(AspectGraph.newInstance(plain));
+        assertEquals(List.of("Feature 'Voucher.token' of sort user cannot be exported: Ecore has no user data type"),
+                     messages(converter.getErrors()));
+        // the class is still exported, without the refused attribute
+        EPackage root = roots.get(0);
+        assertTrue(String.valueOf(root.getEClassifier("Voucher")),
+                   root.getEClassifier("Voucher") instanceof EClass voucher
+                       && voucher.getEStructuralFeatures().isEmpty());
     }
 
     // ----------------------------------------------------------------------

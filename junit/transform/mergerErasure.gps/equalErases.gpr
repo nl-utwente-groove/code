@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<gxl xmlns="http://www.gupro.de/GXL/gxl-1.0.dtd">
+    <graph edgemode="directed" edgeids="false" role="rule" id="equalErases">
+        <node id="x">
+            <attr name="layout">
+                <string>60 60 60 45</string>
+            </attr>
+        </node>
+        <node id="y">
+            <attr name="layout">
+                <string>260 60 60 45</string>
+            </attr>
+        </node>
+        <node id="z">
+            <attr name="layout">
+                <string>160 200 60 45</string>
+            </attr>
+        </node>
+        <edge to="x" from="x">
+            <attr name="label">
+                <string>type:B</string>
+            </attr>
+        </edge>
+        <edge to="y" from="y">
+            <attr name="label">
+                <string>type:B</string>
+            </attr>
+        </edge>
+        <edge to="z" from="z">
+            <attr name="label">
+                <string>type:C</string>
+            </attr>
+        </edge>
+        <edge to="z" from="x">
+            <attr name="label">
+                <string>del:a</string>
+            </attr>
+        </edge>
+        <edge to="z" from="y">
+            <attr name="label">
+                <string>a</string>
+            </attr>
+        </edge>
+        <edge to="y" from="x">
+            <attr name="label">
+                <string>new:=</string>
+            </attr>
+        </edge>
+    </graph>
+</gxl>

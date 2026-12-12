@@ -614,6 +614,14 @@ public class GraphsToEcore {
                     .add("Feature '%s.%s' has no type", ownerLabel, descriptor.name());
                 return null;
             }
+            if (sort == Sort.USER) {
+                // user values are Java objects without a textual form, and the
+                // type graph does not name their class
+                this.errors
+                    .add("Feature '%s.%s' of sort %s cannot be exported: Ecore has no user data type",
+                         ownerLabel, descriptor.name(), sort);
+                return null;
+            }
             EAttribute attribute = FACTORY.createEAttribute();
             attribute.setEType(dataTypeOf(sort, data));
             result = attribute;
