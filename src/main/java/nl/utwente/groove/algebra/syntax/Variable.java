@@ -139,11 +139,10 @@ public final class Variable extends Expression {
         if (!(obj instanceof Variable other)) {
             return false;
         }
-        if (!getName().equals(other.getName())) {
-            return false;
-        }
-        assert getSort() == other.getSort() && Objects.equals(this.binding, other.binding);
-        return true;
+        // the binding is part of the comparison: the same variable of the same control
+        // expression is bound differently at different call sites (gh #960)
+        return getName().equals(other.getName()) && getSort() == other.getSort()
+            && Objects.equals(this.binding, other.binding);
     }
 
     @Override

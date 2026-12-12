@@ -14,6 +14,9 @@ Release 8.0.1, unreleased
   Help > Check for Updates checks at once, and the check can be switched off
 - Resolved gh #917: File > Restart quits the Simulator and starts it again,
   reopening the grammar; the dialog after a change of graph backend offers it
+- Resolved gh #960: an expression argument over a parameter of a control function
+  or recipe is evaluated correctly when the call is entered; it formerly failed
+  with an exception, or used the value of another variable
 
 Release 8.0.0, 24 November 2026
 -------------------------------

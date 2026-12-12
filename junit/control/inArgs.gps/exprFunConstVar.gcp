@@ -1,0 +1,3 @@
+function f(int y, int w) { inIntOutInt(y + w, _); }
+int x := outInt();
+f(4, x);
