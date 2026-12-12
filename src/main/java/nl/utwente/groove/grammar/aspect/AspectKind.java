@@ -254,9 +254,10 @@ public enum AspectKind {
                                     AspectParser.Status status) throws FormatException {
         assert input.startsWith(getName()) && input.indexOf(SEPARATOR) >= 0;
         int pos = getName().length();
-        // a user sort may be followed by a declared user type (gh #944)
+        // a user sort may be followed by a declared user type (gh #944),
+        // and the sort of the sequences of user values by that of its elements (gh #942)
         String userType = null;
-        if (this == USER && input.charAt(pos) == AspectParser.ASSIGN) {
+        if ((this == USER || this == USERSEQ) && input.charAt(pos) == AspectParser.ASSIGN) {
             int end = input.indexOf(SEPARATOR, pos);
             userType = input.substring(pos + 1, end);
             if (!IdValidator.JAVA_ID.isValid(userType)) {
@@ -441,9 +442,10 @@ public enum AspectKind {
             nodeKinds.add(TEST);
         }
         if (role == GraphRole.TYPE) {
-            // attribute fields are declared on nodes, also those of sort user,
-            // though a type graph has no user nodes
+            // attribute fields are declared on nodes, also those of sort user and of
+            // sequences of user values, though a type graph has no nodes of these sorts
             nodeKinds.add(USER);
+            nodeKinds.add(USERSEQ);
         }
         for (AspectKind kind : nodeKinds) {
             for (var helpKind : HelpType.values()) {
@@ -868,9 +870,34 @@ public enum AspectKind {
         case REALSEQ:
         case STRINGSEQ:
         case BOOLSEQ:
-        case USERSEQ:
             // covered by the general help of BOOL;
             // the syntax of a constant, as in intseq:[1, 2, 3], is that of the sort
+            break;
+
+        case USERSEQ:
+            // the forms shared with the other sorts are documented under BOOL
+            if (type == HelpType.N0 && role == GraphRole.TYPE) {
+                s = "%s.EQUALS.type.COLON.field";
+                h = "Attribute field with a declared element type";
+                b
+                    .and("Declares %2$s to be an attribute field of sort USERSEQ,")
+                    .and("whose values are sequences with elements of user type %1$s.")
+                    .and("The elements of a host graph value and of a value assigned by a rule")
+                    .and("must be known to be of that type.");
+                p.and("simple name of a user type or user interface").and("attribute field name");
+            } else if (type == HelpType.N0 && role == GraphRole.RULE) {
+                s = "%s.EQUALS.type.COLON.[expr]";
+                h = "Variable or value node with a declared element type";
+                b
+                    .and("Declares a node whose value is a sequence with elements of user type %1$s,")
+                    .and("optionally with value determined by %2$s.")
+                    .and("An operation on the node or its elements is checked against %1$s,")
+                    .and("and %2$s must be known to yield a sequence of such elements.");
+                p
+                    .and("simple name of a user type or user interface")
+                    .and("Optional expression of sort USERSEQ, determining the value of the node.<br> "
+                        + "(For expression syntax see the appropriate tab)");
+            }
             break;
 
         case LET:

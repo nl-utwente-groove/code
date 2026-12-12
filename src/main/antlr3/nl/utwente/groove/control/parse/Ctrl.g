@@ -529,7 +529,13 @@ var_type
 	  BOOLSEQ
 	| //@S USERSEQ
 	  //@B The type of sequences of user-defined values.
+	  //@S USERSEQ.LANGLE.id.RANGLE
+	  //@B The type of sequences of user-defined values, declared to hold elements of the user type or user interface %s only.
+	  //@P simple name of a user type or user interface
 	  USERSEQ
+	  ( LANGLE ID RANGLE -> ^(USERSEQ ID)
+	  | -> USERSEQ
+	  )
 	| //@S USER
 	  //@B User-defined type.
 	  //@S USER.LANGLE.id.RANGLE

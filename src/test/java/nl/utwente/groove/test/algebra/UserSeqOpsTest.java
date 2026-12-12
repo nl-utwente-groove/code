@@ -46,6 +46,7 @@ import nl.utwente.groove.algebra.syntax.CallExpr;
 import nl.utwente.groove.algebra.syntax.Expression;
 import nl.utwente.groove.algebra.syntax.SortMap;
 import nl.utwente.groove.annotation.IntSeq;
+import nl.utwente.groove.test.algebra.user.UserTypeIntBool;
 import nl.utwente.groove.test.algebra.user.UserTypePoly;
 import nl.utwente.groove.test.algebra.user.UserTypeRoster;
 import nl.utwente.groove.util.AIGenerated;
@@ -167,22 +168,38 @@ public class UserSeqOpsTest {
     /**
      * An element of a sequence that is not of the element type of the parameter makes
      * the outcome an error value, as an argument of the wrong type does elsewhere.
+     * A call that shows such an element is refused by the typing (see
+     * {@code UserSeqElementTypeTest}), so the operations are applied to values here.
      */
     @Test
     public void testWrongElements() throws FormatException {
-        var intBool = "UserTypeIntBool(1, true)";
+        var intBoolText = "UserTypeIntBool(1, true)";
+        var intBool = new UserTypeIntBool(1, true);
         var family = AlgebraFamily.DEFAULT;
-        assertInstanceOf(ErrorValue.class, value(family, "coeffCountAt([" + intBool + "], 0)"));
+        assertInstanceOf(ErrorValue.class, apply(family, "coeffCountAt", seq(intBool), 0));
         assertInstanceOf(ErrorValue.class,
-                         value(family, "coeffCountAt([" + P + ", " + intBool + "], 0)"));
-        var error = value(family, "reversed([" + P + ", " + intBool + "])");
+                         apply(family, "coeffCountAt", seq(P_VALUE, intBool), 0));
+        var error = apply(family, "reversed", seq(P_VALUE, intBool));
         assertInstanceOf(ErrorValue.class, error);
         assertEquals("NaUS", family.getAlgebra(Sort.USERSEQ).toSymbol(error));
-        assertInstanceOf(ErrorValue.class, value(AlgebraFamily.BIG, "reversed([" + intBool + "])"));
+        assertInstanceOf(ErrorValue.class, apply(AlgebraFamily.BIG, "reversed",
+                                                 UserSeqAlgebra.BIG.seqOf(List.of(intBool))));
         // an exception of the operation itself
         assertInstanceOf(ErrorValue.class, value(family, "coeffCountAt([" + P + "], 1)"));
-        // listed elements are checked by the typing, a whole sequence is not
-        assertThrows(FormatException.class, () -> value(family, "reversed(" + intBool + ")"));
+        // the typing refuses an element of another type, listed or in a sequence
+        assertThrows(FormatException.class, () -> value(family, "reversed(" + intBoolText + ")"));
+        assertThrows(FormatException.class,
+                     () -> value(family, "reversed([" + P + ", " + intBoolText + "])"));
+        assertThrows(FormatException.class,
+                     () -> value(family, "coeffCountAt([" + intBoolText + "], 0)"));
+    }
+
+    /** Applies the user operation of a given name to given values of a given family,
+     * and returns the outcome, which may be an error value.
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private Object apply(AlgebraFamily family, String name, Object... args) {
+        return family.getOperation(operator(name)).applyStrict(List.of(args));
     }
 
     /**

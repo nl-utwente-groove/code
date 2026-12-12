@@ -434,13 +434,16 @@ public class CtrlHelper {
      * A parameter or variable without declared user type stands for all user types;
      * a declared type of an unknown name, which is reported where it is declared,
      * and a wildcard argument are not tested.
+     * For a sequence of user values, the same holds of the user types of its elements
+     * (gh #942).
      */
     @AIGenerated("Claude Fable 5.2, 2026-11")
     private boolean fits(UnitPar par, CtrlArg arg) {
         if (!par.compatibleWith(arg)) {
             return false;
         }
-        if (par.getType() != CtrlType.USER || arg.dontCare()) {
+        if (par.getType() != CtrlType.USER && par.getType() != CtrlType.USERSEQ
+            || arg.dontCare()) {
             return true;
         }
         TypeSet parSet = getTypeSet(par.getUserType());
@@ -492,7 +495,7 @@ public class CtrlHelper {
     @AIGenerated("Claude Fable 5.2, 2026-11")
     private String getTypeName(CtrlArg arg) {
         CtrlType type = arg.getType();
-        if (type != CtrlType.USER) {
+        if (type != CtrlType.USER && type != CtrlType.USERSEQ) {
             return "" + type;
         }
         String userType = null;

@@ -64,11 +64,13 @@ final class UserTypeFixture {
         // no instances
     }
 
-    /** Loads the user classes. */
-    static void loadUserClasses() {
+    /** Loads the user classes, and given further classes of the same package. */
+    static void loadUserClasses(String... more) {
         UserSignature
             .setUserClass(Stream
-                .of("UserTypeStack", "UserTypeQueue", "UserTypeCounter", "UserTypePoly")
+                .concat(Stream
+                    .of("UserTypeStack", "UserTypeQueue", "UserTypeCounter", "UserTypePoly"),
+                        Stream.of(more))
                 .map(PACKAGE_NAME::extend)
                 .toList());
     }

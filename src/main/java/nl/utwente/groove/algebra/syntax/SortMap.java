@@ -72,17 +72,21 @@ public class SortMap {
 
     /**
      * Sets the declared user type of a variable in this sort map (gh #944).
+     * For a sequence of user values, this is the declared type of its elements (gh #942).
      * @param var a variable that this sort map types as {@link Sort#USER}
+     * or {@link Sort#USERSEQ}
      * @param userType the simple name of the user type or user interface that
      * the variable is declared to have; it need not be the name of a loaded one
-     * @throws IllegalArgumentException if the variable is not of sort {@link Sort#USER}
+     * @throws IllegalArgumentException if the variable is not of one of these sorts
      * or already has another declared user type
      */
     @AIGenerated("Claude Fable 5.2, 2026-11")
     public void setUserType(String var, String userType) {
-        if (this.sortMap.get(var) != Sort.USER) {
-            throw Exceptions.illegalArg("Variable %s with user type %s is not of sort %s", var,
-                                        userType, Sort.USER);
+        var sort = this.sortMap.get(var);
+        if (sort != Sort.USER && sort != Sort.USERSEQ) {
+            throw Exceptions
+                .illegalArg("Variable %s with user type %s is not of sort %s or %s", var, userType,
+                            Sort.USER, Sort.USERSEQ);
         }
         String oldType = this.userTypeMap.put(var, userType);
         if (oldType != null && !oldType.equals(userType)) {

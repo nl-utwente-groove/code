@@ -68,12 +68,13 @@ public class Aspect {
 
     /** Creates a new aspect with a given content and an optional declared user type.
      * @param userType the simple name of the declared user type or user interface;
-     * only allowed for the {@link AspectKind#USER} aspect
+     * only allowed for the {@link AspectKind#USER} aspect and, as the type of the
+     * elements, for the {@link AspectKind#USERSEQ} aspect (gh #942)
      */
     @AIGenerated("Claude Fable 5.2, 2026-11")
     Aspect(AspectKind kind, AspectContent content, @Nullable String userType) {
         assert kind.getContentKind() == content.kind();
-        assert userType == null || kind == AspectKind.USER;
+        assert userType == null || kind == AspectKind.USER || kind == AspectKind.USERSEQ;
         this.aspectKind = kind;
         this.content = content;
         this.userType = userType;
@@ -198,7 +199,9 @@ public class Aspect {
     /**
      * Returns the declared user type of this aspect, if any (gh #944): the simple name
      * of a user type or user interface, as in {@code user=Name:}, which the values
-     * of the element are declared to have. The name is not resolved here; whether
+     * of the element are declared to have. On a sequence of user values, as in
+     * {@code userseq=Name:}, it is the declared type of the elements of the sequence
+     * (gh #942). The name is not resolved here; whether
      * a user type or user interface of that name is loaded only shows when the
      * model is compiled.
      */

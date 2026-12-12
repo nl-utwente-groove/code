@@ -58,7 +58,7 @@ public abstract class UnitPar {
     @AIGenerated("Claude Fable 5.2, 2026-11")
     protected UnitPar(CtrlType type, @Nullable String userType, String name,
                       Direction direction) {
-        assert userType == null || type == CtrlType.USER;
+        assert userType == null || type == CtrlType.USER || type == CtrlType.USERSEQ;
         this.type = type;
         this.userType = userType;
         this.name = name;
@@ -82,7 +82,8 @@ public abstract class UnitPar {
     private final CtrlType type;
 
     /**
-     * Returns the declared user type of this parameter (gh #944).
+     * Returns the declared user type of this parameter (gh #944); for a parameter
+     * that is a sequence of user values, the declared type of its elements (gh #942).
      * For a rule parameter this is the declared user type of its node,
      * and never one inferred from the rule.
      * @return the simple name of a user type or user interface, which need not be

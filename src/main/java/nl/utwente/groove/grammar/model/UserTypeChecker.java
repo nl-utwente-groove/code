@@ -30,6 +30,7 @@ import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
 
 import nl.utwente.groove.algebra.Sort;
+import nl.utwente.groove.algebra.UserSeqSignature;
 import nl.utwente.groove.algebra.UserSignature;
 import nl.utwente.groove.algebra.UserSignature.TypeSet;
 import nl.utwente.groove.grammar.aspect.AspectNode;
@@ -70,6 +71,14 @@ import nl.utwente.groove.util.parse.FormatException;
  * of operations only, and not from the uses of the value, as the inferred sets do:
  * those hold on the assumption that no operation yields the error value, which would
  * make a declared type an assumption as well.
+ * <p>
+ * A node of sort {@code userseq} is treated likewise, through the set of user types
+ * that the elements of its value can have (gh #942): the types of the elements of its
+ * constant, or its declared element type ({@code userseq=Name:}). A sequence may have
+ * no elements, so its set may be empty, and two sets only clash if neither is empty
+ * and they have no type in common (see {@link TypeSet#fits}). The built-in operators
+ * on these sequences pass the types on (see {@link #applySeqOp} for the inferred sets
+ * and {@link UserSignature#getSeqOpSet} for what is known).
  * @author Arend Rensink
  * @version $Revision$
  */
@@ -209,12 +218,17 @@ class UserTypeChecker {
             if (known == null || declared.includes(known)) {
                 continue;
             }
+            boolean seq = assertion.node().getSort() == Sort.USERSEQ;
             var message = known.meets(declared)
                 ? String
-                    .format("The value is not known to be of type %s, as declared: it can be %s",
+                    .format(seq
+                        ? "The elements are not known to be of type %s, as declared: they can be %s"
+                        : "The value is not known to be of type %s, as declared: it can be %s",
                             declared.getName(), known.getName())
                 : String
-                    .format("The value has type %s, but is declared as %s", known.getName(),
+                    .format(seq
+                        ? "The elements have type %s, but are declared as %s"
+                        : "The value has type %s, but is declared as %s", known.getName(),
                             declared.getName());
             errors.add(escape(message), assertion.node(), assertion.context());
         }
@@ -237,16 +251,40 @@ class UserTypeChecker {
             if (yield == null || declared.includes(yield)) {
                 continue;
             }
-            var name = op.getOperator().getName();
+            var name = describe(op);
+            boolean seq = target.getSort() == Sort.USERSEQ;
             var message = yield.meets(declared)
                 ? String
-                    .format("User operation '%s' yields a value that is not known to be of type %s, as declared for its target: it can be %s",
+                    .format(seq
+                        ? "%s yields a sequence whose elements are not known to be of type %s, as declared for its target: they can be %s"
+                        : "%s yields a value that is not known to be of type %s, as declared for its target: it can be %s",
                             name, declared.getName(), yield.getName())
                 : String
-                    .format("User operation '%s' yields a value of type %s, but its target is declared as %s",
+                    .format(seq
+                        ? "%s yields a sequence with elements of type %s, but its target is declared as %s"
+                        : "%s yields a value of type %s, but its target is declared as %s",
                             name, yield.getName(), declared.getName());
             errors.add(escape(message), getContext(List.of(op)), target);
         }
+    }
+
+    /** Returns the description of the operator of an operation, for messages. */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private static String describe(OperatorNode op) {
+        var operator = op.getOperator();
+        return (UserSignature.isUserOperator(operator)
+            ? "User operation '"
+            : "Operator '") + operator.getName() + "'";
+    }
+
+    /** Tests if the last argument of an operation is the variable argument tail
+     * of its operator as a whole (see {@link UserSignature#isWholeUserTail}).
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private static boolean isWholeTail(OperatorNode op) {
+        return UserSignature
+            .isWholeUserTail(op.getOperator(),
+                             op.getArguments().stream().map(VariableNode::getSort).toList());
     }
 
     /**
@@ -256,6 +294,8 @@ class UserTypeChecker {
      * yield it on the level that binds it are known to yield (see {@link #getYield})
      * have in common, as the value is each of these; all user types for a node
      * that has none of them.
+     * For a node that holds a sequence of user values, these are the user types
+     * that the elements are known to have.
      * @return the user types, or {@code null} if they depend on an operation that is in error
      */
     @AIGenerated("Claude Fable 5.2, 2026-11")
@@ -300,6 +340,8 @@ class UserTypeChecker {
      * Returns the user types that an operation is known to yield: those that the
      * profiles of its operator yield which are feasible for what is known of its arguments
      * (see {@link #getKnown}). The target of the operation plays no role.
+     * A built-in operator on sequences of user values yields what is known
+     * of the arguments that its outcome stems from (see {@link UserSignature#getSeqOpSet}).
      * @return the user types, or {@code null} if the operation is in error or
      * depends on one that is
      */
@@ -311,7 +353,7 @@ class UserTypeChecker {
         List<@Nullable TypeSet> args = new ArrayList<>();
         for (var arg : op.getArguments()) {
             TypeSet known = null;
-            if (arg.getSort() == Sort.USER) {
+            if (UserSignature.isUserSort(arg.getSort())) {
                 known = getKnown(arg);
                 if (known == null) {
                     return null;
@@ -319,7 +361,11 @@ class UserTypeChecker {
             }
             args.add(known);
         }
-        var check = UserSignature.checkTypes(op.getOperator(), args, null);
+        var seqOp = UserSignature.getSeqOp(op.getOperator());
+        if (seqOp != null) {
+            return UserSignature.getSeqOpSet(seqOp, args);
+        }
+        var check = UserSignature.checkTypes(op.getOperator(), args, isWholeTail(op), null);
         if (!check.isOk()) {
             return null;
         }
@@ -329,7 +375,7 @@ class UserTypeChecker {
             : result;
     }
 
-    /** The user operations that yield a node, on the level that binds it; only looked up. */
+    /** The operations that yield a node, on the level that binds it; only looked up. */
     private final Map<VariableNode,List<OperatorNode>> sources = new HashMap<>();
     /** The nodes of which the known user types are being determined. */
     private final Set<VariableNode> visiting = new HashSet<>();
@@ -339,6 +385,7 @@ class UserTypeChecker {
     /**
      * Binds the user-sorted variable nodes of a graph that are not bound further out
      * in a given scope, and narrows their sets by the user operations of the graph
+     * and its built-in operations on sequences of user values
      * that are not those of a scope further out, until nothing changes.
      * @param scope the scope of the graph
      * @param graph the left hand side of a level, or an embargo
@@ -356,10 +403,11 @@ class UserTypeChecker {
             if (outerNodes.contains(node)) {
                 continue;
             }
-            if (node instanceof VariableNode var && var.getSort() == Sort.USER) {
+            if (node instanceof VariableNode var && UserSignature.isUserSort(var.getSort())) {
                 bind(scope, var, errors);
             } else if (node instanceof OperatorNode op && !op.isSetOperator()
-                && UserSignature.isUserOperator(op.getOperator())) {
+                && (UserSignature.isUserOperator(op.getOperator())
+                    || UserSignature.getSeqOp(op.getOperator()) != null)) {
                 ops.add(op);
             }
         }
@@ -377,7 +425,9 @@ class UserTypeChecker {
             changed = false;
             for (var op : ops) {
                 if (!this.failed.contains(op)) {
-                    changed |= apply(scope, op, errors);
+                    changed |= UserSignature.getSeqOp(op.getOperator()) == null
+                        ? apply(scope, op, errors)
+                        : applySeqOp(scope, op, errors);
                 }
             }
         } while (changed);
@@ -399,8 +449,9 @@ class UserTypeChecker {
                 .comparing((RuleEdge e) -> e.label().text())
                 .thenComparingInt(RuleEdge::getNumber));
         for (var edge : edges) {
-            if (!(edge.target() instanceof VariableNode var) || var.getSort() != Sort.USER
-                || outerNodes.contains(var) || edge.source() instanceof OperatorNode) {
+            if (!(edge.target() instanceof VariableNode var)
+                || !UserSignature.isUserSort(var.getSort()) || outerNodes.contains(var)
+                || edge.source() instanceof OperatorNode) {
                 continue;
             }
             // an edge without type, or with one that is not loaded, counts as undeclared
@@ -463,9 +514,11 @@ class UserTypeChecker {
                          node, read.edge());
             }
         }
-        if (initial != null && initial.isEmpty() && !node.hasConstant()) {
+        if (initial != null && initial.isEmpty() && !node.hasConstant()
+            && node.getSort() == Sort.USER) {
             // the level cannot match; the node is left undetermined, so that
-            // the operations on it do not fail as well
+            // the operations on it do not fail as well.
+            // A sequence can still be the one without elements
             if (!reported) {
                 errors
                     .add(escape("No user type fits all uses of this value: "
@@ -513,7 +566,7 @@ class UserTypeChecker {
         edges.sort(Comparator.comparingInt(RuleEdge::getNumber));
         for (var edge : edges) {
             if (pattern.lhs.containsEdge(edge) || !(edge.target() instanceof VariableNode var)
-                || var.getSort() != Sort.USER || !checked.add(edge)) {
+                || !UserSignature.isUserSort(var.getSort()) || !checked.add(edge)) {
                 continue;
             }
             var type = edge.getType();
@@ -528,12 +581,17 @@ class UserTypeChecker {
                 continue;
             }
             var name = edge.label().text();
+            boolean seq = var.getSort() == Sort.USERSEQ;
             var message = known.meets(declared)
                 ? String
-                    .format("The value assigned to '%s' is not known to be of type %s, as declared: it can be %s",
+                    .format(seq
+                        ? "The elements of the value assigned to '%s' are not known to be of type %s, as declared: they can be %s"
+                        : "The value assigned to '%s' is not known to be of type %s, as declared: it can be %s",
                             name, declared.getName(), known.getName())
                 : String
-                    .format("Value of type %s assigned to '%s', which is declared as %s",
+                    .format(seq
+                        ? "Sequence with elements of type %s assigned to '%s', which is declared as %s"
+                        : "Value of type %s assigned to '%s', which is declared as %s",
                             known.getName(), name, declared.getName());
             errors.add(escape(message), edge, var);
         }
@@ -549,6 +607,11 @@ class UserTypeChecker {
                 ? op.getTarget()
                 : args.get(i);
             if (!scope.isBound(node)) {
+                continue;
+            }
+            var seqOp = UserSignature.getSeqOp(operator);
+            if (seqOp != null) {
+                addSeqOpUse(scope, op, seqOp, i);
                 continue;
             }
             var set = UserSignature.getPositionSet(operator, argCount, i);
@@ -572,15 +635,15 @@ class UserTypeChecker {
         int argCount = argNodes.size();
         List<@Nullable TypeSet> args = new ArrayList<>();
         for (var arg : argNodes) {
-            args.add(arg.getSort() == Sort.USER
+            args.add(UserSignature.isUserSort(arg.getSort())
                 ? scope.get(arg)
                 : null);
         }
         var target = op.getTarget();
-        var targetSet = target.getSort() == Sort.USER
+        var targetSet = UserSignature.isUserSort(target.getSort())
             ? scope.get(target)
             : null;
-        var check = UserSignature.checkTypes(operator, args, targetSet);
+        var check = UserSignature.checkTypes(operator, args, isWholeTail(op), targetSet);
         var message = check.message();
         if (message != null) {
             this.failed.add(op);
@@ -607,7 +670,7 @@ class UserTypeChecker {
             var node = i == argCount
                 ? target
                 : argNodes.get(i);
-            if (node.getSort() != Sort.USER || !scope.isBound(node) || scope.isDead(node)) {
+            if (!UserSignature.isUserSort(node.getSort())) {
                 continue;
             }
             // the union of the sets of the feasible profiles at this position
@@ -626,14 +689,156 @@ class UserTypeChecker {
             if (free) {
                 continue;
             }
-            var old = scope.get(node);
-            var narrowed = old.meet(join);
-            if (!narrowed.equals(old)) {
-                scope.set(node, narrowed);
-                result = true;
+            if (i < argCount && isConstantSeq(node)) {
+                // every element of a constant sequence is certain to be passed
+                var elems = scope.get(node);
+                if (!join.includes(elems)) {
+                    this.failed.add(op);
+                    errors
+                        .add(escape(String
+                            .format("Parameter %s of user operation '%s' should have elements of type %s rather than %s",
+                                    i, operator.getName(), join.describe(), elems.getName())),
+                             getContext(List.of(op)), node);
+                    return true;
+                }
+            }
+            result |= narrow(scope, node, join);
+        }
+        return result;
+    }
+
+    /** Tests if a node holds a constant sequence of user values. */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private static boolean isConstantSeq(VariableNode node) {
+        return node.getSort() == Sort.USERSEQ && node.hasConstant();
+    }
+
+    /**
+     * Narrows the set of a node by a given set, if the node is bound in a given scope,
+     * was not killed there and does not hold a constant, whose set is what it is.
+     * @return {@code true} if the set of the node has changed
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private static boolean narrow(Scope scope, VariableNode node, TypeSet by) {
+        if (!scope.isBound(node) || scope.isDead(node) || isConstantSeq(node)) {
+            return false;
+        }
+        var old = scope.get(node);
+        var narrowed = old.meet(by);
+        if (narrowed.equals(old)) {
+            return false;
+        }
+        scope.set(node, narrowed);
+        return true;
+    }
+
+    /**
+     * Checks a built-in operation on sequences of user values (see {@link UserSignature#getSeqOp})
+     * against the current sets of its arguments and target, and narrows the sets of those
+     * that are bound in a given scope (gh #942). The user types pass through such an operation:
+     * <ul>
+     * <li> the outcome has no user types but those of the arguments that it stems from
+     * (see {@link UserSignature#getSeqOpSources}), so the target is narrowed by these,
+     * taken together;
+     * <li> an element that the operation puts into its outcome ({@code append}, {@code replace},
+     * the bracket operator) has to be of a user type of the target, and is narrowed by it;
+     * <li> a sequence all of whose elements go into the outcome ({@code append}, {@code concat})
+     * has to fit the target, and is narrowed by it; the sequence of {@code replace} is not,
+     * as the element that is replaced can be of any type;
+     * <li> the element that {@code at} yields is narrowed by the sequence it is taken from,
+     * and says nothing about the other elements of that sequence.
+     * </ul>
+     * A position that does not fit is an error: the operation would yield an error value,
+     * or a value that the target cannot have. A constant sequence fits only if the target
+     * can have all of its elements. The operation is added to the failed ones if it
+     * is found to be in error.
+     * @return {@code true} if a set has changed
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private boolean applySeqOp(Scope scope, OperatorNode op, FormatErrorSet errors) {
+        var operator = op.getOperator();
+        var seqOp = UserSignature.getSeqOp(operator);
+        assert seqOp != null;
+        var argNodes = op.getArguments();
+        var target = op.getTarget();
+        var targetSet = scope.get(target);
+        var origins = UserSignature.getSeqOpSources(seqOp, argNodes.size());
+        List<@Nullable TypeSet> args = new ArrayList<>();
+        for (var arg : argNodes) {
+            args.add(UserSignature.isUserSort(arg.getSort())
+                ? scope.get(arg)
+                : null);
+        }
+        for (int i : origins) {
+            var arg = argNodes.get(i);
+            var argSet = scope.get(arg);
+            String message = null;
+            if (target.getSort() == Sort.USER) {
+                // at: the element is one of the sequence
+                if (!argSet.meets(targetSet)) {
+                    message = String
+                        .format("Operator '%s' yields an element of type %s, but its target has type %s",
+                                operator.getName(), argSet.getName(), targetSet.getName());
+                }
+            } else if (arg.getSort() == Sort.USER) {
+                if (!argSet.meets(targetSet)) {
+                    message = String
+                        .format("Operator '%s' puts an element of type %s into a sequence with elements of type %s",
+                                operator.getName(), argSet.getName(), targetSet.getName());
+                }
+            } else if (seqOp != UserSeqSignature.Op.REPLACE && (isConstantSeq(arg)
+                ? !targetSet.includes(argSet)
+                : !argSet.fits(targetSet))) {
+                message = String
+                    .format("Operator '%s' puts elements of type %s into a sequence with elements of type %s",
+                            operator.getName(), argSet.getName(), targetSet.getName());
+            }
+            if (message != null) {
+                this.failed.add(op);
+                errors.add(escape(message), getContext(List.of(op)), arg);
+                return true;
+            }
+        }
+        boolean result = narrow(scope, target, UserSignature.getSeqOpSet(seqOp, args));
+        if (target.getSort() == Sort.USERSEQ) {
+            for (int i : origins) {
+                var arg = argNodes.get(i);
+                if (arg.getSort() == Sort.USER || seqOp != UserSeqSignature.Op.REPLACE) {
+                    result |= narrow(scope, arg, targetSet);
+                }
             }
         }
         return result;
+    }
+
+    /**
+     * Records the use of a node bound in a given scope by a built-in operation
+     * on sequences of user values, if its user types pass through the operation.
+     * @param index the position of the node among the arguments, or the number
+     * of arguments for the target
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private void addSeqOpUse(Scope scope, OperatorNode op, UserSeqSignature.Op seqOp, int index) {
+        var name = op.getOperator().getName();
+        var args = op.getArguments();
+        var target = op.getTarget();
+        boolean yieldsElem = target.getSort() == Sort.USER;
+        if (index == args.size()) {
+            var set = TypeSet.none();
+            for (int i : UserSignature.getSeqOpSources(seqOp, args.size())) {
+                set = set.join(scope.get(args.get(i)));
+            }
+            scope.addUse(target, op, String.format(yieldsElem
+                ? "'%s' yields an element of type %s"
+                : "'%s' yields a sequence with elements of type %s", name, set.getName()));
+        } else if (UserSignature.getSeqOpSources(seqOp, args.size()).contains(index)
+            && !yieldsElem) {
+            scope
+                .addUse(args.get(index), op,
+                        String
+                            .format("'%s' puts it into a sequence with elements of type %s", name,
+                                    scope.get(target).getName()));
+        }
     }
 
     /** Returns the context of an error on given operations: the operation nodes,
@@ -684,7 +889,9 @@ class UserTypeChecker {
             this.sets.put(node, set);
             this.initial.put(node, set);
             if (node.hasConstant()) {
-                getUseList(node).add("the constant has type " + set.getName());
+                getUseList(node).add((node.getSort() == Sort.USERSEQ
+                    ? "the constant has elements of type "
+                    : "the constant has type ") + set.getName());
             } else {
                 getUseList(node).addAll(origins);
             }

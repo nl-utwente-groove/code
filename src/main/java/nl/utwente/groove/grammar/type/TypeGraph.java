@@ -1039,7 +1039,8 @@ public class TypeGraph extends NodeSetEdgeSetGraph<@NonNull TypeNode,@NonNull Ty
     /**
      * Tests a host graph value against the declared user type of the attribute
      * that holds it (gh #944): the value has to be of the declared user type,
-     * or of one that implements the declared user interface.
+     * or of one that implements the declared user interface. For a sequence of
+     * user values, this holds of every element (gh #942).
      * This is what makes the declared type hold in a start graph; the rules are
      * checked to preserve it when they are compiled.
      * @param typeEdge the type of the attribute
@@ -1061,7 +1062,9 @@ public class TypeGraph extends NodeSetEdgeSetGraph<@NonNull TypeNode,@NonNull Ty
             return null;
         }
         return String
-            .format("Value %s of '%s' should have type %s", valueNode.getSymbol(), typeEdge.text(),
+            .format(valueNode.getSort() == Sort.USERSEQ
+                ? "Value %s of '%s' should have elements of type %s"
+                : "Value %s of '%s' should have type %s", valueNode.getSymbol(), typeEdge.text(),
                     declared.getName())
             .replace("%", "%%");
     }
@@ -1606,7 +1609,7 @@ public class TypeGraph extends NodeSetEdgeSetGraph<@NonNull TypeNode,@NonNull Ty
                         assert sort != null;
                         sortMap.add(name, sort);
                         var userType = e.getUserType();
-                        if (userType != null && sort == Sort.USER) {
+                        if (userType != null && (sort == Sort.USER || sort == Sort.USERSEQ)) {
                             sortMap.setUserType(name, userType);
                         }
                     }
