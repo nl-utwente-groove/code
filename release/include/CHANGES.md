@@ -15,6 +15,10 @@ Release 8.0.1, unreleased
 - gh #952 (second step): a Windows installation made by the installer can
   install a newer release from the update dialog: Install Now downloads the
   installer, verifies its SHA-256, closes GROOVE and starts the installation
+- gh #952 (third step): on macOS and Linux, an installation made by the
+  installer downloads the newer release's disk image or package from the
+  update dialog, verifies it and opens it: the disk image in the Finder, the
+  package with the desktop's software installer
 - Resolved gh #917: File > Restart quits the Simulator and starts it again,
   reopening the grammar; the dialog after a change of graph backend offers it
 

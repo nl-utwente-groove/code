@@ -55,11 +55,14 @@ import nl.utwente.groove.util.Version;
  * is silent and does not count as a check. The manual check runs whatever the
  * preference and the time of the last check, and reports any outcome.
  * <p>
- * A Windows installation made by GROOVE's msi installer can install the
- * newer release from within: the Simulator downloads the installer, verifies
- * its SHA-256, quits and starts the installer's wizard, whose last page
- * offers to start the new version. Every other form of installation is
- * pointed to the release page.
+ * An installation made by one of GROOVE's installers downloads the
+ * installer of the newer release and verifies its SHA-256. On Windows, the
+ * Simulator then quits and starts the installer's wizard, whose last page
+ * offers to start the new version; on macOS it opens the disk image and
+ * offers to quit, for the user to drag the application into place; on Linux
+ * it opens the package with the desktop's software installer, and names the
+ * command that installs it. A zip installation is pointed to the release
+ * page.
  * @author Arend Rensink
  */
 @AIGenerated("Claude Opus 5.5, 2026-12")
@@ -161,25 +164,37 @@ public final class UpdateChecker {
     /** Tells the user about a newer release, and acts on the answer. */
     private static void offer(Simulator simulator, Manifest manifest) {
         JFrame frame = simulator.getFrame();
-        Installer installer = getInstaller(manifest);
+        String type = getInstallerType();
+        Installer installer = type == null
+            ? null
+            : manifest.installer(UpdateCheck.platformKey(type));
         String message = String
             .format("<html>GROOVE %s is available; you are running %s.<br>"
                 + "Its release page has the release notes and the downloads.", manifest.version(),
                     Version.NUMBER);
+        String[] answers = ANSWERS;
         if (installer != null) {
-            message += "<br><br>Install Now downloads the installer, closes GROOVE and starts the "
+            assert type != null;
+            message += "<br><br>" + switch (type) {
+            case MSI_TYPE -> "Install Now downloads the installer, closes GROOVE and starts the "
                 + "installation;<br>its last page offers to start the new version.";
+            case DMG_TYPE -> "Download Now downloads the disk image and opens it, "
+                + "for you to drag GROOVE<br>into Applications once this GROOVE is closed.";
+            default -> "Download Now downloads the package and opens it with the "
+                + "software installer;<br>File &gt; Restart then starts the new version.";
+            };
+            answers = MSI_TYPE.equals(type)
+                ? INSTALL_ANSWERS
+                : DOWNLOAD_ANSWERS;
         }
-        String[] answers = installer == null
-            ? ANSWERS
-            : INSTALL_ANSWERS;
         int answer = JOptionPane
             .showOptionDialog(frame, message, TITLE, JOptionPane.DEFAULT_OPTION,
                               JOptionPane.INFORMATION_MESSAGE, null, answers, answers[0]);
         if (installer != null) {
+            assert type != null;
             // align the answers with those without Install Now
             if (answer == 0) {
-                download(simulator, manifest, installer);
+                download(simulator, manifest, installer, type);
                 return;
             }
             answer--;
@@ -194,28 +209,30 @@ public final class UpdateChecker {
     }
 
     /**
-     * Returns the installer of a release that this GROOVE can run for the
-     * user, if any: only an installation made by the msi installer on
-     * Windows qualifies, which its jpackage launcher reveals by setting
-     * {@link Relaunch#APP_PATH_PROPERTY}.
+     * Returns the file type of the installer that made this GROOVE, if it
+     * was made by one: only an installation reveals itself, by the system
+     * property {@link Relaunch#APP_PATH_PROPERTY} that its jpackage launcher
+     * sets. A zip, or a development launch, has no installer to update with.
      */
     @AIGenerated("Claude Opus 5.5, 2026-12")
-    private static @Nullable Installer getInstaller(Manifest manifest) {
+    private static @Nullable String getInstallerType() {
         String appPath = System.getProperty(Relaunch.APP_PATH_PROPERTY);
-        if (appPath == null || appPath.isEmpty()
-            || !System.getProperty("os.name", "").startsWith("Windows")) {
+        if (appPath == null || appPath.isEmpty()) {
             return null;
         }
-        return manifest.installer(UpdateCheck.platformKey(MSI_TYPE));
+        return UpdateCheck.installerType();
     }
 
     /**
      * Downloads the installer of a newer release on a background thread,
-     * showing the progress, and starts it once it is verified.
+     * showing the progress, and hands it over once it is verified: an msi
+     * is installed, a disk image or package is opened.
      * Called on the event dispatch thread.
+     * @param type the file type of the installer
      */
     @AIGenerated("Claude Opus 5.5, 2026-12")
-    private static void download(Simulator simulator, Manifest manifest, Installer installer) {
+    private static void download(Simulator simulator, Manifest manifest, Installer installer,
+                                 String type) {
         JFrame frame = simulator.getFrame();
         Path dir = Path.of(System.getProperty("java.io.tmpdir", "."), DOWNLOAD_DIR);
         Path target = dir.resolve(installer.name());
@@ -256,7 +273,11 @@ public final class UpdateChecker {
                 UpdateCheck.download(installer, target, progress);
                 SwingUtilities.invokeLater(() -> {
                     monitor.close();
-                    install(simulator, target);
+                    switch (type) {
+                    case MSI_TYPE -> install(simulator, target);
+                    case DMG_TYPE -> openDiskImage(simulator, target);
+                    default -> openPackage(simulator, target, type);
+                    }
                 });
             } catch (InterruptedIOException exc) {
                 // cancelled by the user
@@ -328,6 +349,84 @@ public final class UpdateChecker {
         }
     }
 
+    /**
+     * Opens a downloaded disk image in the Finder, and offers to close
+     * GROOVE, which the Finder cannot replace while it runs. The
+     * replacement itself is the user's: dragging the application into
+     * Applications, as at the first installation. Replacing it from here,
+     * by mounting the image and copying the application from a helper
+     * script, is possible in principle but fragile.
+     * Called on the event dispatch thread.
+     */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    private static void openDiskImage(Simulator simulator, Path dmg) {
+        JFrame frame = simulator.getFrame();
+        if (!open(dmg)) {
+            JOptionPane
+                .showMessageDialog(frame, "<html>Could not open the disk image; it is at<br>" + dmg
+                    + "<br>Open it, then close GROOVE and drag it into Applications.", TITLE,
+                                   JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        int answer = JOptionPane
+            .showOptionDialog(frame,
+                              "<html>The disk image of the new version is open in the Finder.<br>"
+                                  + "Close GROOVE, drag GROOVE from the disk image into "
+                                  + "Applications,<br>replacing the old version, and start it "
+                                  + "again.",
+                              TITLE, JOptionPane.DEFAULT_OPTION, JOptionPane.INFORMATION_MESSAGE,
+                              null, CLOSE_ANSWERS, CLOSE_ANSWERS[0]);
+        if (answer == 0) {
+            simulator.getActions().getQuitAction().tryQuit();
+        }
+    }
+
+    /**
+     * Opens a downloaded Linux package with the desktop's handler for its
+     * type, normally a software installer that asks for the password
+     * needed to install as root. GROOVE keeps running: the package manager
+     * replaces files by renaming new ones into place, so the running JVM
+     * keeps the jars it has open, and File &gt; Restart then starts the new
+     * version. Since not every desktop installs local packages, the
+     * message also gives the command that does.
+     * Called on the event dispatch thread.
+     * @param type {@code deb} or {@code rpm}
+     */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    private static void openPackage(Simulator simulator, Path pkg, String type) {
+        String command = DEB_TYPE.equals(type)
+            ? "sudo apt install " + pkg
+            : "sudo dnf install " + pkg + "<br>or: sudo zypper install " + pkg;
+        String opened = open(pkg)
+            ? "The package of the new version is opened with the software installer."
+            : "Could not open the package with a software installer.";
+        JOptionPane
+            .showMessageDialog(simulator.getFrame(),
+                               "<html>" + opened + "<br>If it does not install it, install it "
+                                   + "from a terminal:<br><tt>" + command + "</tt><br><br>"
+                                   + "Once it is installed, File &gt; Restart starts the new "
+                                   + "version.",
+                               TITLE, JOptionPane.INFORMATION_MESSAGE);
+    }
+
+    /**
+     * Opens a file with the desktop's handler for its type.
+     * @return {@code true} if the desktop accepted the request
+     */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    private static boolean open(Path file) {
+        try {
+            if (Desktop.isDesktopSupported()
+                && Desktop.getDesktop().isSupported(Desktop.Action.OPEN)) {
+                Desktop.getDesktop().open(file.toFile());
+                return true;
+            }
+        } catch (IOException exc) {
+            LOG.log(Level.DEBUG, "Opening " + file + " failed", exc);
+        }
+        return false;
+    }
+
     /** Opens a page in the user's browser, or names it if that is impossible. */
     private static void browse(JFrame frame, URI page) {
         try {
@@ -357,10 +456,19 @@ public final class UpdateChecker {
     /** Answers to the offer of a newer release that can be installed from within. */
     private static final String[] INSTALL_ANSWERS
         = {"Install Now", "Go to Release Page", "Later", "Skip This Version"};
+    /** Answers to the offer of a newer release that can be downloaded and opened. */
+    private static final String[] DOWNLOAD_ANSWERS
+        = {"Download Now", "Go to Release Page", "Later", "Skip This Version"};
+    /** Answers to the request to close GROOVE for a replacement by hand. */
+    private static final String[] CLOSE_ANSWERS = {"Close GROOVE", "Keep Running"};
     /** Answers to the report of a failed download. */
     private static final String[] FAILURE_ANSWERS = {"Go to Release Page", "Close"};
     /** File type of the Windows installer. */
     private static final String MSI_TYPE = "msi";
+    /** File type of the macOS installer. */
+    private static final String DMG_TYPE = "dmg";
+    /** File type of the Debian package. */
+    private static final String DEB_TYPE = "deb";
     /** Directory under the temporary directory to which installers are downloaded. */
     private static final String DOWNLOAD_DIR = "groove-update";
     /** File name of the installation log, next to the installer. */

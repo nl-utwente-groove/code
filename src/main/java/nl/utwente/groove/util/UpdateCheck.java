@@ -233,6 +233,43 @@ public final class UpdateCheck {
     }
 
     /**
+     * Returns the file type of the installer that made the running
+     * installation, given that it is one (see {@code jpackage.app-path}),
+     * or {@code null} if the operating system is not one that GROOVE has
+     * installers for.
+     */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    public static @Nullable String installerType() {
+        return installerType(System.getProperty("os.name", ""), Files.exists(DPKG_ENTRY));
+    }
+
+    /**
+     * Returns the file type of the installer that made an installation on a
+     * given operating system, or {@code null} if it is not one that GROOVE
+     * has installers for. On Linux, the installation came from the
+     * {@code .deb} if dpkg knows the package, and from the {@code .rpm}
+     * otherwise, these being the only Linux installers. A pure function,
+     * for testing.
+     * @param osName the operating system, as {@code os.name} names it
+     * @param dpkg whether dpkg has the GROOVE package installed
+     */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    public static @Nullable String installerType(String osName, boolean dpkg) {
+        String lowerName = osName.toLowerCase(Locale.ROOT);
+        if (lowerName.startsWith("windows")) {
+            return "msi";
+        } else if (lowerName.startsWith("mac")) {
+            return "dmg";
+        } else if (lowerName.startsWith("linux")) {
+            return dpkg
+                ? "deb"
+                : "rpm";
+        } else {
+            return null;
+        }
+    }
+
+    /**
      * Downloads an installer to a given file, verifying its SHA-256. The
      * download goes to a temporary file next to the target, which is renamed
      * to the target only once its hash is verified, and deleted otherwise; a
@@ -351,6 +388,11 @@ public final class UpdateCheck {
     static private final String VERSION_KEY = "version";
     /** Manifest key of the release page address. */
     static private final String PAGE_KEY = "page";
+    /**
+     * The file in which dpkg lists the files of the GROOVE package; jpackage
+     * names the package after the application, in lower case.
+     */
+    static private final Path DPKG_ENTRY = Path.of("/var/lib/dpkg/info/groove.list");
     /** Prefix of the manifest keys of installers. */
     static private final String INSTALLER_PREFIX = "installer.";
     /** Suffix of the manifest key of an installer's SHA-256. */

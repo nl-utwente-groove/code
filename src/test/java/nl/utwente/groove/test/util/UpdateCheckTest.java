@@ -120,6 +120,15 @@ public class UpdateCheckTest {
         assertNull(UpdateCheck.platformKey("SunOS", "amd64", "pkg"));
     }
 
+    @Test
+    public void testInstallerType() {
+        assertEquals("msi", UpdateCheck.installerType("Windows 11", false));
+        assertEquals("dmg", UpdateCheck.installerType("Mac OS X", false));
+        assertEquals("deb", UpdateCheck.installerType("Linux", true));
+        assertEquals("rpm", UpdateCheck.installerType("Linux", false));
+        assertNull(UpdateCheck.installerType("FreeBSD", false));
+    }
+
     /** A copy with the right hash lands at the target, and nothing else does. */
     @Test
     public void testSaveVerified(@TempDir Path dir) throws IOException {
