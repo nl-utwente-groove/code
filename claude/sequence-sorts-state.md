@@ -599,8 +599,8 @@ grammar needs phase A.
    sort, undeclared), C2 (user operations), C3 (declared element types), C4
    (documentation). C1 is on `userseq-sort`, off `userseq-design` (Arend's choice),
    and C2 on `userseq-user-ops` off it, the removal of the accessors on
-   `seq-accessor-removal` off that, all for review; open with Arend: the GUI tests of
-   C1, C2 and the removal. Next is C3, declared element types (5.5), the slice to
+   `seq-accessor-removal` off that, all for review. The GUI tests passed on
+   2026-12-12 at 4a18e2858, which holds C1, C2 and the removal: 8 classes, 23 tests. Next is C3, declared element types (5.5), the slice to
    review for its reasoning. Decision 2 (release and grammar version) is open and
    matters for C4.
 2. Put to Arend and not answered, not to be asked again: that `let:xs = []` in a
