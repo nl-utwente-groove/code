@@ -33,6 +33,7 @@ import org.junit.jupiter.api.Test;
 
 import nl.utwente.groove.algebra.Sort;
 import nl.utwente.groove.grammar.aspect.AspectGraph;
+import nl.utwente.groove.grammar.model.GrammarModel;
 import nl.utwente.groove.graph.GraphRole;
 import nl.utwente.groove.gui.tree.TypeTree;
 import nl.utwente.groove.gui.tree.TypeTree.TypeTreeNode;
@@ -75,7 +76,44 @@ public class UserTypeDisplayTest {
      */
     @Test
     public void testLabelTree() throws Exception {
-        var grammar = UserTypeFixture.newGrammar();
+        var texts = getRowTexts(UserTypeFixture.newGrammar());
+        assertEquals(List.of("c", "k", "q", "s", "u"), texts.keySet().stream().sorted().toList());
+        assertShows(texts, "s", Sort.USER, "UserTypeStack");
+        assertShows(texts, "q", Sort.USER, "UserTypeQueue");
+        assertShows(texts, "c", Sort.USER, "UserContainer");
+        assertShows(texts, "k", Sort.USER, "UserTypeCounter");
+        // without declared user type, the sort is shown
+        var undeclared = texts.get("u");
+        assert undeclared != null; // tested above
+        assertTrue(undeclared.contains(Sort.USER.getName()), undeclared);
+        assertFalse(undeclared.contains("UserType"), undeclared);
+    }
+
+    /**
+     * A sequence attribute with a declared element type shows that type after its
+     * sort, as {@code userseq<Stack>} (gh #942).
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    @Test
+    public void testSequenceLabelTree() throws Exception {
+        var type = UserTypeFixture
+            .typeGraph("type", "userseq:us", "userseq=UserTypeStack:ss",
+                       "userseq=UserContainer:cs");
+        var texts = getRowTexts(UserTypeFixture.newGrammar(type));
+        assertEquals(List.of("cs", "ss", "us"), texts.keySet().stream().sorted().toList());
+        assertShows(texts, "ss", Sort.USERSEQ, "UserTypeStack");
+        assertShows(texts, "cs", Sort.USERSEQ, "UserContainer");
+        var undeclared = texts.get("us");
+        assert undeclared != null; // tested above
+        assertTrue(undeclared.contains(Sort.USERSEQ.getName()), undeclared);
+        assertFalse(undeclared.contains("UserType"), undeclared);
+        assertEquals("userseq<Stack>", toString(Sort.USERSEQ.toLine("Stack")));
+    }
+
+    /** Returns the texts of the attribute rows in the label tree of the type graph
+     * of a given grammar, by the name of the attribute.
+     */
+    private Map<String,String> getRowTexts(GrammarModel grammar) throws Exception {
         AspectGraph graph = grammar.getTypeModel(QualName.name("type")).getSource();
         var controller = new AspectGraphViewController(null, GraphRole.TYPE, false);
         controller.setGrammar(grammar);
@@ -99,25 +137,17 @@ public class UserTypeDisplayTest {
                 }
             }
         }
-        assertEquals(List.of("c", "k", "q", "s", "u"), texts.keySet().stream().sorted().toList());
-        assertShows(texts, "s", "UserTypeStack");
-        assertShows(texts, "q", "UserTypeQueue");
-        assertShows(texts, "c", "UserContainer");
-        assertShows(texts, "k", "UserTypeCounter");
-        // without declared user type, the sort is shown
-        var undeclared = texts.get("u");
-        assert undeclared != null; // tested above
-        assertTrue(undeclared.contains(Sort.USER.getName()), undeclared);
-        assertFalse(undeclared.contains("UserType"), undeclared);
+        return texts;
     }
 
-    /** Asserts that the row of a given attribute shows a given declared user type
-     * as the type graph does.
+    /** Asserts that the row of a given attribute shows a given sort with a given
+     * declared user type as the type graph does.
      */
-    private void assertShows(Map<String,String> texts, String attribute, String userType) {
+    private void assertShows(Map<String,String> texts, String attribute, Sort sort,
+                             String userType) {
         var text = texts.get(attribute);
         assert text != null; // the caller tested the attributes
-        var shown = ": " + Sort.USER.toLine(userType).toHTMLString();
+        var shown = ": " + sort.toLine(userType).toHTMLString();
         assertTrue(text.contains(shown), text);
     }
 
