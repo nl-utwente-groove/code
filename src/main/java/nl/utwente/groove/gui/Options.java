@@ -107,6 +107,7 @@ public class Options implements ViewOptions, Cloneable {
         addCheckbox(SHOW_ARROWS_ON_LABELS_OPTION);
         addCheckbox(SHOW_BIDIRECTIONAL_EDGES_OPTION);
         addBehaviour(DELETE_RESOURCE_OPTION, 2);
+        addCheckbox(CHECK_FOR_UPDATES_OPTION);
     }
 
     /**
@@ -478,6 +479,9 @@ public class Options implements ViewOptions, Cloneable {
      * About action name
      */
     public static final String ABOUT_ACTION_NAME = "About";
+    /** Check for updates action name */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    public static final String CHECK_FOR_UPDATES_ACTION_NAME = "Check for Updates";
     /** Add point action name */
     public static final String ADD_POINT_ACTION = "Add Point";
     /** Animation action name */
@@ -629,9 +633,9 @@ public class Options implements ViewOptions, Cloneable {
     /** Reset label position action name */
     static public final String RESET_LABEL_POSITION_ACTION = "Reset Label";
     /**
-     * Restart simulation action name
+     * Restart action name: quit and start the Simulator anew (gh #917)
      */
-    public static final String RESTART_ACTION_NAME = "Restart simulation";
+    public static final String RESTART_ACTION_NAME = "Restart";
     /** Edit properties action name */
     public static final String RULE_PROPERTIES_ACTION_NAME = "Rule Properties ...";
     /** Select colour action name */
@@ -913,6 +917,9 @@ public class Options implements ViewOptions, Cloneable {
      * chosen backend is stored (see {@link nl.utwente.groove.gui.view.GraphBackend#getName()}).
      */
     static public final String GRAPH_BACKEND_OPTION = "Graph backend";
+    /** Check for a newer release at start-up (see {@link UpdateChecker}). */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    static public final String CHECK_FOR_UPDATES_OPTION = "Check for Updates at Start-up";
     /** Default value map for the boolean options. */
     static private final Map<String,Boolean> boolOptionDefaults = new HashMap<>();
     /** Default value map for the behaviour options. */
@@ -937,6 +944,7 @@ public class Options implements ViewOptions, Cloneable {
         boolOptionDefaults.put(SHOW_VALUE_NODES_OPTION, false);
         boolOptionDefaults.put(SHOW_ARROWS_ON_LABELS_OPTION, false);
         boolOptionDefaults.put(SHOW_BIDIRECTIONAL_EDGES_OPTION, true);
+        boolOptionDefaults.put(CHECK_FOR_UPDATES_OPTION, true);
         intOptionDefaults.put(DELETE_RESOURCE_OPTION, BehaviourOption.ASK);
     }
 

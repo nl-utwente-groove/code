@@ -132,8 +132,13 @@ class HostModelMorphism {
         } else {
             errors.addAll(source.getErrors());
         }
-        // possibly add typing
-        if (errors.isEmpty() && grammar != null) {
+        // possibly add typing; a source graph that already has errors is typed as well,
+        // so that its elements still have types to show (gh #958), but then the errors
+        // of the typing are not added: they would at best repeat those of the source,
+        // which for a state graph are the type constraint violations found during exploration
+        boolean typed = false;
+        if (grammar != null) {
+            boolean sourceErrors = !errors.isEmpty();
             try {
                 var type = grammar.getTypeGraph();
                 var typing = type.analyzeHost(target);
@@ -152,16 +157,19 @@ class HostModelMorphism {
                         typeMap.putEdge(edgeEntry.getKey(), typedEdge);
                     }
                 }
-                if (grammar.getProperties().getTypePolicy() != CheckPolicy.OFF) {
+                if (!sourceErrors && grammar.getProperties().getTypePolicy() != CheckPolicy.OFF) {
                     // constraint violations are reported on the typed host
                     // graph; trace them back to the source graph
                     typeMap.applyInverse(errors);
                     errors.addAll(target.checkTypeConstraints());
                 }
                 map = typeMap;
+                typed = true;
             } catch (FormatException exc) {
-                map.applyInverse(errors);
-                errors.addAll(exc.getErrors());
+                if (!sourceErrors) {
+                    map.applyInverse(errors);
+                    errors.addAll(exc.getErrors());
+                }
             }
         }
         // transfer graph info such as layout from model to resource
@@ -171,6 +179,7 @@ class HostModelMorphism {
         this.map = map;
         this.target = target;
         this.errors = errors;
+        this.typed = typed;
     }
 
     /** Returns the source aspect graph of this morphism. */
@@ -211,6 +220,16 @@ class HostModelMorphism {
     }
 
     private final FormatErrorSet errors;
+
+    /**
+     * Indicates if the target graph is typed by the type graph of the grammar,
+     * which may be the case even if there are errors.
+     */
+    boolean isTyped() {
+        return this.typed;
+    }
+
+    private final boolean typed;
 
     /**
      * Processes the information in a model node by updating the model and

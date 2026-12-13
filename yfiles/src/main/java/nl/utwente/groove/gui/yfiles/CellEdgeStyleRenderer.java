@@ -361,6 +361,13 @@ final class CellEdgeStyleRenderer extends PolylineEdgeStyleRenderer {
                 innerEnd = shifted(aligned.target(), targetNode, points.get(1));
                 outerStart = innerEnd;
                 outerEnd = innerStart;
+            } else if (isShifted(sourceNode, points.get(0)) || isShifted(targetNode, points.get(1))) {
+                // a fanned-out edge runs between its shifted ends, as in JGraph; from the
+                // centres, the parallels would cross each other halfway (gh #957)
+                innerStart = points.get(0);
+                innerEnd = points.get(1);
+                outerStart = innerEnd;
+                outerEnd = innerStart;
             }
         }
         List<Point2D> result = new ArrayList<>(points);
@@ -394,6 +401,16 @@ final class CellEdgeStyleRenderer extends PolylineEdgeStyleRenderer {
         PointD centre = node.getLayout().getCenter();
         return new Point2D.Double(aligned.getX() + end.getX() - centre.getX(),
             aligned.getY() + end.getY() - centre.getY());
+    }
+
+    /**
+     * Tests if the end point of a path lies away from the centre of its node: the shift
+     * of a fanned-out edge, see {@link #fanOut}.
+     */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    private static boolean isShifted(INode node, Point2D end) {
+        PointD centre = node.getLayout().getCenter();
+        return end.getX() != centre.getX() || end.getY() != centre.getY();
     }
 
     /** Returns the corner at which a Manhattan path leaves its first point towards the next. */

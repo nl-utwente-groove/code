@@ -99,6 +99,11 @@ Release 8.0.1, unreleased
   that has a `@UserDisplay` method by the string that method returns, as the state
   display of the Simulator does; the editor view of the Imager (option `-e`) shows
   the constructor term
+- gh #952 (first step): the Simulator checks at start-up, at most once a week,
+  whether a newer release exists, and offers to open its release page;
+  Help > Check for Updates checks at once, and the check can be switched off
+- Resolved gh #917: File > Restart quits the Simulator and starts it again,
+  reopening the grammar; the dialog after a change of graph backend offers it
 
 Release 8.0.0, 24 November 2026
 -------------------------------

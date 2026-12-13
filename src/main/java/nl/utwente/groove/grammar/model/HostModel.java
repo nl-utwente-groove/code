@@ -94,8 +94,10 @@ public class HostModel extends GraphBasedModel<HostGraph> {
     private TypeModelMap createTypeMap() {
         synchronise();
         TypeModelMap result = null;
-        if (getStatus() == Status.DONE) {
-            var morphism = this.morphism.get();
+        var morphism = this.morphism.get();
+        // a model with errors still has a type map if its graph could be typed,
+        // so that the label tree shows the types of an erroneous graph (gh #958)
+        if (getStatus() == Status.DONE || morphism.isTyped()) {
             var hostModelMap = morphism.map();
             // create the type map
             result = new TypeModelMap(morphism.getTypeGraph().getFactory());

@@ -47,6 +47,10 @@ public class Predicate_convert_valuenode extends AlgebraPrologCode {
             ValueNode node = getValueNode(args[0]);
 
             Algebra<?> alg = node.getAlgebra();
+            if (alg.isErrorValue(node.getValue())) {
+                // an error value has no Java counterpart; it is wrapped as it is, whatever the sort
+                return interpreter.unify(args[1], new JavaObjectTerm(node.getValue()));
+            }
             Object value = alg.toJavaValue(node.getValue());
             Term result = toTerm(alg.getSort(), value);
             return interpreter.unify(args[1], result);
@@ -60,37 +64,32 @@ public class Predicate_convert_valuenode extends AlgebraPrologCode {
      * The value of a sequence sort becomes a list of the terms of its elements.
      */
     private static Term toTerm(Sort sort, Object value) {
-        Term result;
-        switch (sort) {
-        case BOOL:
-            result = new JavaObjectTerm(value);
-            break;
-        case INT:
-            result = IntegerTerm.get((Integer) value);
-            break;
-        case REAL:
-            result = new FloatTerm((Double) value);
-            break;
-        case STRING:
-            result = AtomTerm.get((String) value);
-            break;
-        case INTSEQ:
-        case REALSEQ:
-        case STRINGSEQ:
-        case BOOLSEQ:
+        // no default: a new sort should be a compile error here, not a silent failure
+        return switch (sort) {
+        case BOOL -> new JavaObjectTerm(value);
+        case INT -> IntegerTerm.get((Integer) value);
+        case REAL -> new FloatTerm((Double) value);
+        case STRING -> AtomTerm.get((String) value);
+        // the term holds the record itself; it unifies by reference only
+        case USER -> new JavaObjectTerm(value);
+        case INTSEQ, REALSEQ, STRINGSEQ, BOOLSEQ -> {
             Seq<?> seq = (Seq<?>) value;
             Sort elementSort = sort.getElementSort();
             List<Term> elems = new ArrayList<>();
             for (int i = 0; i < seq.size(); i++) {
                 elems.add(toTerm(elementSort, seq.value(i)));
             }
-            result = CompoundTerm.getList(elems);
-            break;
-        default:
-            result = null;
-            assert false;
+            yield CompoundTerm.getList(elems);
         }
-        return result;
+        // a sequence of user values is a list of the records, not a Seq
+        case USERSEQ -> {
+            List<Term> elems = new ArrayList<>();
+            for (Object elem : (List<?>) value) {
+                elems.add(toTerm(Sort.USER, elem));
+            }
+            yield CompoundTerm.getList(elems);
+        }
+        };
     }
 
     @Override

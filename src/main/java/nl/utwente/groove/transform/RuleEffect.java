@@ -644,7 +644,10 @@ public class RuleEffect extends DefaultFixable {
                         if (image == null) {
                             continue;
                         }
-                        if (!getSource().containsEdge(image) || isErasedEdge(edge)) {
+                        // an erased edge is removed before the added ones
+                        // are put in, so an image that coincides with one
+                        // has to be among the added edges to stay
+                        if (!getSource().containsEdge(image) || isErasedEdge(image)) {
                             addedEdges.add(image);
                         }
                     }
@@ -664,7 +667,7 @@ public class RuleEffect extends DefaultFixable {
                         if (image == null) {
                             continue;
                         }
-                        if (!getSource().containsEdge(image)) {
+                        if (!getSource().containsEdge(image) || isErasedEdge(image)) {
                             addedEdges.add(image);
                         }
                     }

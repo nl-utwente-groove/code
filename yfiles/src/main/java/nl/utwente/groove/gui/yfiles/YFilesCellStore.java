@@ -61,6 +61,7 @@ import nl.utwente.groove.gui.view.cell.AViewCell;
 import nl.utwente.groove.gui.view.cell.AViewEdge;
 import nl.utwente.groove.gui.view.cell.AViewVertex;
 import nl.utwente.groove.util.AIGenerated;
+import nl.utwente.groove.util.line.HTMLLineFormat;
 
 /**
  * The yFiles backend's store of the cells of a view model: a yFiles graph holding a
@@ -581,14 +582,24 @@ final class YFilesCellStore<G extends Graph> implements CellStore<G> {
         Point2D labelPos = visuals.getLabelPos();
         int rank = ParallelEdges.rank(cell);
         updateEdgeLabel(edge, LabelKind.MAIN, html, labelPos, points, rank, style);
-        String sourceLabel = visuals.getEdgeSourceLabel();
-        updateEdgeLabel(edge, LabelKind.SOURCE, sourceLabel == null
+        updateEdgeLabel(edge, LabelKind.SOURCE,
+                        endLabelHtml(visuals.getEdgeSourceLabel(), visuals.getForeground()),
+                        IN_MULT_POS, points, rank, style);
+        updateEdgeLabel(edge, LabelKind.TARGET,
+                        endLabelHtml(visuals.getEdgeTargetLabel(), visuals.getForeground()),
+                        OUT_MULT_POS, points, rank, style);
+    }
+
+    /**
+     * Returns the HTML of an end label of an edge, such as a multiplicity, in the format
+     * of the main label: the label style renders HTML, and paints nothing for bare text
+     * (gh #957). The empty string if there is no end label.
+     */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    private static String endLabelHtml(@Nullable String text, Color foreground) {
+        return text == null
             ? ""
-            : sourceLabel, IN_MULT_POS, points, rank, style);
-        String targetLabel = visuals.getEdgeTargetLabel();
-        updateEdgeLabel(edge, LabelKind.TARGET, targetLabel == null
-            ? ""
-            : targetLabel, OUT_MULT_POS, points, rank, style);
+            : HTMLLineFormat.toHtml(new StringBuilder(text), foreground);
     }
 
     /** Returns the background colour of edge labels: that of the canvas, or white. */

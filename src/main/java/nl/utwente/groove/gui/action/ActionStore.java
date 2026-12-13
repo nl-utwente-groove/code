@@ -592,6 +592,20 @@ public class ActionStore implements SimulatorListener {
      */
     private QuitAction quitAction;
 
+    /** Returns the restart action permanently associated with this simulator. */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    public RestartAction getRestartAction() {
+        // lazily create the action
+        if (this.restartAction == null) {
+            this.restartAction = new RestartAction(this.simulator);
+        }
+        return this.restartAction;
+    }
+
+    /** The restart action permanently associated with this simulator. */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    private RestartAction restartAction;
+
     /** Returns the action that displays the first result of a Prolog query. */
     public PrologFirstResultAction getPrologFirstResultAction() {
         // lazily create the action

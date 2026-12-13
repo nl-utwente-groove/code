@@ -19,6 +19,7 @@ package nl.utwente.groove.algebra;
 import org.eclipse.jdt.annotation.NonNullByDefault;
 
 import nl.utwente.groove.algebra.syntax.Expression;
+import nl.utwente.groove.util.parse.StringHandler;
 
 /**
  * Implementation of strings consisting of a singleton value.
@@ -137,6 +138,12 @@ public final class PointStringAlgebra extends StringAlgebra<Integer,Double,Boole
     @Override
     public boolean isValidValue(Object value) {
         return value == singleString;
+    }
+
+    /** Returns the quoted point value, as the string algebras of the other families do (gh #961). */
+    @Override
+    public String toValidSymbol(Object value) {
+        return StringHandler.toQuoted(singleString, StringHandler.DOUBLE_QUOTE);
     }
 
     @Override

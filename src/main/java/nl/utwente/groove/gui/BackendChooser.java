@@ -29,6 +29,7 @@ import javax.swing.SwingUtilities;
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
 
+import nl.utwente.groove.gui.action.RestartAction;
 import nl.utwente.groove.gui.view.GraphBackend;
 import nl.utwente.groove.util.AIGenerated;
 
@@ -56,12 +57,16 @@ public class BackendChooser {
     /**
      * Constructs a chooser for a given frame.
      * @param frame the Simulator frame, parent of the chooser's dialogs
+     * @param restart the action restarting the Simulator, offered when a
+     * backend other than the one in use is chosen
      */
-    public BackendChooser(JFrame frame) {
+    public BackendChooser(JFrame frame, RestartAction restart) {
         this.frame = frame;
+        this.restart = restart;
     }
 
     private final JFrame frame;
+    private final RestartAction restart;
 
     /**
      * Creates a fresh menu with the backends that can be chosen for after a restart,
@@ -118,13 +123,34 @@ public class BackendChooser {
         Options.userPrefs.put(Options.GRAPH_BACKEND_OPTION, name);
         if (!isRunning) {
             // postponed until the menu has closed
-            SwingUtilities.invokeLater(() -> JOptionPane
-                .showMessageDialog(this.frame,
-                                   "The graph backend is set to " + displayName
-                                       + "; the change takes effect after a restart of the Simulator.",
-                                   CHANGED_TITLE, JOptionPane.INFORMATION_MESSAGE));
+            SwingUtilities.invokeLater(() -> reportChange(displayName));
         }
     }
+
+    /**
+     * Says that a change of backend takes effect after a restart, and offers
+     * to restart at once if the Simulator can do so (gh #917).
+     */
+    private void reportChange(String displayName) {
+        String message = "The graph backend is set to " + displayName
+            + "; the change takes effect after a restart of the Simulator.";
+        if (this.restart.isPossible()) {
+            int answer = JOptionPane
+                .showOptionDialog(this.frame, message, CHANGED_TITLE, JOptionPane.DEFAULT_OPTION,
+                                  JOptionPane.INFORMATION_MESSAGE, null, RESTART_ANSWERS,
+                                  RESTART_ANSWERS[1]);
+            if (answer == 0) {
+                this.restart.execute();
+            }
+        } else {
+            JOptionPane
+                .showMessageDialog(this.frame, message, CHANGED_TITLE,
+                                   JOptionPane.INFORMATION_MESSAGE);
+        }
+    }
+
+    /** Answers to the offer to restart; the default is not to. */
+    private static final String[] RESTART_ANSWERS = {"Restart Now", "Later"};
 
     /** Suffix to the name of the backend expected after a restart, if that is not the one in use. */
     public static final String AFTER_RESTART_SUFFIX = " (after restart)";
