@@ -165,6 +165,14 @@ public final class UpdateChecker {
     /** Tells the user about a newer release, and acts on the answer. */
     private static void offer(Simulator simulator, Manifest manifest) {
         JFrame frame = simulator.getFrame();
+        if (DOWNLOADING.get()) {
+            // the offer was taken up already
+            JOptionPane
+                .showMessageDialog(frame, String
+                    .format("The installer of GROOVE %s is already being downloaded.",
+                            manifest.version()), TITLE, JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
         String type = getInstallerType();
         Installer installer = type == null
             ? null
@@ -286,11 +294,18 @@ public final class UpdateChecker {
         monitor.setMillisToDecideToPopup(100);
         monitor.setMillisToPopup(300);
         // the monitor does not tell when it is cancelled, so it is asked,
-        // independently of the progress, which a stalled download has none of
+        // independently of the progress, which a stalled download has none of.
+        // It also decides to show itself only when told of the progress, and
+        // not before it has existed for a while, so it is told the current
+        // progress as well: otherwise a download that stalls at once, or
+        // waits for its response, shows no dialog and so cannot be cancelled
         AtomicBoolean cancelled = new AtomicBoolean();
+        AtomicInteger current = new AtomicInteger();
         Timer cancelPoll = new Timer(CANCEL_POLL_MILLIS, evt -> {
             if (monitor.isCanceled()) {
                 cancelled.set(true);
+            } else {
+                monitor.setProgress(current.get());
             }
         });
         cancelPoll.start();
@@ -303,6 +318,7 @@ public final class UpdateChecker {
             int step = total > 0
                 ? value
                 : (int) (done / 100_000);
+            current.set(value);
             if (shown.getAndSet(step) != step) {
                 String note = total > 0
                     ? String.format("%.1f of %.1f MB", done / 1e6, total / 1e6)
