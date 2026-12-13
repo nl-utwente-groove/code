@@ -1,0 +1,2 @@
+function f(int y) { int r := inIntOutInt(y); inIntOutInt(r + 100, _); }
+f(4);

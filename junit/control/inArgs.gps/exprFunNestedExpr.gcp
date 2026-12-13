@@ -1,0 +1,3 @@
+function g(int y) { f(y + 1); }
+function f(int z) { inIntOutInt(z * 10, _); }
+g(4);

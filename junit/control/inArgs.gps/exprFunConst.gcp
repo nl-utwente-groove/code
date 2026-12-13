@@ -1,0 +1,2 @@
+function f(int y) { inIntOutInt(y + 1, _); }
+f(4);
