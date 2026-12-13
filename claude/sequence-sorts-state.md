@@ -693,8 +693,8 @@ correct this note are the second point.
   bracket operator has. Test: `AlgebrasTest.testSequenceDocs`.
 - **`Version`.** The comment of grammar version 3.13 names the sequence sorts and the
   removal of the accessors next to the declared user types.
-- **Web manual**, website branch `prepare-release-8_1_0` (off `main`, in the worktree
-  `.claude/worktrees/prepare-release-8_1_0` of the website repository, not pushed):
+- **Web manual**, website branch `prepare-release-8_1_0` (off `main`, not pushed; its
+  worktree is removed, the branch holds everything):
   a section "Sequences" in the data chapter; the section on sequence components
   rewritten as "Sequences in user code"; "Declared user types" and "User values in
   the four algebras" new; the limitations brought up to date; the control chapter.
@@ -774,9 +774,8 @@ fast-forward.
   `user-value-check` (2c761e5d7), merged into `userseq-user-ops`.
 - The error message "Invalid edge types ... for creator variable" (`PatternTyper`)
   listed the types out of a hash set, so the golden of `rules/varTypes` shifted with
-  every new sort. Repaired after the merge, on branch
-  `creator-variable-message-order` off master: the types are listed in the order of
-  their text.
+  every new sort. Repaired after the merge, on master since 2026-12-13 (b3c5b9dd6):
+  the types are listed in the order of their text.
 
 ## Sample grammar for phase A
 
@@ -807,5 +806,7 @@ grammar needs phase A.
 3. Put to Arend and not answered, not to be asked again: that `let:xs = []` in a
    host graph needs its prefix. The manual says that it does.
 4. Open from the slices: nothing under "Found on the way, not touched" (all of it
-   is fixed); the later options of the design note (guarded uses as
-   knowledge, overloading of user operations).
+   is fixed); the later options of the design note, neither of them built:
+   overloading of user operations (section 8; what has changed for it is in a
+   comment of 2026-12-13 on gh #940) and guarded uses as knowledge (section 10,
+   with its state on 2026-12-13).

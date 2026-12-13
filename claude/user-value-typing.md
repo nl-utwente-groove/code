@@ -485,7 +485,9 @@ Nothing was compiled or run for this note.
 
 Asked by Arend on 2026-11-24: can operation names be overloaded beyond what user
 interfaces allow, once the inference is in place, and which choices in slices 1 to 4
-keep that possible. Advice only; the work itself comes after slice 4.
+keep that possible. Advice only; the work itself comes after slice 4. What gh #944 and
+gh #942 changed for it is in a comment of 2026-12-13 on gh #940, the open issue that
+this would answer.
 
 ### 8.1 What there is
 
@@ -919,3 +921,35 @@ are involved; it is a change in `UserTypeChecker.getKnown`.
 
 As a slice it comes after slice 4, when the obligations of all four places exist and
 can be tried against rules that feel the strictness.
+
+**State on 2026-12-13**, after gh #944 and gh #942 reached master; from reading the
+code, nothing built.
+
+- Still an option, and as described: `UserTypeChecker.getKnown` takes what is known
+  of a value from its constant, its declared type, the declared types of the
+  attributes it is read from and the outcomes of the operations that yield it; a use
+  does not count. The condition in the last sentence above is met, since the
+  obligations of all four places exist. No rule is known that feels the strictness,
+  so nothing asks for the slice yet.
+- It still only widens, so it can come after release 8.1.0 without a compatibility
+  cost, a grammar version or syntax.
+- The premise holds for every argument and not only for the receiver: at run time an
+  argument that is not of the class of its parameter makes the call yield the error
+  value (`checkReceiver` in `AlgebraFamily` for the first argument, the reflective
+  invocation for the others; `Operation.apply` turns either failure into the error
+  value). A guarded operation therefore tells of all its `user` arguments.
+- The attribute case stays out: a rule can still write `NaU`, so a value that is
+  read from an attribute may be the error value.
+- New with the sequences of gh #942: a guard has to say what it tells of the
+  elements of a `userseq`, which is the set that `getKnown` holds for such a node.
+  A guarded operation with a parameter `UserSeq<Stack>` tells that every element is
+  a stack, since a sequence with another element makes the call yield the error
+  value (`toUserSeq`); that case fits the option as it stands. A guarded use of
+  `at(xs, i)` tells of the one element at that position and nothing of the set, so
+  it narrows the outcome of the `at` and not `xs`. An empty sequence passes every
+  guard, which is consistent with a set of element types that may be empty.
+- Under the point and term algebra families no user operation is invoked and no
+  call yields the error value for a wrong type, so there a guard holds trivially.
+  The check does not depend on the family, and under those families there are no
+  records whose class could be wrong; not thought through further.
+
