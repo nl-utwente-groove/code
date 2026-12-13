@@ -95,6 +95,9 @@ Release 8.0.1, unreleased
 - Syntax help: the Ops tab of the label editor names the sort of the values that
   `range` and the collective operators (`sum`, `bigmax`, ...) work on, rather than
   a Java type
+- The Prolog predicate `convert_valuenode`, and with it `node_with_attribute`,
+  converts a sequence to the list of the terms of its elements, and a user value
+  to a term that holds the record (gh #962); the terms of equal user values unify
 - Resolved gh #948: the Imager and the Viewer show a value of a `@UserType` record
   that has a `@UserDisplay` method by the string that method returns, as the state
   display of the Simulator does; the editor view of the Imager (option `-e`) shows

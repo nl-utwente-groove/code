@@ -18,8 +18,11 @@
  */
 package nl.utwente.groove.prolog.builtin.algebra;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
 
 import gnu.prolog.term.AtomTerm;
 import gnu.prolog.term.CompoundTerm;
@@ -34,6 +37,7 @@ import nl.utwente.groove.algebra.Algebra;
 import nl.utwente.groove.algebra.Sort;
 import nl.utwente.groove.annotation.Seq;
 import nl.utwente.groove.grammar.host.ValueNode;
+import nl.utwente.groove.util.AIGenerated;
 
 /**
  * Predicate convert_valuenode(+ValueNode,?Atom)
@@ -71,7 +75,7 @@ public class Predicate_convert_valuenode extends AlgebraPrologCode {
         case REAL -> new FloatTerm((Double) value);
         case STRING -> AtomTerm.get((String) value);
         // the term holds the record itself; it unifies by reference only
-        case USER -> new JavaObjectTerm(value);
+        case USER -> new JavaObjectTerm(canonical(value));
         case INTSEQ, REALSEQ, STRINGSEQ, BOOLSEQ -> {
             Seq<?> seq = (Seq<?>) value;
             Sort elementSort = sort.getElementSort();
@@ -91,6 +95,37 @@ public class Predicate_convert_valuenode extends AlgebraPrologCode {
         }
         };
     }
+
+    /**
+     * Returns the representative of a given user value: the first value equal to it
+     * that was converted and is still in use.
+     * Object terms unify by reference, and the conversion of a value node does not
+     * always yield the same object: a node of the term algebra, such as those of
+     * the start graph of a grammar, builds its record anew on every call. Without a
+     * representative the term of such a node would not unify with itself, and equal
+     * values of distinct graphs would not unify either.
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private static Object canonical(Object value) {
+        synchronized (CANONICAL) {
+            var ref = CANONICAL.get(value);
+            Object result = ref == null
+                ? null
+                : ref.get();
+            if (result == null) {
+                CANONICAL.put(value, new WeakReference<>(value));
+                result = value;
+            }
+            return result;
+        }
+    }
+
+    /**
+     * The representatives of the user values converted so far, by value.
+     * Both the key and the representative are held weakly, so an entry lasts
+     * as long as a term or a graph holds the representative.
+     */
+    private static final Map<Object,WeakReference<Object>> CANONICAL = new WeakHashMap<>();
 
     @Override
     public void install(Environment env) {
