@@ -25,6 +25,7 @@ import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
 
 import nl.utwente.groove.algebra.Sort;
+import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.Exceptions;
 import nl.utwente.groove.util.NoNonNull;
 import nl.utwente.groove.util.QualName;
@@ -47,6 +48,9 @@ public class SortMap {
         for (Map.Entry<String,Sort> e : other.sortMap.entrySet()) {
             add(e.getKey(), e.getValue());
         }
+        for (Map.Entry<String,String> e : other.userTypeMap.entrySet()) {
+            setUserType(e.getKey(), e.getValue());
+        }
         return this;
     }
 
@@ -66,9 +70,49 @@ public class SortMap {
         add(var.toString(), type);
     }
 
+    /**
+     * Sets the declared user type of a variable in this sort map (gh #944).
+     * For a sequence of user values, this is the declared type of its elements (gh #942).
+     * @param var a variable that this sort map types as {@link Sort#USER}
+     * or {@link Sort#USERSEQ}
+     * @param userType the simple name of the user type or user interface that
+     * the variable is declared to have; it need not be the name of a loaded one
+     * @throws IllegalArgumentException if the variable is not of one of these sorts
+     * or already has another declared user type
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-11")
+    public void setUserType(String var, String userType) {
+        var sort = this.sortMap.get(var);
+        if (sort != Sort.USER && sort != Sort.USERSEQ) {
+            throw Exceptions
+                .illegalArg("Variable %s with user type %s is not of sort %s or %s", var, userType,
+                            Sort.USER, Sort.USERSEQ);
+        }
+        String oldType = this.userTypeMap.put(var, userType);
+        if (oldType != null && !oldType.equals(userType)) {
+            throw Exceptions
+                .illegalArg("Variable %s occurs with distinct user types %s and %s", var, userType,
+                            oldType);
+        }
+    }
+
+    /**
+     * Returns the declared user type of a given variable name (gh #944).
+     * @return the simple name of the user type or user interface that {@code varName}
+     * is declared to have, or none if it is unknown or has no declared user type
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-11")
+    public Optional<String> getUserType(String varName) {
+        String userType = this.userTypeMap.get(varName);
+        return userType == null
+            ? Optional.empty()
+            : Optional.of(userType);
+    }
+
     /** Removes a variable name from this sort map. */
     public void remove(String var) {
         this.sortMap.remove(var);
+        this.userTypeMap.remove(var);
     }
 
     /** Removes a qualified name from this sort map. */
@@ -77,6 +121,9 @@ public class SortMap {
     }
 
     private final Map<String,Sort> sortMap;
+
+    /** The declared user types of the variables that have one. */
+    private final Map<String,String> userTypeMap = new HashMap<>();
 
     /** Indicates if this typing is empty. */
     public boolean isEmpty() {
@@ -134,7 +181,7 @@ public class SortMap {
         for (var entry : this.sortMap.entrySet()) {
             result += entry.getKey().hashCode() ^ entry.getValue().ordinal();
         }
-        return result;
+        return result + this.userTypeMap.hashCode();
     }
 
     @Override
@@ -148,12 +195,18 @@ public class SortMap {
         if (!this.sortMap.equals(other.sortMap)) {
             return false;
         }
+        if (!this.userTypeMap.equals(other.userTypeMap)) {
+            return false;
+        }
         return true;
     }
 
     @Override
     public String toString() {
-        return NoNonNull.toString(this.sortMap);
+        var result = NoNonNull.toString(this.sortMap);
+        return this.userTypeMap.isEmpty()
+            ? result
+            : result + this.userTypeMap;
     }
 
     /** Creates an (initially) empty sort map. */

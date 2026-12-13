@@ -31,13 +31,16 @@ import java.lang.annotation.Target;
  * share an operation by implementing a user interface that declares it; the method
  * of the user type that implements it need not be annotated.
  * The method should only have parameters
- * and return type int, double, boolean or String, or a {@link UserType}-annotated
- * record class or {@link UserInterface}-annotated interface.
+ * and return type int, double, boolean or String, a sequence of values of one of
+ * those types (an {@link IntSeq}, {@link RealSeq}, {@link BoolSeq} or {@link StringSeq}),
+ * or a {@link UserType}-annotated record class or {@link UserInterface}-annotated interface.
  * A collection return type is not allowed: an operation yields a single value.
- * The last parameter may instead be a sequence (an {@link IntSeq}, {@link RealSeq},
- * {@link BoolSeq} or {@link StringSeq}, or a {@link UserSeq} of a user type or user interface), in which
- * case the operation is called with the elements of the sequence as trailing arguments,
- * any number of them.
+ * If the last parameter is a sequence, the operation is called with the elements
+ * of the sequence as trailing arguments, any number of them; or, for a sequence
+ * of values of a system sort, with the sequence itself as the one argument in that position.
+ * The last parameter may also be a {@link UserSeq} of a user type or user interface,
+ * for which only the trailing arguments exist.
+ * A sequence parameter in another position takes the sequence as one argument.
  * @author Arend Rensink
  * @version $Revision$
  */

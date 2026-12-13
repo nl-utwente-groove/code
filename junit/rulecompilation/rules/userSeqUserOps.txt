@@ -1,0 +1,56 @@
+== rule condition
+signature: ()
+hidden: []
+anchor: [n0:Cell, int:1:int, x2:int, n0--n-->x2]
+Existential condition [non-positive]
+  root: nodes [] edges []
+  lhs: nodes [n0:Cell, int:1:int, x2:int, x3:userseq, p4:user:reversed(user...), x5:userseq, int:0:int, p7:user:coeffCountAt(userseq,int), x8:int, int:3:int, p10:int:eq(int,int), bool:true:bool] edges [n0--n-->x2, n0--xs-->x3]
+  rhs: nodes [n0:Cell, int:1:int, x2:int, x3:userseq, p4:user:reversed(user...), x5:userseq, int:0:int, p7:user:coeffCountAt(userseq,int), x8:int, int:3:int, p10:int:eq(int,int), bool:true:bool] edges [n0--n-->int:1, n0--xs-->x3]
+== rule extended
+signature: ()
+hidden: []
+anchor: [n0:Cell, x4:userseq, x5:userseq, n0--ys-->x5]
+Existential extended [non-positive]
+  root: nodes [] edges []
+  lhs: nodes [n0:Cell, x1:userseq, x2:user, p3:user:extend(userseq,user...), x4:userseq, x5:userseq] edges [n0--p-->x2, n0--xs-->x1, n0--ys-->x5]
+  rhs: nodes [n0:Cell, x1:userseq, x2:user, p3:user:extend(userseq,user...), x4:userseq, x5:userseq] edges [n0--p-->x2, n0--xs-->x1, n0--ys-->x4]
+== rule listedTail
+signature: ()
+hidden: []
+anchor: [n0:Cell, x7:userseq, x8:userseq, n0--ys-->x8]
+Existential listedTail [non-positive]
+  root: nodes [] edges []
+  lhs: nodes [n0:Cell, x1:user, x2:userseq, int:1:int, p4:userseq:at(userseq,int), x5:user, p6:user:reversed(user...), x7:userseq, x8:userseq] edges [n0--p-->x1, n0--xs-->x2, n0--ys-->x8]
+  rhs: nodes [n0:Cell, x1:user, x2:userseq, int:1:int, p4:userseq:at(userseq,int), x5:user, p6:user:reversed(user...), x7:userseq, x8:userseq] edges [n0--p-->x1, n0--xs-->x2, n0--ys-->x7]
+== rule seqParam
+signature: ()
+hidden: []
+anchor: [n0:Cell, x4:int, x5:int, n0--n-->x5]
+Existential seqParam [non-positive]
+  root: nodes [] edges []
+  lhs: nodes [n0:Cell, x1:userseq, int:1:int, p3:user:coeffCountAt(userseq,int), x4:int, x5:int] edges [n0--n-->x5, n0--xs-->x1]
+  rhs: nodes [n0:Cell, x1:userseq, int:1:int, p3:user:coeffCountAt(userseq,int), x4:int, x5:int] edges [n0--n-->x4, n0--xs-->x1]
+== rule seqResult
+signature: ()
+hidden: []
+anchor: [n0:Cell, x3:userseq, x4:userseq, n0--ys-->x4]
+Existential seqResult [non-positive]
+  root: nodes [] edges []
+  lhs: nodes [n0:Cell, x1:int, p2:user:polys(int), x3:userseq, x4:userseq] edges [n0--n-->x1, n0--ys-->x4]
+  rhs: nodes [n0:Cell, x1:int, p2:user:polys(int), x3:userseq, x4:userseq] edges [n0--n-->x1, n0--ys-->x3]
+== rule wholeTail
+signature: ()
+hidden: []
+anchor: [n0:Cell, x3:userseq, x4:userseq, n0--ys-->x4]
+Existential wholeTail [non-positive]
+  root: nodes [] edges []
+  lhs: nodes [n0:Cell, x1:userseq, p2:user:reversed(user...), x3:userseq, x4:userseq] edges [n0--xs-->x1, n0--ys-->x4]
+  rhs: nodes [n0:Cell, x1:userseq, p2:user:reversed(user...), x3:userseq, x4:userseq] edges [n0--xs-->x1, n0--ys-->x3]
+== rule wrongElement
+signature: ()
+hidden: []
+anchor: [n0:Cell, x4:int, x5:int, n0--n-->x5]
+Existential wrongElement [non-positive]
+  root: nodes [] edges []
+  lhs: nodes [n0:Cell, x1:userseq, int:0:int, p3:user:coeffCountAt(userseq,int), x4:int, x5:int] edges [n0--n-->x5, n0--ys-->x1]
+  rhs: nodes [n0:Cell, x1:userseq, int:0:int, p3:user:coeffCountAt(userseq,int), x4:int, x5:int] edges [n0--n-->x4, n0--ys-->x1]

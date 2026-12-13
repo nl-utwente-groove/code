@@ -19,6 +19,9 @@ package nl.utwente.groove.algebra;
 import java.util.List;
 import java.util.Set;
 
+import org.eclipse.jdt.annotation.NonNullByDefault;
+import org.eclipse.jdt.annotation.Nullable;
+
 /**
  * The signature for integer algebras.
  * @param <INT> The representation type of the integer algebra
@@ -29,8 +32,9 @@ import java.util.Set;
  * @author Arend Rensink
  * @version $Revision$
  */
+@NonNullByDefault
 public sealed abstract class IntSignature<INT,REAL,BOOL,STRING>
-    implements GSignature<INT,INT,REAL,BOOL,STRING> permits IntAlgebra {
+    implements GSignature<INT,Void,INT,REAL,BOOL,STRING> permits IntAlgebra {
     @Override
     public abstract INT abs(INT arg);
 
@@ -173,14 +177,15 @@ public sealed abstract class IntSignature<INT,REAL,BOOL,STRING>
 
         @Override
         public Operator getOperator() {
-            if (this.operator == null) {
-                this.operator = Operator.newInstance(Sort.INT, this);
+            Operator result = this.operator;
+            if (result == null) {
+                this.operator = result = Operator.newInstance(Sort.INT, this);
             }
-            return this.operator;
+            return result;
         }
 
         /** Corresponding operator object. */
-        private Operator operator;
+        private @Nullable Operator operator;
 
         @Override
         public boolean isZeroArgs() {

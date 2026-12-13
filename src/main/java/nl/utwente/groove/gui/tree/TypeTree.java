@@ -137,7 +137,13 @@ public class TypeTree extends LabelTree<AspectGraph> {
             var target = e.target();
             result.append(": ");
             StringBuilder targetString = new StringBuilder();
-            targetString.append(target.label().toLine().toHTMLString());
+            // an attribute with a declared user type shows that type, as the type graph does
+            var userType = e.getUserType();
+            var targetSort = target.getSort();
+            var targetLine = userType == null || targetSort == null
+                ? target.label().toLine()
+                : targetSort.toLine(userType);
+            targetString.append(targetLine.toHTMLString());
             color = target.getColor();
             result.append(targetString);
             if (color != null) {

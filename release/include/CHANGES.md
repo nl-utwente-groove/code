@@ -5,6 +5,99 @@ This document describes the major changes in the GROOVE tool set
 
 Release 8.0.1, unreleased
 -------------------------
+- Resolved gh #942: sequences are values. There are five sequence sorts:
+  `intseq`, `realseq`, `stringseq` and `boolseq` for sequences of values of the
+  four system sorts, and `userseq` for sequences of user values. Each has a prefix
+  of its name for nodes, attributes and operators, and is a type of variables and
+  parameters in control programs. A constant is written `[1, 2, 3]`, the empty
+  sequence `[]`; the error values are `NaIS`, `NaRS`, `NaSS`, `NaBS` and `NaUS`.
+  The operators are `size(s)`, `at(s, i)` (positions count from 0), `append(s, e)`,
+  `replace(s, i, e)`, `concat(s, t)` or `s + t`, and `==` and `!=`, which on a
+  `realseq` compare the elements with the tolerance of `==` on `real`. All four
+  algebra families have the sequence sorts; in the point family each of them has
+  one value
+- In a rule or a control program the elements of a sequence in square brackets can
+  be expressions, as in `[x, y + 1]`; such a bracket expression is the sequence of
+  the values of its elements. A host graph holds constants only
+- The empty sequence `[]` and a bracket expression over fields of unknown sort have
+  no sort of their own. Where the context does not settle the sort, a prefix does:
+  `intseq:[]`. That is needed for `[]` as the value of an attribute in a host
+  graph and as an argument by itself in a control program, `f(intseq:[])`; a sort
+  prefix on an input argument of a control program is new
+- New enumerator `elems(s)`, which yields the elements of a sequence, once for
+  every position: on a quantified level it ranges over the elements, and compared
+  to a known value it tests for membership. It has the restrictions of `range`,
+  and is rejected in the term algebra family
+- The sequence classes `IntSeq`, `RealSeq`, `StringSeq` and `BoolSeq` can be the
+  type of any parameter and of the result of a user operation, and of any component
+  of a `@UserType` record; `UserSeq<T>` of any parameter and of the result of a
+  user operation, though not of a component. Elsewhere than in last position such
+  a parameter or component takes one argument of the sequence sort. In last
+  position it takes any number of elements, as before, or now one sequence:
+  `horner(x, 1, 2, 3)`, `horner(x, [1, 2, 3])` and `horner(x, coeffs(p))`. The
+  name of a sequence-valued field `c` is no longer reserved: it is the operation
+  `c` that yields the sequence
+- Incompatible: the operations `cAt` and `cSize` that were generated for a
+  sequence-valued field `c` of a `@UserType` record (since 7.7.0) or of a
+  `@UserInterface` (since 7.8.0) are gone; write `at(c(v), i)` and `size(c(v))`
+  instead. A method of a user interface without parameters that returns a sequence
+  is an operation like any other, no longer the declaration of a field (gh #942)
+- A user operation that has the name of a built-in sequence operator (`size`,
+  `at`, `append`, `replace`, `concat`, `elems`, `eq`, `neq`) hides that operator
+  in every call that the user operation can type, which includes every call whose
+  arguments are of unknown sort, and is reported by a warning on the
+  `userOperations` property. The built-in operator is still used where the sorts
+  of the arguments do not fit the user operation, where the context asks for a
+  sort that the user operation does not yield, and where the call has a sort
+  prefix, as in `intseq:append(xs, 1)`
+- Resolved gh #944: a value of sort `user` can be declared to be of a user type,
+  by the simple name of a `@UserType` record or a `@UserInterface`: `user=Stack:`
+  on a variable or expression node of a rule, `user=Stack:field` for an attribute
+  in a type graph and `user<Stack>` for a variable or parameter in a control
+  program. The user operations applied to a declared value are checked against
+  its type when the grammar is loaded, and whatever flows into a declared node,
+  attribute, variable or parameter has to be known to be of the declared type:
+  a constant, the outcome of an operation with a fitting result type, or another
+  declared value. The display shows the declared type as `user<Stack>`
+- The grammar version is 3.13, for the declarations of user types and for the
+  sequence sorts: every grammar saved by this release gets that version
+- Also without declarations, the user operations in a rule are checked together:
+  a rule that on one nesting level applies two operations to one value that no
+  user type has both of is an error in the grammar, as is an operation whose
+  outcome cannot be of the type that its target is known to have
+- The elements of a `userseq` can be declared in the same way: `userseq=Stack:`
+  in a rule, `userseq=Stack:field` in a type graph and `userseq<Stack>` in a
+  control program, shown as `userseq<Stack>`. Without declaration a `userseq` can
+  hold values of any user types; a sequence passed where a `UserSeq<Stack>` is
+  asked is refused when it is known to hold an element that is not a `Stack`, or
+  when its elements cannot be of type `Stack` at all
+- Incompatible: the simple name of a `@UserType` record or `@UserInterface` has to
+  start with a letter and may not contain a currency symbol such as `$`, since a
+  control program cannot write such a name
+- User types and operations work in all four algebra families (they needed the
+  default one). Under `big` the arguments are converted to the Java types of the
+  operation, and a value that does not fit makes the result an error value; under
+  `point` there is one user value and no operation is invoked; under `term` a
+  call is a term and no operation is invoked. The single user value of the point
+  family is written `AnyU`; it is allowed in a host graph of a grammar that has
+  the point family, so that a state saved there can serve as a start graph, and
+  nowhere else
+- The outcome of a user operation is checked: a result that is not a proper user
+  value (`null`, a record with a `null` component, an instance of a class that is
+  not a loaded user type, or a `UserSeq` with such an element) makes the call
+  yield the error value of its result sort
+- A node label with a sort prefix and an expression over fields, such as
+  `bool:a.x == a.y`, is typed by the sorts that the type graph gives the fields;
+  it used to be rejected as ambiguous, as it still is in a grammar without type
+  graph
+- A call expression in a host graph, such as `let:x = 1 + 1`, is reported as an
+  error of the graph; it used to fail with an internal error
+- Syntax help: the Ops tab of the label editor names the sort of the values that
+  `range` and the collective operators (`sum`, `bigmax`, ...) work on, rather than
+  a Java type
+- The Prolog predicate `convert_valuenode`, and with it `node_with_attribute`,
+  converts a sequence to the list of the terms of its elements, and a user value
+  to a term that holds the record (gh #962); the terms of equal user values unify
 - Resolved gh #948: the Imager and the Viewer show a value of a `@UserType` record
   that has a `@UserDisplay` method by the string that method returns, as the state
   display of the Simulator does; the editor view of the Imager (option `-e`) shows
@@ -21,6 +114,9 @@ Release 8.0.1, unreleased
   package with the desktop's software installer
 - Resolved gh #917: File > Restart quits the Simulator and starts it again,
   reopening the grammar; the dialog after a change of graph backend offers it
+- Resolved gh #960: an expression argument over a parameter of a control function
+  or recipe is evaluated correctly when the call is entered; it formerly failed
+  with an exception, or used the value of another variable
 
 Release 8.0.0, 24 November 2026
 -------------------------------

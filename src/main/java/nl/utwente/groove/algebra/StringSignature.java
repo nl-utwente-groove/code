@@ -16,6 +16,9 @@
  */
 package nl.utwente.groove.algebra;
 
+import org.eclipse.jdt.annotation.NonNullByDefault;
+import org.eclipse.jdt.annotation.Nullable;
+
 /**
  * Signature for string algebras.
  * @param <INT> The representation type of the integer algebra
@@ -25,8 +28,9 @@ package nl.utwente.groove.algebra;
  * @author Arend Rensink
  * @version $Revision$
  */
+@NonNullByDefault
 public sealed abstract class StringSignature<INT,REAL,BOOL,STRING>
-    implements GSignature<STRING,INT,REAL,BOOL,STRING> permits StringAlgebra {
+    implements GSignature<STRING,Void,INT,REAL,BOOL,STRING> permits StringAlgebra {
     @Override
     public abstract STRING concat(STRING arg0, STRING arg1);
 
@@ -130,13 +134,14 @@ public sealed abstract class StringSignature<INT,REAL,BOOL,STRING>
 
         @Override
         public Operator getOperator() {
-            if (this.operator == null) {
-                this.operator = Operator.newInstance(Sort.STRING, this);
+            Operator result = this.operator;
+            if (result == null) {
+                this.operator = result = Operator.newInstance(Sort.STRING, this);
             }
-            return this.operator;
+            return result;
         }
 
         /** Corresponding operator object. */
-        private Operator operator;
+        private @Nullable Operator operator;
     }
 }

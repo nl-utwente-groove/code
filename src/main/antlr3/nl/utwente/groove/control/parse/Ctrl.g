@@ -15,6 +15,7 @@ tokens {
   ARG_CALL;
   ARG_OP;
   ARG_LIT;
+  ARG_SORT;
   ARGS;
   PAR;
   PARS;
@@ -442,6 +443,13 @@ in_atom
        | -> ^(ARG_ID ID)
        )
   | literal -> ^(ARG_LIT literal)
+  | //@S in_arg: sort COLON in_arg
+    //@H Typed input argument
+    //@B Declares %2$s to be of type %1$s. This is needed where the type cannot
+    //@B be derived, as for the empty sequence: INTSEQ COLON LSQUARE RSQUARE.
+    //@P the type: BOOL, INT, REAL, STRING, USER or a sequence type such as INTSEQ
+    //@P the typed argument: a variable, constant, operator invocation or parenthesised argument
+    sort_prefix COLON in_atom -> ^(ARG_SORT sort_prefix in_atom)
   | //@S in_arg: LPAR in_arg RPAR
     //@H Parenthesised input argument
     LPAR ( // parenthesised expression
@@ -449,6 +457,11 @@ in_atom
          | // unary cast operator; put LPAR as the operator to ensure the ExprParser has the full text
            (REAL | INT | STRING) RPAR in_arg -> ^(ARG_OP LPAR in_arg)
          )
+  ;
+
+// Type of a typed input argument
+sort_prefix
+  : BOOL | INT | REAL | STRING | INTSEQ | REALSEQ | STRINGSEQ | BOOLSEQ | USERSEQ | USER
   ;
 
 // Unary operator
@@ -478,6 +491,11 @@ literal
   | //@S arg: number DOT number
     //@B Real number constant.
     REAL_LIT
+  | //@S arg: LSQUARE [in_arg (COMMA in_arg)*] RSQUARE
+    //@B Sequence, consisting of a possibly empty, comma-separated list
+    //@B of input arguments of one type: integer, real, string, boolean or user-defined.
+    //@B The elements may be constants, variables and operator invocations.
+    LSQUARE^ (in_arg (COMMA! in_arg)*)? RSQUARE
   ;
 
 /** @H Variable type. */
@@ -497,9 +515,36 @@ var_type
 	| //@S REAL
 	  //@B The type of real number values.
 	  REAL
+	| //@S INTSEQ
+	  //@B The type of integer sequence values.
+	  INTSEQ
+	| //@S REALSEQ
+	  //@B The type of real number sequence values.
+	  REALSEQ
+	| //@S STRINGSEQ
+	  //@B The type of string sequence values.
+	  STRINGSEQ
+	| //@S BOOLSEQ
+	  //@B The type of boolean sequence values.
+	  BOOLSEQ
+	| //@S USERSEQ
+	  //@B The type of sequences of user-defined values.
+	  //@S USERSEQ.LANGLE.id.RANGLE
+	  //@B The type of sequences of user-defined values, declared to hold elements of the user type or user interface %s only.
+	  //@P simple name of a user type or user interface
+	  USERSEQ
+	  ( LANGLE ID RANGLE -> ^(USERSEQ ID)
+	  | -> USERSEQ
+	  )
 	| //@S USER
 	  //@B User-defined type.
+	  //@S USER.LANGLE.id.RANGLE
+	  //@B User-defined type, declared to hold values of the user type or user interface %s only.
+	  //@P simple name of a user type or user interface
 	  USER
+	  ( LANGLE ID RANGLE -> ^(USER ID)
+	  | -> USER
+	  )
 	;
 
 // LEXER RULES
@@ -507,6 +552,7 @@ ALAP     : 'alap';
 ANY	 : 'any';
 ATOM     : 'atomic';
 BOOL     : 'bool';
+BOOLSEQ  : 'boolseq';
 CHOICE   : 'choice';
 DO       : 'do';
 ELSE     : 'else';
@@ -516,20 +562,24 @@ HALT     : 'halt';
 IF       : 'if';
 IMPORT   : 'import';
 INT      : 'int';
+INTSEQ   : 'intseq';
 NODE     : 'node';
 OR       : 'or';
 OTHER    : 'other';
 OUT	 : 'out';
 REAL     : 'real';
+REALSEQ  : 'realseq';
 PACKAGE  : 'package';
 PRIORITY : 'priority';
 RECIPE   : 'recipe';
 STAR     : 'star';
 STRING   : 'string';
+STRINGSEQ : 'stringseq';
 TRY      : 'try';
 TRUE     : 'true';
 UNTIL    : 'until';
 USER     : 'user';
+USERSEQ  : 'userseq';
 WHILE    : 'while';
 
 fragment Digit : '0'..'9';
@@ -600,6 +650,8 @@ EQ        : '==' ;
 NEQ       : '!=' ;
 LCURLY    : '{' ;
 RCURLY    : '}' ;
+LSQUARE   : '[' ;
+RSQUARE   : ']' ;
 	
 ML_COMMENT : '/*' ( options {greedy=false;} : . )* '*/' { $channel=HIDDEN; };
 SL_COMMENT : '//' ~('\n')* { $channel=HIDDEN; };

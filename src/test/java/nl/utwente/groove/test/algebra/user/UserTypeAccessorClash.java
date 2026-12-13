@@ -23,9 +23,10 @@ import nl.utwente.groove.annotation.UserType;
 import nl.utwente.groove.util.AIGenerated;
 
 /**
- * User type that is correct on its own, but has an operation of its own with the name
- * of an accessor generated for the sequence-valued field {@link UserContainer#items()},
- * without implementing that interface; so it is a duplicate (gh #933).
+ * User type with an operation of its own with the name of the accessor that was
+ * generated up to release 8.0.0 for the sequence-valued field {@link UserContainer#items()},
+ * without implementing that interface; that used to be a duplicate (gh #933),
+ * but the name is free now (gh #942).
  * @author Arend Rensink
  * @version $Revision$
  */

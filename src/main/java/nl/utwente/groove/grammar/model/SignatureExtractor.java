@@ -30,6 +30,7 @@ import java.util.Set;
 import java.util.TreeSet;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
+import org.eclipse.jdt.annotation.Nullable;
 
 import nl.utwente.groove.grammar.Signature;
 import nl.utwente.groove.grammar.UnitPar;
@@ -40,7 +41,9 @@ import nl.utwente.groove.grammar.aspect.AspectGraph;
 import nl.utwente.groove.grammar.aspect.AspectKind;
 import nl.utwente.groove.grammar.aspect.AspectKind.Category;
 import nl.utwente.groove.grammar.aspect.AspectNode;
+import nl.utwente.groove.grammar.aspect.NormalAspectGraph;
 import nl.utwente.groove.grammar.rule.RuleNode;
+import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.parse.FormatErrorSet;
 import nl.utwente.groove.util.parse.FormatException;
 
@@ -127,7 +130,8 @@ class SignatureExtractor {
         if (parKind == PARAM_IN && nodeKind.isCreator()) {
             errors.add("Input parameter %d cannot be creator node", nr, node);
         }
-        UnitPar.RulePar par = new UnitPar.RulePar(parKind, nodeImage, nodeKind.isCreator());
+        UnitPar.RulePar par
+            = new UnitPar.RulePar(parKind, nodeImage, getUserType(node), nodeKind.isCreator());
         this.parOriginMap.put(par, node);
         UnitPar.RulePar oldPar = parMap.put(nr, par);
         if (oldPar != null) {
@@ -136,6 +140,28 @@ class SignatureExtractor {
                      this.parOriginMap.get(oldPar));
         }
         errors.throwException();
+    }
+
+    /**
+     * Returns the declared user type of a parameter node (gh #944): that of the
+     * node itself, or that of the expression node that it stands for in the
+     * normalised graph. The latter is an assertion about the value of the node,
+     * which {@link UserTypeChecker} holds the rule to; if several expression nodes
+     * with a declared type have this value, the first of them counts.
+     * @return the simple name of the declared user type, or {@code null} if the node has none
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-11")
+    private @Nullable String getUserType(AspectNode node) {
+        var result = node.getUserType();
+        if (result == null && getNormalSource() instanceof NormalAspectGraph normal) {
+            for (var assertion : normal.getUserTypeAssertions()) {
+                if (assertion.node().equals(node)) {
+                    result = assertion.userType();
+                    break;
+                }
+            }
+        }
+        return result;
     }
 
     /** Mapping from parameter nodes to their aspect graph origin to enable better error highlighting. */

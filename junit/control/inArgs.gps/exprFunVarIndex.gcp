@@ -1,0 +1,5 @@
+function f(int y) { inIntOutInt(y + 100, _); }
+int a := outInt();
+int b := inIntOutInt(a + 10);
+f(b);
+inIntOutInt(a, _);

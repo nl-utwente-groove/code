@@ -85,6 +85,10 @@ public class ExpressionTest {
         testOperators(Sort.REAL);
         testOperators(Sort.STRING);
         testOperators(Sort.BOOL);
+        testOperators(Sort.INTSEQ);
+        testOperators(Sort.REALSEQ);
+        testOperators(Sort.STRINGSEQ);
+        testOperators(Sort.BOOLSEQ);
 
         assertEquals(parse("x == 2"), parse("x=2", true));
     }
@@ -109,6 +113,10 @@ public class ExpressionTest {
     private void testOperators(Sort sig) {
         for (OpValue opValue : sig.getOpValues()) {
             Operator op = opValue.getOperator();
+            if (op.isBracket()) {
+                // not called by name (see SequenceBracketTest)
+                continue;
+            }
             String call = op.getFullName() + "(";
             Expression result = null;
             List<String> args = new ArrayList<>();
@@ -130,7 +138,12 @@ public class ExpressionTest {
                 case INT -> this.intOperands[i];
                 case REAL -> this.realOperands[i];
                 case STRING -> this.stringOperands[i];
-                case USER -> throw Exceptions.unreachable();
+                case INTSEQ -> this.intSeqOperands[i];
+                case REALSEQ -> this.realSeqOperands[i];
+                case STRINGSEQ -> this.stringSeqOperands[i];
+                case BOOLSEQ -> this.boolSeqOperands[i];
+                // the operators on user values are tested where there are user classes
+                case USER, USERSEQ -> throw Exceptions.unreachable();
                 };
                 args.add(arg);
                 call = call + arg;
@@ -243,4 +256,8 @@ public class ExpressionTest {
     private final String[] realOperands = {"real:1.", "2.", "3."};
     private final String[] stringOperands = {"\"1\"", "\"2\"", "\"3\""};
     private final String[] boolOperands = {"true", "false", "true"};
+    private final String[] intSeqOperands = {"[1, 2]", "[3]", "[-1]"};
+    private final String[] realSeqOperands = {"[1.5, -2.0]", "[3.0]", "[-1.0]"};
+    private final String[] stringSeqOperands = {"[\"a\", \"b\"]", "[\"c\"]", "[\"d\"]"};
+    private final String[] boolSeqOperands = {"[true, false]", "[false]", "[true]"};
 }

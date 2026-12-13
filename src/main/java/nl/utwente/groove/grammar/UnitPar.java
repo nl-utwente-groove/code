@@ -22,6 +22,7 @@ import static nl.utwente.groove.grammar.aspect.AspectKind.PARAM_IN;
 import static nl.utwente.groove.grammar.aspect.AspectKind.PARAM_OUT;
 
 import java.util.Arrays;
+import java.util.Objects;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
@@ -35,6 +36,7 @@ import nl.utwente.groove.grammar.aspect.AspectKind;
 import nl.utwente.groove.grammar.aspect.AspectKind.Category;
 import nl.utwente.groove.grammar.rule.RuleNode;
 import nl.utwente.groove.grammar.rule.VariableNode;
+import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.Exceptions;
 import nl.utwente.groove.util.QualName;
 import nl.utwente.groove.util.parse.FormatException;
@@ -45,7 +47,20 @@ import nl.utwente.groove.util.parse.IdValidator;
 public abstract class UnitPar {
     /** Constructor for subclassing, setting the parameter direction. */
     protected UnitPar(CtrlType type, String name, Direction direction) {
+        this(type, null, name, direction);
+    }
+
+    /** Constructor for subclassing, setting the parameter direction and the declared
+     * user type (gh #944).
+     * @param userType the simple name of the user type or user interface that the
+     * parameter is declared to have, or {@code null} if it has none
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-11")
+    protected UnitPar(CtrlType type, @Nullable String userType, String name,
+                      Direction direction) {
+        assert userType == null || type == CtrlType.USER || type == CtrlType.USERSEQ;
         this.type = type;
+        this.userType = userType;
         this.name = name;
         this.direction = direction;
     }
@@ -65,6 +80,44 @@ public abstract class UnitPar {
     }
 
     private final CtrlType type;
+
+    /**
+     * Returns the declared user type of this parameter (gh #944); for a parameter
+     * that is a sequence of user values, the declared type of its elements (gh #942).
+     * For a rule parameter this is the declared user type of its node,
+     * and never one inferred from the rule.
+     * @return the simple name of a user type or user interface, which need not be
+     * a loaded one, or {@code null} if the parameter has no declared user type
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-11")
+    public @Nullable String getUserType() {
+        return this.userType;
+    }
+
+    private final @Nullable String userType;
+
+    /**
+     * Returns the type of this parameter as it is written in a control program:
+     * the name of the control type, followed by the declared user type
+     * if there is one, as in {@code user<Stack>}.
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-11")
+    public String getTypeName() {
+        return toTypeName(getType(), getUserType());
+    }
+
+    /**
+     * Returns a type as it is written in a control program.
+     * @param type the control type
+     * @param userType the declared user type, or {@code null} if there is none
+     * @see #getTypeName()
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-11")
+    public static String toTypeName(CtrlType type, @Nullable String userType) {
+        return userType == null
+            ? type.getName()
+            : type.getName() + "<" + userType + ">";
+    }
 
     /**
      * Returns the name of this parameter.
@@ -134,6 +187,7 @@ public abstract class UnitPar {
     public int hashCode() {
         int result = getDirection().ordinal();
         result = result * 31 + getType().ordinal();
+        result = result * 31 + Objects.hashCode(getUserType());
         result = result * 31 + getName().hashCode();
         return result;
     }
@@ -152,6 +206,9 @@ public abstract class UnitPar {
         if (!getType().equals(other.getType())) {
             return false;
         }
+        if (!Objects.equals(getUserType(), other.getUserType())) {
+            return false;
+        }
         if (!getName().equals(other.getName())) {
             return false;
         }
@@ -164,7 +221,7 @@ public abstract class UnitPar {
         if (result.length() != 0) {
             result.append(' ');
         }
-        result.append(getType());
+        result.append(getTypeName());
         result.append(' ');
         result.append(getName());
         return result.toString();
@@ -209,6 +266,18 @@ public abstract class UnitPar {
     }
 
     /**
+     * Convenience method to construct a parameter with a given scope, name, type,
+     * declared user type (gh #944) and direction.
+     * @param scope defining scope of the variable; possibly {@code null}
+     * @param userType the declared user type of the parameter; possibly {@code null}
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-11")
+    public static ProcedurePar par(@Nullable QualName scope, String name, CtrlType type,
+                                   @Nullable String userType, Direction dir) {
+        return new ProcedurePar(new CtrlVar(scope, name, type), userType, dir);
+    }
+
+    /**
      * Convenience method to construct a parameter with a given name, type and direction.
      */
     public static ProcedurePar par(String name, CtrlType type, Direction dir) {
@@ -223,7 +292,20 @@ public abstract class UnitPar {
          * @param dir value-passing direction of the parameter
          */
         public ProcedurePar(CtrlVar var, Direction dir) {
-            super(var.type(), var.name(), dir);
+            this(var, null, dir);
+        }
+
+        /**
+         * Constructs a new formal action parameter with a declared user type (gh #944).
+         * The declared type is kept on the parameter and not in the control variable,
+         * which is the same variable with or without it.
+         * @param var the control variable declared by this parameter
+         * @param userType the declared user type of the parameter; possibly {@code null}
+         * @param dir value-passing direction of the parameter
+         */
+        @AIGenerated("Claude Fable 5.2, 2026-11")
+        public ProcedurePar(CtrlVar var, @Nullable String userType, Direction dir) {
+            super(var.type(), userType, var.name(), dir);
             this.var = var;
         }
 
@@ -268,7 +350,19 @@ public abstract class UnitPar {
          * @param node the associated rule node
          */
         public RulePar(AspectKind kind, RuleNode node, boolean creator) {
-            super(getType(node), node.getId(), creator
+            this(kind, node, null, creator);
+        }
+
+        /**
+         * Constructs a new formal rule parameter with a declared user type (gh #944).
+         * @param kind the kind of parameter; determines the directionality
+         * @param node the associated rule node
+         * @param userType the declared user type of the node; possibly {@code null}
+         */
+        @AIGenerated("Claude Fable 5.2, 2026-11")
+        public RulePar(AspectKind kind, RuleNode node, @Nullable String userType,
+                       boolean creator) {
+            super(getType(node), userType, node.getId(), creator
                 ? Direction.OUT
                 : toDirection(kind));
             assert kind.has(Category.PARAM);

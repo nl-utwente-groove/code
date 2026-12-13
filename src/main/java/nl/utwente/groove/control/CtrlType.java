@@ -41,8 +41,18 @@ public enum CtrlType {
     REAL(Sort.REAL),
     /** String type. */
     STRING(Sort.STRING),
+    /** Integer sequence type. */
+    INTSEQ(Sort.INTSEQ),
+    /** Real number sequence type. */
+    REALSEQ(Sort.REALSEQ),
+    /** String sequence type. */
+    STRINGSEQ(Sort.STRINGSEQ),
+    /** Boolean sequence type. */
+    BOOLSEQ(Sort.BOOLSEQ),
     /** User-defined type. */
-    USER(Sort.USER);
+    USER(Sort.USER),
+    /** Sequence of user-defined values type. */
+    USERSEQ(Sort.USERSEQ);
 
     /** Constructs the unique a control node type. */
     private CtrlType() {

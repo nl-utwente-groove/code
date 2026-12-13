@@ -763,13 +763,20 @@ public class LabelValue implements VisualValue<MultiLabel> {
         Line result = null;
         AspectKind sortKind = node.getKind(Category.SORT);
         if (sortKind != null) {
-            Line sortLine = getSortLine(sortKind.getSort());
+            // a declared user type is shown with the sort, as in user<Stack>
+            var userType = node.getUserType();
+            Line sortLine = userType == null
+                ? getSortLine(sortKind.getSort())
+                : sortKind.getSort().toLine(userType);
             if (node.hasValue() || node.hasExpression()) {
                 Line contentLine = node.hasValue()
                     ? node.getValueLine()
                     : node.getExpressionLine();
                 if (idLine == null) {
-                    result = contentLine;
+                    // the sort shows from the content, a declared user type does not
+                    result = userType == null
+                        ? contentLine
+                        : contentLine.append(TYPED_AS).append(sortLine);
                 } else {
                     // an enumeration stands for a set, of which the node is an element
                     var expr = node.getExpression();

@@ -22,8 +22,10 @@ import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
 
 import nl.utwente.groove.algebra.syntax.Expression;
+import nl.utwente.groove.algebra.syntax.Variable;
 import nl.utwente.groove.grammar.UnitPar;
 import nl.utwente.groove.grammar.host.HostNode;
+import nl.utwente.groove.util.AIGenerated;
 
 /** Individual variable assignment in a control step.
  * @param type the type of source from which the value is to be obtained
@@ -134,12 +136,29 @@ public record Binding(Binding.Source type, Object target, int index, @Nullable E
     //        };
     //    }
 
-    /** Constructs a new binding that applies this binding
-     * (which must be a {@link Source#VAR}) to the outcome of an assignment.
+    /** Constructs a new binding that applies this binding to the outcome of an assignment.
+     * A {@link Source#VAR} binding is replaced by the binding of {@code assign} at its index;
+     * the variables of a {@link Source#EXPR} binding are rebound in the same way (gh #960);
+     * other bindings do not refer to the variables that {@code assign} binds,
+     * and are returned unchanged.
      */
     Binding after(Assignment assign) {
-        assert type() == Source.VAR;
-        return assign.get(index()).withTarget(target());
+        return switch (type()) {
+        case VAR -> assign.get(index()).withTarget(target());
+        case EXPR -> new Binding(Source.EXPR, target(), this.index,
+            expr().bind(v -> rebind(v, assign)), depth());
+        default -> this;
+        };
+    }
+
+    /** Returns the binding of a variable of an expression, applied to the outcome of an assignment. */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    private static Binding rebind(Variable var, Assignment assign) {
+        var result = ((Binding) var.getBinding()).after(assign);
+        // a variable without a value would make the expression fail at evaluation
+        assert result.type() != Source.NONE : String
+            .format("Variable %s of an expression has no value under %s", var, assign);
+        return result;
     }
 
     /** Constructs a targeted binding to a control variable.

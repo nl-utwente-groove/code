@@ -24,9 +24,9 @@ import nl.utwente.groove.annotation.UserType;
 import nl.utwente.groove.util.AIGenerated;
 
 /**
- * User type whose operations clash with those generated for its sequence-valued field:
- * another field and an operation have the names of the generated accessors,
- * and a further operation has the name of the field itself.
+ * User type with an operation that clashes with the operator of its sequence-valued field,
+ * having the name of the field. Another field and operation have the names of the
+ * accessors that were generated for the field up to release 8.0.0, which are free now.
  * @author Arend Rensink
  * @version $Revision$
  */
@@ -34,7 +34,7 @@ import nl.utwente.groove.util.AIGenerated;
 @NonNullByDefault
 @AIGenerated("Claude Fable 5.2, 2026-11")
 public record UserTypeSeqClash(int itemsSize, IntSeq items) {
-    /** Has the name of the generated element accessor. */
+    /** Has the name of the element accessor that was generated up to release 8.0.0. */
     @UserOperation
     public int itemsAt(int index) {
         return items().get(index);

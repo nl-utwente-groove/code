@@ -19,6 +19,8 @@ package nl.utwente.groove.algebra;
 import java.util.List;
 import java.util.Set;
 
+import org.eclipse.jdt.annotation.NonNullByDefault;
+
 import nl.utwente.groove.algebra.syntax.Expression;
 import nl.utwente.groove.util.Exceptions;
 
@@ -28,6 +30,7 @@ import nl.utwente.groove.util.Exceptions;
  * @author Arend Rensink
  * @version $Revision$
  */
+@NonNullByDefault
 public final class TermIntAlgebra extends IntAlgebra<Expression,Expression,Expression,Expression> {
     /** Private constructor for the singleton instance. */
     private TermIntAlgebra() {

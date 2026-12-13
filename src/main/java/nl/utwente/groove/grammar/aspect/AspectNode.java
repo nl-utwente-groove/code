@@ -59,6 +59,7 @@ import nl.utwente.groove.graph.ANode;
 import nl.utwente.groove.graph.EdgeRole;
 import nl.utwente.groove.graph.GraphRole;
 import nl.utwente.groove.graph.plain.PlainLabel;
+import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.Factory;
 import nl.utwente.groove.util.Fixable;
 import nl.utwente.groove.util.line.Line;
@@ -203,6 +204,9 @@ public class AspectNode extends ANode implements AspectElement, Fixable {
                 break;
             case SORT:
                 setSort(aspect.getKind().getSort());
+                if (aspect.hasUserType()) {
+                    this.userType = aspect.getUserType();
+                }
                 AspectContent content = aspect.getContent();
                 if (content instanceof ConstContent c) {
                     assert hasGraphRole(GraphRole.HOST);
@@ -244,6 +248,8 @@ public class AspectNode extends ANode implements AspectElement, Fixable {
                     errors.add("User-provided parameter must be a data value");
                 } else if (getSort() == Sort.USER) {
                     errors.add("User-provided parameter cannot be of user type");
+                } else if (getSort() == Sort.USERSEQ) {
+                    errors.add("User-provided parameter cannot be a sequence of user values");
                 }
             }
             if (has(PARAM_IN) && has(CREATOR)) {
@@ -395,7 +401,13 @@ public class AspectNode extends ANode implements AspectElement, Fixable {
                 var operator = opEdge.getOperator();
                 assert operator != null;
                 var opSignature = operator.getParamSorts(signature.size());
-                if (!opSignature.equals(signature)) {
+                // a variable argument tail may be given as a whole, by one sequence (gh #942)
+                boolean fits = opSignature.size() == signature.size();
+                for (int i = 0; fits && i < signature.size(); i++) {
+                    var sort = signature.get(i);
+                    fits = sort != null && operator.takesSort(i, signature.size(), sort);
+                }
+                if (!fits) {
                     errors
                         .add("Product node signature %s does not equal '%s' signature %s",
                              signature, operator, opSignature, opEdge);
@@ -434,6 +446,19 @@ public class AspectNode extends ANode implements AspectElement, Fixable {
     }
 
     private @Nullable Sort sort;
+
+    /**
+     * Returns the declared user type of this node, if any (gh #944): the simple name
+     * of a user type or user interface, as given in the label {@code user=Name:}.
+     * @see Aspect#getUserType()
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-11")
+    public @Nullable String getUserType() {
+        return this.userType;
+    }
+
+    /** The declared user type of this node, if any. */
+    private @Nullable String userType;
 
     /** Sets the ID of this node.
      * @throws FormatException if the ID has already been set.

@@ -39,6 +39,7 @@ import nl.utwente.groove.util.Keywords;
 import nl.utwente.groove.util.Pair;
 import nl.utwente.groove.util.Strings;
 import nl.utwente.groove.util.parse.FormatException;
+import nl.utwente.groove.util.parse.IdValidator;
 
 /**
  * Distinguishes the aspects that can be found in a plain graph representation
@@ -71,8 +72,18 @@ public enum AspectKind {
     REAL(Category.SORT, Keywords.REAL, ContentKind.REAL),
     /** Indicates a string value or operator. */
     STRING(Category.SORT, Keywords.STRING, ContentKind.STRING),
+    /** Indicates an integer sequence value or operator. */
+    INTSEQ(Category.SORT, Keywords.INTSEQ, ContentKind.INTSEQ),
+    /** Indicates a real number sequence value or operator. */
+    REALSEQ(Category.SORT, Keywords.REALSEQ, ContentKind.REALSEQ),
+    /** Indicates a string sequence value or operator. */
+    STRINGSEQ(Category.SORT, Keywords.STRINGSEQ, ContentKind.STRINGSEQ),
+    /** Indicates a boolean sequence value or operator. */
+    BOOLSEQ(Category.SORT, Keywords.BOOLSEQ, ContentKind.BOOLSEQ),
     /** Indicates a user-defined value or operator. */
     USER(Category.SORT, Keywords.USER, ContentKind.USER),
+    /** Indicates a sequence of user-defined values, or an operator on one. */
+    USERSEQ(Category.SORT, Keywords.USERSEQ, ContentKind.USERSEQ),
 
     // auxiliary attribute-related aspects
     /** Indicates an argument edge. */
@@ -242,9 +253,21 @@ public enum AspectKind {
     Pair<Aspect,String> parseAspect(String input, GraphRole role,
                                     AspectParser.Status status) throws FormatException {
         assert input.startsWith(getName()) && input.indexOf(SEPARATOR) >= 0;
+        int pos = getName().length();
+        // a user sort may be followed by a declared user type (gh #944),
+        // and the sort of the sequences of user values by that of its elements (gh #942)
+        String userType = null;
+        if ((this == USER || this == USERSEQ) && input.charAt(pos) == AspectParser.ASSIGN) {
+            int end = input.indexOf(SEPARATOR, pos);
+            userType = input.substring(pos + 1, end);
+            if (!IdValidator.JAVA_ID.isValid(userType)) {
+                throw new FormatException("Invalid user type name '%s'", userType);
+            }
+            pos = end;
+        }
         // give the text to the content kind to parse
-        var result = getContentKind().parse(input, getName().length(), role, status);
-        return new Pair<>(new Aspect(this, result.one()), result.two());
+        var result = getContentKind().parse(input, pos, role, status);
+        return new Pair<>(new Aspect(this, result.one(), userType), result.two());
     }
 
     /**
@@ -418,6 +441,12 @@ public enum AspectKind {
         if (role == GraphRole.RULE) {
             nodeKinds.add(TEST);
         }
+        if (role == GraphRole.TYPE) {
+            // attribute fields are declared on nodes, also those of sort user and of
+            // sequences of user values, though a type graph has no nodes of these sorts
+            nodeKinds.add(USER);
+            nodeKinds.add(USERSEQ);
+        }
         for (AspectKind kind : nodeKinds) {
             for (var helpKind : HelpType.values()) {
                 if (helpKind.forNode()) {
@@ -583,7 +612,10 @@ public enum AspectKind {
                     s = "sort.COLON.constant";
                     h = "Constant value node";
                     b.add("Represents value %2$s of sort %1$s");
-                    p.and(sortPar).and("literal value of sort %1$s");
+                    p
+                        .and(sortPar)
+                        .and("literal value of sort %1$s; for a sequence sort,<br>"
+                            + "the literals of its elements in square brackets, separated by commas");
                 } else {
                     s = "sort.COLON.[expr]";
                     h = "Variable or value node";
@@ -837,6 +869,40 @@ public enum AspectKind {
             // covered by the general help of BOOL
             break;
 
+        case INTSEQ:
+        case REALSEQ:
+        case STRINGSEQ:
+        case BOOLSEQ:
+            // covered by the general help of BOOL;
+            // the syntax of a constant, as in intseq:[1, 2, 3], is that of the sort
+            break;
+
+        case USERSEQ:
+            // the forms shared with the other sorts are documented under BOOL
+            if (type == HelpType.N0 && role == GraphRole.TYPE) {
+                s = "%s.EQUALS.type.COLON.field";
+                h = "Attribute field with a declared element type";
+                b
+                    .and("Declares %2$s to be an attribute field of sort USERSEQ,")
+                    .and("whose values are sequences with elements of user type %1$s.")
+                    .and("The elements of a host graph value and of a value assigned by a rule")
+                    .and("must be known to be of that type.");
+                p.and("simple name of a user type or user interface").and("attribute field name");
+            } else if (type == HelpType.N0 && role == GraphRole.RULE) {
+                s = "%s.EQUALS.type.COLON.[expr]";
+                h = "Variable or value node with a declared element type";
+                b
+                    .and("Declares a node whose value is a sequence with elements of user type %1$s,")
+                    .and("optionally with value determined by %2$s.")
+                    .and("An operation on the node or its elements is checked against %1$s,")
+                    .and("and %2$s must be known to yield a sequence of such elements.");
+                p
+                    .and("simple name of a user type or user interface")
+                    .and("Optional expression of sort USERSEQ, determining the value of the node.<br> "
+                        + "(For expression syntax see the appropriate tab)");
+            }
+            break;
+
         case LET:
             if (role == GraphRole.RULE) {
                 s = "%s.COLON.field.EQUALS.expr";
@@ -1033,7 +1099,29 @@ public enum AspectKind {
             break;
 
         case USER:
-            // no help available
+            // the forms shared with the other sorts are documented under BOOL
+            if (type == HelpType.N0 && role == GraphRole.TYPE) {
+                s = "%s.EQUALS.type.COLON.field";
+                h = "Attribute field of a declared user type";
+                b
+                    .and("Declares %2$s to be an attribute field of sort USER,")
+                    .and("whose values are of user type %1$s.")
+                    .and("A host graph value and a value assigned by a rule")
+                    .and("must be known to be of that type.");
+                p.and("simple name of a user type or user interface").and("attribute field name");
+            } else if (type == HelpType.N0 && role == GraphRole.RULE) {
+                s = "%s.EQUALS.type.COLON.[expr]";
+                h = "Variable or value node of a declared user type";
+                b
+                    .and("Declares a user-sorted node whose value is of user type %1$s,")
+                    .and("optionally with value determined by %2$s.")
+                    .and("An operation on the node is checked against %1$s,")
+                    .and("and %2$s must be known to yield a value of that type.");
+                p
+                    .and("simple name of a user type or user interface")
+                    .and("Optional expression of sort USER, determining the value of the node.<br> "
+                        + "(For expression syntax see the appropriate tab)");
+            }
             break;
 
         default:
@@ -1155,25 +1243,29 @@ public enum AspectKind {
             Set<AspectKind> nodeKinds, edgeKinds;
             switch (role) {
             case HOST:
-                nodeKinds = EnumSet.of(REMARK, INT, BOOL, REAL, STRING, USER, COLOR, ID);
+                nodeKinds = EnumSet
+                    .of(REMARK, INT, BOOL, REAL, STRING, INTSEQ, REALSEQ, STRINGSEQ, BOOLSEQ, USER,
+                        USERSEQ, COLOR, ID);
                 edgeKinds = EnumSet.of(REMARK, ATOM, LITERAL, LET, MULT);
                 break;
             case RULE:
                 nodeKinds = EnumSet
                     .of(REMARK, READER, ERASER, CREATOR, ADDER, EMBARGO, BOOL, INT, REAL, STRING,
-                        USER, PRODUCT, PARAM_BI, PARAM_IN, PARAM_OUT, PARAM_ASK, FORALL, FORALL_POS,
-                        EXISTS, EXISTS_OPT, ID, COLOR);
+                        INTSEQ, REALSEQ, STRINGSEQ, BOOLSEQ, USER, USERSEQ, PRODUCT, PARAM_BI,
+                        PARAM_IN, PARAM_OUT, PARAM_ASK, FORALL, FORALL_POS, EXISTS, EXISTS_OPT, ID, COLOR);
                 edgeKinds = EnumSet
                     .of(REMARK, READER, ERASER, CREATOR, ADDER, EMBARGO, CONNECT, BOOL, INT, REAL,
-                        STRING, USER, ARGUMENT, ATOM, PATH, LITERAL, FORALL, FORALL_POS, EXISTS,
-                        EXISTS_OPT, NESTED, LET, TEST);
+                        STRING, INTSEQ, REALSEQ, STRINGSEQ, BOOLSEQ, USER, USERSEQ, ARGUMENT, ATOM,
+                        PATH,
+                        LITERAL, FORALL, FORALL_POS, EXISTS, EXISTS_OPT, NESTED, LET, TEST);
                 break;
             case TYPE:
-                nodeKinds
-                    = EnumSet.of(REMARK, INT, BOOL, REAL, STRING, ABSTRACT, IMPORT, COLOR, EDGE);
+                nodeKinds = EnumSet
+                    .of(REMARK, INT, BOOL, REAL, STRING, INTSEQ, REALSEQ, STRINGSEQ, BOOLSEQ,
+                        ABSTRACT, IMPORT, COLOR, EDGE);
                 edgeKinds = EnumSet
-                    .of(REMARK, ATOM, INT, BOOL, REAL, STRING, USER, ABSTRACT, SUBTYPE, MULT_IN,
-                        MULT_OUT, COMPOSITE);
+                    .of(REMARK, ATOM, INT, BOOL, REAL, STRING, INTSEQ, REALSEQ, STRINGSEQ, BOOLSEQ,
+                        USER, USERSEQ, ABSTRACT, SUBTYPE, MULT_IN, MULT_OUT, COMPOSITE);
                 break;
             default:
                 assert !role.inGrammar();

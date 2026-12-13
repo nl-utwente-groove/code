@@ -16,11 +16,14 @@
  */
 package nl.utwente.groove.algebra;
 
+import org.eclipse.jdt.annotation.NonNullByDefault;
+
 /**
  * Default implementation of booleans.
  * @author Arend Rensink
  * @version $Revision$
  */
+@NonNullByDefault
 public final class JavaBoolAlgebra extends AbstractBoolAlgebra {
     /** Private constructor for the singleton instance. */
     private JavaBoolAlgebra() {

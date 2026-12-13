@@ -32,9 +32,11 @@ import nl.utwente.groove.algebra.Sort;
 import nl.utwente.groove.algebra.UserSignature;
 import nl.utwente.groove.graph.EdgeRole;
 import nl.utwente.groove.graph.Label;
+import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.Keywords;
 import nl.utwente.groove.util.NoNonNull;
 import nl.utwente.groove.util.QualName;
+import nl.utwente.groove.util.line.Line;
 import nl.utwente.groove.util.parse.DefaultOp;
 import nl.utwente.groove.util.parse.FormatException;
 import nl.utwente.groove.util.parse.OpKind;
@@ -62,6 +64,17 @@ public class ExprTree extends AExprTree<ExprTree.ExprOp,ExprTree> {
         assert !isFixed();
         assert sort != null;
         this.declaredSort = sort;
+        if (this.emptySeq) {
+            if (sort.isSequence()) {
+                // the prefix determines of which sort the empty sequence is
+                setConstant(Constant.instance(sort, List.of()));
+            } else {
+                getErrors().add("Invalid sorted expression '%s:%s'", sort.getName(), EMPTY_SEQ);
+            }
+        }
+        if (this.seqElems != null && !sort.isSequence()) {
+            getErrors().add("Invalid sorted expression '%s:%s'", sort.getName(), toAtomString());
+        }
         var constant = super.getConstant();
         if (constant != null && sort != constant.getSort()) {
             getErrors()
@@ -148,7 +161,7 @@ public class ExprTree extends AExprTree<ExprTree.ExprOp,ExprTree> {
     public Expression toExpression(SortMap sortMap) throws FormatException {
         assert isFixed();
         getErrors().throwException();
-        var choice = toExpressions(sortMap);
+        var choice = toExpressions(sortMap, null, false);
         if (choice.size() > 1) {
             throw new FormatException(
                 "Expression '%s' does not have a unique type; add type prefix", getParseString());
@@ -169,7 +182,7 @@ public class ExprTree extends AExprTree<ExprTree.ExprOp,ExprTree> {
     public Expression toExpression(Sort sort, SortMap sortMap) throws FormatException {
         assert isFixed();
         getErrors().throwException();
-        var choice = toExpressions(sortMap);
+        var choice = toExpressions(sortMap, sort, false);
         Expression result = choice.get(sort);
         if (result == null) {
             throw new FormatException("Expression '%s' is not of required type %s",
@@ -180,19 +193,108 @@ public class ExprTree extends AExprTree<ExprTree.ExprOp,ExprTree> {
     }
 
     /**
+     * Checks that this tree can be typed as a given sort for some choice of the
+     * sorts of its identifiers. This is the test for an expression of which the
+     * context is not known yet, such as a node label while it is parsed: the sorts of
+     * the fields are those of the type graph, which come in later
+     * (see {@link #toExpression(Sort, SortMap)}). The test therefore does not ask
+     * for a unique typing, and no operator hides another: both are decided by sorts
+     * that are not known here.
+     * @param sort the required sort
+     * @throws FormatException if this tree has errors, or no typing of the required sort
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public void checkSort(Sort sort) throws FormatException {
+        assert isFixed();
+        getErrors().throwException();
+        if (!toExpressions(SortMap.newInstance(), sort, true).containsKey(sort)) {
+            throw new FormatException("Expression '%s' is not of required type %s",
+                getParseString(), sort);
+        }
+    }
+
+    /**
      * Returns the multi-expression derived from this tree.
      * @param sortMap mapping from known variables to types. Only variables in this map are
      * allowed to occur in the term.
+     * @param required the sort that the expression is required to have, or {@code null}
+     * if any sort will do; a typing of another sort may be in the result
+     * @param lenient if {@code true}, the result has one typing for every sort that
+     * this tree can be typed as, also if there are more and if a user operator
+     * hides the one that is used (see {@link #checkSort(Sort)})
      */
-    private MultiExpression toExpressions(SortMap sortMap) throws FormatException {
+    private MultiExpression toExpressions(SortMap sortMap, @Nullable Sort required,
+                                          boolean lenient) throws FormatException {
         MultiExpression result;
         if (hasConstant()) {
             Constant constant = toConstant();
             result = new MultiExpression(constant.getSort(), constant);
+        } else if (this.emptySeq) {
+            // without a sort prefix this is the empty sequence of any sequence sort
+            result = new MultiExpression();
+            for (Sort sort : Sort.values()) {
+                if (sort.isSequence()) {
+                    result.put(sort, Constant.instance(sort, List.of()));
+                }
+            }
+        } else if (this.seqElems != null) {
+            result = toSeqExprs(sortMap, lenient);
         } else if (getOp().getKind() == OpKind.ATOM) {
             result = toAtomExprs(sortMap);
         } else {
-            result = toCallExprs(sortMap);
+            result = toCallExprs(sortMap, required, lenient);
+        }
+        return result;
+    }
+
+    /**
+     * Returns the set of derivable expressions in case this tree is a bracket expression:
+     * a sequence given by its elements, not all of which are constants (gh #942).
+     * There is one for every sequence sort that all elements can be typed as an
+     * element of; a declared sort restricts that to the declared one.
+     * @see CallExpr#newSeq(boolean, Sort, List)
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private MultiExpression toSeqExprs(SortMap sortMap,
+                                       boolean lenient) throws FormatException {
+        var seqElems = this.seqElems;
+        assert seqElems != null;
+        var elemExprs = new ArrayList<MultiExpression>();
+        for (var elem : seqElems) {
+            elemExprs.add(elem.toExpressions(sortMap, null, lenient));
+        }
+        var result = new MultiExpression();
+        // a sort that all elements have, for the error message
+        @Nullable Sort commonSort = null;
+        for (Sort elemSort : Sort.values()) {
+            var elems = new ArrayList<Expression>();
+            for (var elemExpr : elemExprs) {
+                var elem = elemExpr.get(elemSort);
+                if (elem != null) {
+                    elems.add(elem);
+                }
+            }
+            if (elems.size() < elemExprs.size()) {
+                continue;
+            }
+            if (commonSort == null) {
+                commonSort = elemSort;
+            }
+            var seqSort = elemSort.getSeqSort();
+            if (seqSort != null && (!hasDeclaredSort() || getDeclaredSort() == seqSort)) {
+                result.put(seqSort, CallExpr.newSeq(hasDeclaredSort(), seqSort, elems));
+            }
+        }
+        if (result.isEmpty()) {
+            if (commonSort == null) {
+                throw new FormatException("Sequence elements of '%s' are not of one sort",
+                    getParseString());
+            } else if (commonSort.getSeqSort() == null) {
+                throw new FormatException("There are no sequences of %s values", commonSort);
+            } else {
+                throw new FormatException("Sequence elements of '%s' are not of the declared sort",
+                    getParseString());
+            }
         }
         return result;
     }
@@ -202,11 +304,47 @@ public class ExprTree extends AExprTree<ExprTree.ExprOp,ExprTree> {
         var result = super.getConstant();
         var userConstArgs = this.userConstArgs;
         if (result == null && userConstArgs != null) {
-            setConstant(result = Constant
-                .instance(getOp().getOperator(Sort.USER), userConstArgs.toArray(new Constant[0])),
-                        true);
+            var op = getOp().getOperator(Sort.USER);
+            int argCount = userConstArgs.size();
+            var args = new Constant[argCount];
+            for (int i = 0; i < argCount; i++) {
+                var arg = userConstArgs.get(i);
+                if (arg == null) {
+                    // the empty sequence, of the sort that the constructor takes here
+                    var sort = getEmptySeqSort(op, i, argCount);
+                    if (sort == null) {
+                        // not a constant after all
+                        this.userConstArgs = null;
+                        return null;
+                    }
+                    arg = Constant.instance(sort, List.of());
+                }
+                args[i] = arg;
+            }
+            setConstant(result = Constant.instance(op, args), true);
         }
         return result;
+    }
+
+    /**
+     * Returns the sequence sort that a given operator takes at a given position
+     * of a call with a given number of arguments: the sort of the empty sequence there,
+     * which has no sort of its own (gh #942).
+     * @return the sequence sort, or {@code null} if the operator takes no sequence
+     * at the position or does not allow the number of arguments
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private static @Nullable Sort getEmptySeqSort(Operator op, int index, int argCount) {
+        if (!op.allowsArgCount(argCount)) {
+            return null;
+        }
+        if (op.isWholeTail(index, argCount)) {
+            return op.getTailSeqSort();
+        }
+        var result = op.getParamSort(index);
+        return result.isSequence()
+            ? result
+            : null;
     }
 
     @Override
@@ -215,8 +353,12 @@ public class ExprTree extends AExprTree<ExprTree.ExprOp,ExprTree> {
         var userConstArgs = this.userConstArgs;
         if (userConstArgs != null) {
             var constArg = arg.getConstant();
-            if (constArg != null && constArg.getSort() != Sort.USER) {
+            // a user constant has constants of system sorts as arguments only
+            if (constArg != null && constArg.getSort().isSystem()) {
                 userConstArgs.add(constArg);
+            } else if (constArg == null && arg.emptySeq) {
+                // typed by its position, once all arguments are there
+                userConstArgs.add(null);
             } else {
                 this.userConstArgs = null;
             }
@@ -224,8 +366,141 @@ public class ExprTree extends AExprTree<ExprTree.ExprOp,ExprTree> {
         super.addArg(arg);
     }
 
-    /** List of constructor arguments, if this expression tree represents a user type constant. */
-    private @Nullable List<Constant> userConstArgs;
+    /** List of constructor arguments, if this expression tree represents a user type constant.
+     * An empty sequence without a sort of its own is {@code null} in this list.
+     */
+    private @Nullable List<@Nullable Constant> userConstArgs;
+
+    /**
+     * Makes this tree a sequence with given elements (gh #942).
+     * If all elements are constants, this tree is a sequence constant, of the sort
+     * of sequences of its elements. The empty sequence has no
+     * sort of its own, and is a value of every sequence sort unless this tree
+     * gets a declared sort.
+     * If some element is not a constant, this tree is a bracket expression, the sort
+     * of which is found when it is typed (see {@link #toExpression(SortMap)}).
+     * @param elems the trees for the elements
+     * @throws FormatException if an element is an error value, or all elements are
+     * constants and they are not of the same sort or there are no sequences of that sort
+     * @see #setDeclaredSort(Sort)
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public void setSeqElems(List<ExprTree> elems) throws FormatException {
+        assert !isFixed();
+        assert getOp().getKind() == OpKind.ATOM && !hasId() && !hasConstant();
+        if (elems.isEmpty()) {
+            this.emptySeq = true;
+            return;
+        }
+        boolean allConstants = true;
+        for (var elem : elems) {
+            elem.getErrors().throwException();
+            var constant = elem.getConstant();
+            if (constant == null) {
+                allConstants = false;
+            } else if (constant.isError()) {
+                throw new FormatException("Sequence element '%s' is an error value",
+                    constant.getSymbol());
+            } else if (constant.isUserPoint()) {
+                // the point family has the empty sequence as its only value
+                throw new FormatException(SEQ_USER_POINT_ERROR, constant.getSymbol());
+            }
+        }
+        if (!allConstants) {
+            // a bracket expression, which is typed with its elements
+            this.seqElems = new ArrayList<>(elems);
+            return;
+        }
+        var constants = new ArrayList<Constant>();
+        for (var elem : elems) {
+            var constant = elem.getConstant();
+            assert constant != null; // just tested
+            if (!constants.isEmpty() && constant.getSort() != constants.get(0).getSort()) {
+                throw new FormatException("Sequence elements '%s' and '%s' are of different sorts",
+                    constants.get(0).getSymbol(), constant.getSymbol());
+            }
+            constants.add(constant);
+        }
+        var elemSort = constants.get(0).getSort();
+        var seqSort = elemSort.getSeqSort();
+        if (seqSort == null) {
+            throw new FormatException("There are no sequences of %s values", elemSort);
+        }
+        setConstant(Constant.instance(seqSort, constants));
+    }
+
+    @Override
+    protected String toAtomString() {
+        var seqElems = this.seqElems;
+        if (seqElems != null) {
+            var result = new StringBuilder(Sort.SEQ_START);
+            for (int i = 0; i < seqElems.size(); i++) {
+                if (i > 0) {
+                    result.append(Sort.SEQ_SEPARATOR + " ");
+                }
+                result.append(seqElems.get(i).toString());
+            }
+            result.append(Sort.SEQ_END);
+            return result.toString();
+        }
+        return this.emptySeq && !hasConstant()
+            ? EMPTY_SEQ
+            : super.toAtomString();
+    }
+
+    @Override
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    protected Line toAtomLine(boolean spaces) {
+        var seqElems = this.seqElems;
+        if (seqElems == null) {
+            return super.toAtomLine(spaces);
+        }
+        // the separator is that of the symbol of a sequence constant
+        var result = new ArrayList<Line>();
+        result.add(Line.atom(Sort.SEQ_START));
+        for (int i = 0; i < seqElems.size(); i++) {
+            if (i > 0) {
+                result.add(Line.atom(Sort.SEQ_SEPARATOR + " "));
+            }
+            result.add(seqElems.get(i).toLine(spaces));
+        }
+        result.add(Line.atom(Sort.SEQ_END));
+        return Line.composed(result);
+    }
+
+    @Override
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public boolean setFixed() {
+        var seqElems = this.seqElems;
+        if (seqElems != null && !isFixed()) {
+            // the elements are no arguments of this tree, so they are not fixed with those
+            for (var elem : seqElems) {
+                elem.setFixed();
+                getErrors().addAll(elem.getErrors());
+            }
+        }
+        return super.setFixed();
+    }
+
+    /** Flag indicating that this tree is the empty sequence. */
+    private boolean emptySeq;
+
+    /** The element trees, if this tree is a bracket expression:
+     * a sequence given by its elements, not all of which are constants. */
+    private @Nullable List<ExprTree> seqElems;
+
+    /** The text of the empty sequence. */
+    private static final String EMPTY_SEQ = Sort.SEQ_START + Sort.SEQ_END;
+
+    /**
+     * Message format for the user point constant as an element of a sequence, which is
+     * never correct: the only sequence of user values of the point family, the one
+     * family that has the constant as a value, is the empty one (gh #942).
+     * The parameter is the symbol of the constant.
+     */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    public static final String SEQ_USER_POINT_ERROR = "User value '%s' cannot be a sequence "
+        + "element: the only sequence of the point algebra family is " + EMPTY_SEQ;
 
     /**
      * Returns the constant expression this tree represents, if any.
@@ -335,20 +610,38 @@ public class ExprTree extends AExprTree<ExprTree.ExprOp,ExprTree> {
     /**
      * Returns the set of derivable expressions in case the top level is
      * a non-atomic operator.
+     * @param required the sort that the call is required to have, or {@code null}
+     * if any sort will do
+     * @param lenient if {@code true}, no operator hides another and a second typing
+     * with the same result sort is no error
+     * @see #toExpressions(SortMap, Sort, boolean)
      */
-    private MultiExpression toCallExprs(SortMap sortMap) throws FormatException {
+    private MultiExpression toCallExprs(SortMap sortMap, @Nullable Sort required,
+                                        boolean lenient) throws FormatException {
         MultiExpression result = new MultiExpression();
         List<MultiExpression> resultArgs = new ArrayList<>();
         // all children are arguments
         for (ExprTree arg : getArgs()) {
-            resultArgs.add(arg.toExpressions(sortMap));
+            resultArgs.add(arg.toExpressions(sortMap, null, lenient));
         }
         // the error of a correctly sorted call of a user operator that
         // none of the implementations of that operator can be invoked with
         @Nullable FormatException userError = null;
+        // flag indicating that the call has a typing as a user operator
+        boolean userTyped = false;
         for (Operator op : getOp().getOperators()) {
             if (hasDeclaredSort() && getDeclaredSort() != op.getDeclaringSort()) {
                 // the type of op does not correspond to the known operator type
+                continue;
+            }
+            if (userTyped && op.getDeclaringSort().isSequence()) {
+                // a user operator hides the operators of its name on sequences (gh #942),
+                // so that a call that had one typing before there were such operators keeps it;
+                // this relies on the user operators coming first, which they do because
+                // the operators are ordered by sort and the sequence sorts are the last ones.
+                // A user operator whose result is not of the required sort does not hide:
+                // that call was not typed by it before either
+                assert Sort.USER.compareTo(op.getDeclaringSort()) < 0;
                 continue;
             }
             boolean duplicate = false;
@@ -356,14 +649,16 @@ public class ExprTree extends AExprTree<ExprTree.ExprOp,ExprTree> {
                 var expr = newCallExpr(op, resultArgs);
                 if (expr instanceof CallExpr call) {
                     try {
-                        UserSignature.checkCall(call);
+                        UserSignature.checkCall(call, sortMap);
                     } catch (FormatException e) {
                         // this says more than that the operator is not applicable
                         userError = e;
                         throw e;
                     }
                 }
-                duplicate = (result.put(op.getResultSort(), expr) != null);
+                duplicate = (result.put(op.getResultSort(), expr) != null) && !lenient;
+                userTyped |= !lenient && op.getDeclaringSort() == Sort.USER
+                    && (required == null || required == op.getResultSort());
             } catch (FormatException e) {
                 // this candidate did not work out; proceed
             }
@@ -387,6 +682,10 @@ public class ExprTree extends AExprTree<ExprTree.ExprOp,ExprTree> {
      * @param op the operator of the new expression
      * @param args operator arguments. Each argument is a map from
      * possible types to corresponding expressions
+     * For an operator with a variable argument tail, a single argument in the position
+     * of the tail is an element of the tail if it can be typed as one, and otherwise
+     * the tail as a whole, if it can be typed as a sequence (gh #942): the element reading wins,
+     * so that an argument of unknown sort is typed as it was before sequences were values.
      * @throws FormatException if {@code args} does not have values
      * for the required operator types
      */
@@ -409,6 +708,10 @@ public class ExprTree extends AExprTree<ExprTree.ExprOp,ExprTree> {
                 ? parTypes.get(0)
                 : op.getParamSort(i);
             Expression arg = args.get(i).get(sort);
+            if (arg == null && op.isWholeTail(i, args.size())) {
+                // there is no element typing, so the argument may be the tail as a whole
+                arg = args.get(i).get(op.getTailSeqSort());
+            }
             if (arg == null) {
                 throw new FormatException("Parameter %s of '%s' should have type %s", i,
                     getParseString(), sort);
@@ -444,7 +747,24 @@ public class ExprTree extends AExprTree<ExprTree.ExprOp,ExprTree> {
     public ExprTree relabel(Label oldLabel, Label newLabel, SortMap sortMap) {
         ExprTree result = this;
         QualName id = getId();
-        if (getOp().getKind() == OpKind.ATOM && oldLabel.hasRole(EdgeRole.BINARY) && id != null) {
+        var seqElems = this.seqElems;
+        if (seqElems != null) {
+            boolean changed = false;
+            var newElems = new ArrayList<ExprTree>();
+            for (var elem : seqElems) {
+                var newElem = elem.relabel(oldLabel, newLabel, sortMap);
+                changed |= elem != newElem;
+                newElems.add(newElem);
+            }
+            if (changed) {
+                result = new ExprTree(ExprOp.atom());
+                result.seqElems = newElems;
+                result.declaredSort = this.declaredSort;
+                getErrors().forEach(result::addError);
+                result.setFixed();
+            }
+        } else if (getOp().getKind() == OpKind.ATOM && oldLabel.hasRole(EdgeRole.BINARY)
+            && id != null) {
             var tokens = id.tokens();
             boolean changed = false;
             int i = tokens.size() - 1;
@@ -486,6 +806,10 @@ public class ExprTree extends AExprTree<ExprTree.ExprOp,ExprTree> {
         result = prime * result + (this.declaredSort == null
             ? 0
             : this.declaredSort.ordinal());
+        result = prime * result + (this.emptySeq
+            ? 1
+            : 0);
+        result = prime * result + Objects.hashCode(this.seqElems);
         return result;
     }
 
@@ -502,7 +826,10 @@ public class ExprTree extends AExprTree<ExprTree.ExprOp,ExprTree> {
         if (!Objects.equals(this.declaredSort, other.declaredSort)) {
             return false;
         }
-        return true;
+        if (!Objects.equals(this.seqElems, other.seqElems)) {
+            return false;
+        }
+        return this.emptySeq == other.emptySeq;
     }
 
     @Override

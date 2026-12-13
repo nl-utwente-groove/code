@@ -16,6 +16,7 @@
  */
 package nl.utwente.groove.transform.oracle;
 
+import java.util.ArrayList;
 import java.util.Random;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
@@ -73,7 +74,15 @@ public class RandomOracle implements ValueOracle {
     public Constant getValue(HostGraph host, RuleEvent event, RulePar par) throws FormatException {
         Sort sort = par.getType().getSort();
         assert sort != null;
-        Random random = this.random.get();
+        return randomValue(sort, this.random.get());
+    }
+
+    /**
+     * Returns a random value of a given sort.
+     * The value of a sequence sort has fewer than 10 elements, each of which is
+     * a random value of the element sort.
+     */
+    private static Constant randomValue(Sort sort, Random random) {
         Constant result;
         switch (sort) {
         case BOOL:
@@ -94,6 +103,19 @@ public class RandomOracle implements ValueOracle {
                 text.append((char) ('0' + random.nextInt(36)));
             }
             result = Constant.instance(text.toString());
+            break;
+        case INTSEQ:
+        case REALSEQ:
+        case STRINGSEQ:
+        case BOOLSEQ:
+            var elementSort = sort.getElementSort();
+            assert elementSort != null; // this is a sequence sort
+            var elems = new ArrayList<Constant>();
+            int size = random.nextInt(10);
+            for (int i = 0; i < size; i++) {
+                elems.add(randomValue(elementSort, random));
+            }
+            result = Constant.instance(sort, elems);
             break;
         default:
             throw Exceptions.unreachable();

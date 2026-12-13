@@ -21,12 +21,13 @@ import org.eclipse.jdt.annotation.NonNullByDefault;
 import nl.utwente.groove.util.AIGenerated;
 
 /**
- * Immutable sequence of values of one sort, for use as the last
- * component of a {@link UserType} record or the last parameter of a
+ * Immutable sequence of values of one sort, for use as a
+ * component of a {@link UserType} record or as a parameter or the result of a
  * {@link UserOperation}.
  * There is one implementation per system sort: {@link IntSeq}, {@link RealSeq},
- * {@link BoolSeq} and {@link StringSeq}; and one for the values of a user type
- * or user interface, {@link UserSeq}, which is only allowed as a parameter. User code works with those
+ * {@link BoolSeq} and {@link StringSeq}, which are the values of the sequence sorts
+ * in the default algebra family; and one for the values of a user type
+ * or user interface, {@link UserSeq}, which is only allowed as the last parameter. User code works with those
  * classes, which offer unboxed access; this interface serves code that has to treat
  * them alike.
  * Two sequences are equal if they are of the same class and hold equal elements

@@ -25,12 +25,14 @@ import static nl.utwente.groove.grammar.aspect.AspectKind.SUBTYPE;
 import static nl.utwente.groove.graph.EdgeRole.NODE_TYPE;
 
 import java.util.HashSet;
+import java.util.Objects;
 import java.util.Set;
 
 import org.eclipse.jdt.annotation.NonNull;
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
 
+import nl.utwente.groove.algebra.UserSignature;
 import nl.utwente.groove.grammar.aspect.AspectEdge;
 import nl.utwente.groove.grammar.aspect.AspectGraph;
 import nl.utwente.groove.grammar.aspect.AspectKind.Category;
@@ -293,6 +295,18 @@ public class TypeModel extends GraphBasedModel<TypeGraph> {
             if (sortAspect != null) {
                 TypeNode typeNode = model.getFactory().getDataType(sortAspect.getKind().getSort());
                 typeEdge = model.addEdge(typeSource, sortAspect.getContentString(), typeNode);
+                var userType = sortAspect.getUserType();
+                // the attribute may have been declared before, on the same node
+                if (this.attributes.add(typeEdge)) {
+                    typeEdge.setUserType(userType);
+                } else if (!Objects.equals(userType, typeEdge.getUserType())) {
+                    throw new FormatException(
+                        "Attribute '%s' is declared twice, with and without user type or with distinct user types",
+                        sortAspect.getContentString(), modelEdge);
+                }
+                if (userType != null && UserSignature.getDeclaredSet(userType) == null) {
+                    throw new FormatException("Unknown user type '%s'", userType, modelEdge);
+                }
             } else if (modelEdge.has(SUBTYPE)) {
                 model.addInheritance(typeSource, typeTarget);
             } else {
@@ -312,6 +326,9 @@ public class TypeModel extends GraphBasedModel<TypeGraph> {
                 modelMap.putEdge(modelEdge, typeEdge);
             }
         }
+
+        /** The attribute edge types declared so far. */
+        private final Set<TypeEdge> attributes = new HashSet<>();
 
         private void setModelMap(TypeModelMap modelMap) {
             this.modelMap = modelMap;

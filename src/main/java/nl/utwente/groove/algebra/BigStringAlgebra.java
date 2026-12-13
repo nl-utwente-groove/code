@@ -19,11 +19,14 @@ package nl.utwente.groove.algebra;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 
+import org.eclipse.jdt.annotation.NonNullByDefault;
+
 /**
  * String implementation for the {@link AlgebraFamily#BIG} family.
  * @author Arend Rensink
  * @version $Revision$
  */
+@NonNullByDefault
 public final class BigStringAlgebra extends AbstractStringAlgebra<BigInteger,BigDecimal> {
     /** Empty constructor for the singleton instance. */
     private BigStringAlgebra() {

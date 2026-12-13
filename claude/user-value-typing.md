@@ -1,8 +1,17 @@
 # Typing of user values by their Java class (gh #944)
 
-Design note of 2026-11-15, for decision. Revised on 2026-11-16 for the outcome of
+Design note of 2026-11-15. Revised on 2026-11-16 for the outcome of
 gh #933, which is on `release-7`: user types share operations through user interfaces.
-Analysis only, nothing implemented.
+Decided on 2026-11-24 (section 6): all four slices, every recommendation accepted.
+Section 8, on overloading of user operations as a later extension, was added the same
+day; it changes how slice 1 is to be written. Section 9 records the slices as they
+are built: all four are on branch `sequence-sorts`. Slice 4 keeps the declared type
+of a control variable in the symbol table and in `UnitPar`, not in `CtrlVar` as 4.2
+has it (section 9). Since slice 3 a declared node
+that is read from an attribute needs the attribute to be declared, which a grammar
+without type graph cannot do; decided on 2026-11-25. Slice 2 checks a declaration
+against what is known of a value, not against the inferred sets that section 4.3
+names; decided on 2026-11-25 to stay that way, with section 10 as a later option.
 
 What the revision changed, for a reader of the earlier version:
 
@@ -385,8 +394,9 @@ The sets do not outlive compilation.
 Each leaves the tool consistent and can be released on its own; all are cut from the
 release line.
 
-1. **Rule inference.** `UserSignature.getUserClasses` and the narrowing step of 3.1, next
-   to `getUserClass` and `checkCall`, which can then be put on sets as well; a new stage
+1. **Rule inference.** `UserSignature.getUserClasses` and the narrowing step of 3.1,
+   written over the profiles of an operator (section 8.3); `getUserClass` and `checkCall`
+   are put on sets in this slice, not left on one bound; a new stage
    in `grammar/model`; fixtures with hand-drawn product nodes, a variable with
    conflicting uses, and the quantifier and embargo cases of 3.2. A new `junit/rules`
    grammar needs a `RuleCompilationTest` golden.
@@ -408,6 +418,29 @@ unchecked, and the write obligation of slice 3 has to be defined on bounds inste
 sets, which is the same thing less precisely.
 
 ## 6. Decisions for Arend
+
+**Taken on 2026-11-24.** 1: all four slices. 2 to 7: as recommended, so inferred
+failures are errors, declarations are strict, the label syntax is `user=Stack:`, the
+control syntax is `user<Stack> s`, the grammar version becomes 3.13 with the first
+syntax slice, and the display shows the type name in place of `user`. Asked for in
+addition: that the slices keep overloading of user operations possible (section 8).
+The list below is kept for the alternatives.
+
+**Taken on 2026-11-25**, on a point that slice 2 raised (section 9): "statically known
+to fit" in decision 3 means known from declarations, constants and the outcomes of
+operations, not inferred from the uses of a value. Counting guarded uses as knowledge
+is a later option (section 10). And on a consequence that slice 3 made visible: a
+rule node with a declared type is read from an attribute only if the attribute is
+declared with a type that fits, so a grammar without type graph cannot declare such
+a node.
+
+**Taken on 2026-11-30 and 2026-12-04**, during the review. The declared type of a
+control variable stays out of `CtrlVar`, as slice 4 built it (section 9). And decision
+7 is reversed: a declared user type is shown as `user<Stack>`, the sort in bold and
+the name not, in every view of a graph and in the label tree. The bare name in bold
+looked like the name of a node type in a type graph; `user<Stack>` is what control
+programs and rule signatures have, and keeps the sort in sight. Section 4.6 and the
+display items of slices 2 and 3 in section 9 describe the form that was replaced.
 
 1. **Go-ahead and extent.** All four slices, or inference only (1), or declarations
    only (2 to 4), or stop after declarations in rules and type graphs (no control).
@@ -447,3 +480,476 @@ Nothing was compiled or run for this note.
   `TypeFactory`, `SystemStore` and `LabelValue` were not.
 - The narrowing step of 3.1 and the directed compatibility of control arguments in 4.3
   are reasoning; no code was written to try them.
+
+## 8. Later: overloading of user operations
+
+Asked by Arend on 2026-11-24: can operation names be overloaded beyond what user
+interfaces allow, once the inference is in place, and which choices in slices 1 to 4
+keep that possible. Advice only; the work itself comes after slice 4. What gh #944 and
+gh #942 changed for it is in a comment of 2026-12-13 on gh #940, the open issue that
+this would answer.
+
+### 8.1 What there is
+
+- A user operator is identified by the sort `user` and its name (`Operator.equals`,
+  `hashCode`); `UserSignature.implementations` maps it to one `Impl`. A second
+  operation of the same name is "Duplicate user operation" (`addOperator`), or "has the
+  name of operation ... but does not implement it" (`implementsInterfaceOp`).
+- The one exception is a user interface: one `Impl`, the interface method, and Java
+  selects the method of the user type of the first argument (`UserOperation.invoke`).
+- gh #933 first let user types share a name freely, with dispatch on the first
+  argument by hand (its slices 1 and 2). That was withdrawn for lack of discipline:
+  nothing said which calls were meaningful.
+
+### 8.2 Three kinds of overloading
+
+| Kind | Example | Told apart by | Needs |
+|---|---|---|---|
+| A. Same sorts, other user types | `size(Stack)`, `size(Queue)`; `add(Poly,Poly)`, `add(Matrix,Matrix)` | the types of the `user` arguments | the inference of slice 1 |
+| B. Other sorts or arity | `scale(Poly,int)`, `scale(Poly,real)`; `top(s)`, `top(s,n)` | sorts, as for `int:add` and `real:add` | a wider operator identity |
+| C. Result only | `parse(string)` yielding a stack or a queue | the expected type | not proposed |
+
+**Kind A is what the inference makes sound, and it fits what is there.** The model:
+
+- one operator per name, as now, with a list of implementations in place of one;
+- the implementations have the same sorts and are **pairwise disjoint**: no tuple of
+  loaded user types fits two of them. This is checked when the classes are loaded, with
+  the test that `isCompatible` already is. No "most specific wins";
+- the implementation applied is the one that fits the user types of the argument
+  values; if none does, the outcome is the error value, as for a wrong receiver now;
+- the inference and the declarations supply the discipline that was missing in
+  gh #933: a call that no implementation can take is an error, and under strict
+  declarations what a call yields is known wherever it matters.
+
+A user interface is then the special case in which the implementations are the
+methods of the implementors and Java does the selecting.
+
+Disjointness is what keeps a choice open that would otherwise have to be made now.
+Selecting by the values (dispatch) and selecting by the inferred types (resolution
+during compilation) can only differ when two implementations fit the same value. With
+disjoint ones they agree wherever the second succeeds, so resolution is an
+optimisation of dispatch and not another semantics. Overlapping implementations
+(`f(Container)` next to `f(Stack)`) would force the choice, and would make the meaning
+of a call depend on how much the rule declares.
+
+**Kind B does not depend on the inference** and is not helped by it: sorts are known
+without it. It needs the parameter sorts in the identity of `Operator`, which reaches
+`Operator.getOp(Sort,String)`, the operator edges of product nodes drawn by hand
+(`user:scale` no longer names one operator) and the compiled `OperatorNode`. Arity
+overloading also meets the variable argument tails of gh #931: `f(p,1,2)` as a tail
+call or as the three-parameter `f`. A separate issue if wanted; nothing in slices 1 to
+4 stands in its way or prepares it.
+
+### 8.3 Choices for slices 1 to 4
+
+1. **Narrowing over profiles.** Section 3.1 states the narrowing step in terms of the
+   feasible receiver types of the one implementation. Write it instead over a list of
+   *profiles* per operator: a profile is a set of user types per `user`-sorted argument
+   position and one for the result. Today the list has one profile per user type in
+   `S(receiver)`, from `Impl.refine`, or a single one for an operation without receiver.
+   A profile is feasible if every argument set meets its set for that position; an
+   argument is cut down to the union over the feasible profiles, and so is the result;
+   no feasible profile is the error. This gives the same sets as 3.1 and no position
+   has a special role. Overloading then adds profiles and changes nothing else in the
+   stage.
+2. **Sets in the expression check, in slice 1.** The result of an overloaded call has
+   no single bound: a stack or a counter has no common class. `getUserClass` yields one
+   class, so it cannot stay; section 3.1 left this optional.
+3. **A declared type is resolved to its set `S(D)` at once**, and the checks work on
+   sets only, never on "the declared class". A union of types then needs syntax alone,
+   should it be wanted (see 8.4).
+4. **One access point.** Slices 1 to 4 obtain profiles from `UserSignature` and do not
+   read the map of implementations, so that it can become a map to lists.
+5. **Messages name the types accepted**, as "only for UserTypeCounter" does, not "the
+   implementation".
+6. Left alone: the identity of `Operator`, the map of implementations, the duplicate
+   errors, `UserOperation.invoke`. These change with the overloading itself.
+
+The cost of 1 to 5 within slice 1 is small: the profile list is what the receiver
+loop of 3.1 computes anyway, under another name.
+
+### 8.4 Limits
+
+- **A set of types has no name.** A rule that handles stacks and queues alike through
+  an overloaded `size` cannot declare its node, since a declaration names one user type
+  or user interface. Overloading serves call sites where the type is known or inferred;
+  a value that is meant to be of several types still wants a user interface.
+- **Results are unions.** The result set of a call with an undetermined argument is the
+  union over the feasible implementations, and under strict declarations such a result
+  cannot be written to a declared attribute until the argument is declared.
+- **Selection at run time** costs a lookup by the classes of the arguments for an
+  operator with several implementations; one with a single implementation runs as now.
+  The lookup must not iterate over a collection keyed by `Class`.
+- Not examined: generated accessors of equally named sequence-valued fields, which
+  gh #933 routed through a user interface, and indeterminate operations.
+
+## 9. Slice record
+
+### Slice 1, rule inference (branch `user-type-inference`, 2026-11-24)
+
+What was built, where it differs from sections 3 and 5:
+
+- **`UserSignature`**: `TypeSet` (a set of loaded user types, kept as positions in the
+  list of user types, with the class it was made from as an optional label for
+  messages), `Profile`, `getProfiles(op, argCount)`, `checkTypes(op, args, target)` and
+  `getTypeSet(expr)`. `getUserClass` and `isCompatible` are gone; `checkCall` runs on
+  `checkTypes`. The messages of gh #933 are unchanged, since a set that equals what a
+  class stands for is named after that class.
+- **`UserTypeChecker`**, a stage of `RuleCompiler` between the typing and
+  `ConditionAssembler`. A scope per level and per embargo; a node is narrowed in the
+  scope that binds it and only read further in.
+- **"No user type fits all uses" does not arise from an empty set.** Narrowing keeps a
+  set non-empty, as it meets the set with profiles that were feasible for it. The
+  conflict shows up at the next operation, which finds no feasible profile; it is
+  reported under that heading if the faulty node is bound in the scope, was narrowed
+  before, and has nothing in common with what the operation takes there. Otherwise the
+  message is that of the operation.
+- **The target is a position like the arguments**, checked last. An operation whose
+  result cannot be what its target is known to be is an error: "User operation 'push'
+  yields a value of type ..., but its target has type ...". Such a rule does not write
+  an error value, it never matches on that level; it is reported all the same.
+- **Operation nodes are not in the model maps**, so an error names the operator edge of
+  the normalised graph as well (`RuleCompiler.getOperatorEdge`), which is pulled back
+  to the source graph.
+- **An operation of a user interface that no loaded user type implements** has no
+  profiles, so every call of it is an error now, also on a variable; before, only a
+  call on an argument of known class was. No fixture has such an interface; untested.
+- Not done: profiles are recomputed at every check, with the reflection of
+  `Impl.refine` per user type. That is model compilation and label parsing only; a
+  cache per operator, cleared with the user classes, is the remedy if it shows.
+- Tests: `UserCallCheckTest` (sets and profiles), `UserTypeInferenceTest` (the cases of
+  3.2, on rules built in the test over the grammar `junit/rules/userOps`; no new
+  fixture grammar, so no golden).
+
+### Slice 2, declared rule nodes (branch `sequence-sorts`, 2026-11-24)
+
+On top of slice 1 (64e97c3f8). What was built, where it differs from sections 4 and 5:
+
+- **Label and slot.** `user=Name:` is parsed in `AspectKind.parseAspect`, for the `user`
+  prefix only; the name has to be a Java identifier and is not looked up there. It is
+  kept on the `Aspect` (`getUserType`), in its equality and its printed form, and on
+  the `AspectNode`. `Aspect.isForNode` and `isForEdge` admit it on rule nodes only: an
+  operator edge, a role prefix, a host graph and, until slice 3, a type graph give
+  "Aspect ... not allowed in ...". A second sort label on a node that has a
+  declaration is "Duplicate aspects", as two contents are.
+- **Sort map.** `SortMap.setUserType` and `getUserType`, filled by
+  `AspectGraph.createSortMap` for the nodes with an identifier. `UserSignature.getTypeSet`
+  and `checkCall` take the sort map, so a declared variable has its set in the
+  expression check, in node expressions and in `let:` and `test:` edges. Fields have no
+  entry yet (slice 3).
+- **Names.** `UserSignature.getDeclaredSet(name)`, from a map of the simple names of
+  the loaded user types and user interfaces, the interfaces found through `implements`
+  included. An unknown name is reported by the stage, "Unknown user type 'Stak'", also
+  when no user classes are loaded, so the stage no longer returns at once in that case.
+- **What "known to fit" means: not the inferred sets.** Section 4.3 puts the obligation
+  as `C(value) ⊆ S(D)`, with the sets of 3.2. Those hold for matches in which no
+  operation yields `NaU`, and that is not enough for a strict declaration. With `x`
+  read from an undeclared attribute, `sameItems(x, UserTypeStack("s"))` on the level
+  infers that `x` is a stack; a node `user=UserTypeStack:push(x,1)` would then pass,
+  and for a queue `x` the rule matches, `sameItems` yields `NaB`, and the declared
+  node holds a queue. So the stage has a second notion, `getKnown`: the declared type
+  of a node, the type of its constant, or what the operations that yield it are known
+  to yield from what is known of their arguments (`getYield`); all user types
+  otherwise. Uses do not narrow it. Obligations are checked against that. It is
+  stricter than the note: a value has to be declared, or built from declared values
+  and constants, before it can enter a declared node. **Decided on 2026-11-25: it
+  stays strict.** Slices 3 and 4 check their obligations (creator edges of declared
+  attributes, host graph values, control arguments) against what is known as well.
+  Section 10 has the widening that can follow.
+- **A declaration is knowledge on a node without expression**: its set starts as
+  `S(D)`. What the node is bound by is checked only where this slice can see it: every
+  operation that yields the node on the level that binds it has to be known to yield
+  `S(D)` (`checkYields`); an operation further in, on a sub-level or in an embargo, only
+  tests the value. A declared node read from the host graph is taken on trust until
+  slice 3 types the attribute, and then needs `S(attribute) ⊆ S(D)`; a declared
+  parameter node until slice 4.
+- **A declaration is an assertion on an expression node.** Normalisation moves the
+  value of an expression node into another node, which for a variable or a field is
+  one the rule has anyway; the declaration cannot go there without turning into
+  knowledge about that node. `NormalAspectGraph.getUserTypeAssertions` carries it
+  instead, and the stage checks that the node is known to be of the declared type. A
+  call, a constant, a variable and a field are treated alike.
+- **Messages.** "The value has type UserTypeQueue, but is declared as UserTypeStack";
+  "The value is not known to be of type UserTypeStack, as declared: it can be
+  UserContainer" (or "any user type"); for an operation drawn by hand, "User operation
+  'push' yields a value that is not known to be of type UserTypeStack, as declared for
+  its target: it can be UserContainer". An outcome that cannot be the declared type at
+  all is the error of slice 1 ("... but its target has type UserTypeStack"). An
+  operation on a declared node has the messages of gh #933 with the declared name.
+- **Display.** `LabelValue.getDataLine` shows the declared name in place of `user`;
+  an expression node without identifier, which shows its expression only, gets
+  " : Name" after it. No unit test covers this and it was not looked at in a window.
+- **Help.** An entry under `USER` in `AspectKind.computeHelp`, for rule nodes.
+- **Grammar version 3.13** in `Version`. Its comment names release 8.1.0, which
+  assumes decision 2 of the plan.
+- Not done: a `CHANGES` entry (none for slice 1 either; there is no section for the
+  next release yet); the web manual; a declared type that is a user interface without
+  implementing user type, which makes every operation on the node an error without
+  saying why.
+- Tests: `UserTypeDeclarationTest` (labels, names, declared variables, expression nodes,
+  targets drawn by hand, and that uses are not knowledge), on rules built in the test
+  over `junit/rules/userOps`; no new fixture grammar, so no golden.
+- Gates (2026-11-25): suite with slow tests 1041 run, 0 failures, 2 skips (`GrammarsTest`,
+  worktree); null check clean on the twelve files, 13 warnings overall as before; yFiles
+  backend 74 run, 6 Robot skips; GUI tests 23 run in 8 classes.
+
+### Slice 3, declared attributes (branch `sequence-sorts`, 2026-11-25)
+
+On top of slice 2 (38db90f2d). What was built, where it differs from sections 4 and 5:
+
+- **Label.** `user=Name:field` in a type graph: `Aspect.isForEdge` admits a declared
+  type on an edge of a type graph that names a field. Without field it is refused, as
+  it still is on an edge of a rule or host graph.
+- **Type edge.** `TypeEdge.getUserType`, set in `TypeModel.processModelEdge` and
+  outside the identity of the edge, like the multiplicities. An unknown name is
+  "Unknown user type 'Stak'" on the type graph. The store sets the user classes when it
+  loads the grammar properties, before any model is computed, so the names can be
+  resolved there.
+- **One declaration per attribute.** Twice on one node type with and without user
+  type, or with two types, is an error of the type graph; so is the same over the
+  type graphs of a grammar (`TypeGraph.add`, which until now overwrote what an equal
+  edge had). The same declaration twice is accepted, as before.
+- **Inheritance needed nothing.** The attribute edge of a type graph is never
+  abstract, and a subtype that declares an attribute of its supertype again is
+  "Potential type confusion" already (`TypeGraph.test`), whatever the declared types.
+  So is one attribute name inherited from two supertypes. The narrower redeclaration
+  that 4.2 rules out cannot be written. This is read from the code, not tried.
+- **Host graphs.** `TypeGraph.analyzeHost` tests the value under a declared
+  attribute: "Value UserTypeQueue("y") of 's' should have type UserTypeStack". It
+  tests the class of the value, so it holds for any algebra value that is of a loaded
+  user type and skips an error value.
+- **Sort map.** `TypeGraph.getTypeSortMap` carries the declared types of the fields,
+  `AspectGraph` copies them to the entries `n.f`, `.f` and `self.f`, and
+  `UserSignature.getTypeSet` looks a `FieldExpr` up. So `count(a.s)` and
+  `test:count(s) > 0` are checked against the declaration of `s` where they are parsed.
+- **Reading.** An attribute edge that ends in a user-sorted node, in the graph that
+  binds the node, is a source of its value (`UserTypeChecker.addReads`). The declared
+  type of the attribute is known of the value and is what the inferred set starts
+  from; a node read from two attributes has what both say, and none at all is the
+  error "No user type fits all uses of this value: the value of 'c' is declared as
+  UserContainer, the value of 'k' is declared as UserTypeCounter". An attribute edge
+  on a sub-level or in an embargo to a node bound further out says nothing.
+- **Reading into a declared node is an obligation, as slice 2 announced.** The
+  declared type of the attribute has to lie within that of the node: "The value of 'c'
+  is declared as UserContainer, but is read into a node declared as UserTypeStack",
+  "The value of 'u' has no declared user type, but is read into a node declared as
+  UserTypeStack". Every attribute the node is read from is held to this, as every
+  operation that yields it is; the weaker rule, that one known source suffices, would
+  be sound and is a widening for later, like section 10. **Consequence: in a grammar
+  without type graph a declaration on a node that is read from the host graph is an
+  error**, since nothing can declare the attribute. Declarations there are left for
+  values built from constants and operations. **Decided on 2026-11-25: it stays
+  that way.**
+- **Writing.** A creator edge of a declared attribute needs its target to be known
+  to be of the declared type (`checkWrites`, over the edges of the right hand side
+  that are not in the left hand side, per level): "Value of type UserTypeQueue assigned
+  to 's', which is declared as UserTypeStack", "The value assigned to 's' is not known
+  to be of type UserTypeStack, as declared: it can be UserContainer". A `let:` is the
+  same after normalisation. The second message does not suggest a declaration, as 4.3
+  had it: what helps depends on where the value comes from.
+- **Display.** `AspectEdge.toLine` shows "s : **UserTypeStack**" for the attribute
+  in a type graph, and the declared name of the target for an attribute edge of a
+  rule that is shown on its node. No unit test, and not looked at in a window.
+- **Help.** An entry for the attribute form in type graphs; `USER` is added to the
+  node help of type graphs for it, where the attribute forms of the other sorts are.
+- Still on trust: a declared node that is a rule parameter (slice 4). Not done:
+  `CHANGES`, the web manual, Ecore export and import of a declared attribute (a `user`
+  attribute as such was not looked at either).
+- Tests: `UserTypeAttributeTest` (type graph, its errors, host graphs, reading, reading
+  into declared nodes, writing). `UserTypeFixture` builds a grammar with a type graph
+  in a temporary directory; `UserTypeDeclarationTest` of slice 2 moved onto it, since
+  its declared nodes are read from attributes, which now have to be declared.
+- Gates (2026-11-25): suite with slow tests 1047 run, 0 failures, 2 skips (`GrammarsTest`,
+  worktree); null check 13 warnings overall as before, after one in the new test was
+  removed; yFiles backend 74 run, 6 Robot skips. The GUI tests were not run: the slice
+  touches nothing under `gui/`, though `AspectEdge.toLine` feeds the display. After the
+  gates only a `throws` clause of the test and the comment of the grammar version
+  changed; the four user typing test classes and the null check of those two files
+  were run again.
+
+### Slice 4, declared control variables (branch `sequence-sorts`, 2026-11-25)
+
+On top of slice 3 (4a4d7e85c). What was built, where it differs from sections 4 and 5:
+
+- **Syntax.** `user<Name>` wherever `var_type` stands: variable declarations, with or
+  without assignment, and the parameters of functions and recipes, `out` included. The
+  tree is `^(USER ID)`; `CtrlTree.getUserType` reads the name. ANTLR accepts it with
+  `k=4` as it stood; the one warning of `Ctrl.g` (the operator decision of `in_arg`) is
+  there without the change as well. The name is an `ID` of the control lexer; one
+  that equals a keyword of the control language is written in backquotes.
+- **Names that control cannot write.** An `ID` starts with a letter. On Arend's
+  request (2026-11-25) a user type or user interface whose simple name starts with
+  anything else, such as `_` or `$`, is an error of the user classes: "The simple name
+  of user type '...' does not start with a letter" (`UserSignature.checkTypeNames`).
+  So is one with a currency symbol anywhere in its simple name, `$` being the one
+  that matters: "... contains the currency symbol '$'". Unlike the unique names of
+  decision 8 both can reject user classes that loaded before. Left as it is: a name
+  with a letter outside `a` to `z` and `A` to `Z` is accepted as a class and can be
+  written in a label, but not in a control program.
+- **The declared type is not in `CtrlVar`**, against 4.2. `Template.getExprVars` makes
+  the variables of an expression argument anew from their names and sorts, and finds
+  them by equality: a declared type in the identity of a variable would cut it off from
+  its uses in expressions, and outside the identity it would be a record component that
+  `equals` ignores. Nothing after the check needs it either. It is kept where the check
+  reads it: per variable in `SymbolTable`, and per parameter in `UnitPar`.
+- **`UnitPar`** has `getUserType` and `getTypeName` (`user<UserTypeStack>`), in its
+  equality, hash code and string. `Signature.toString` prints the type name, so the
+  rule and recipe trees of the simulator show it too.
+- **Rule parameters.** The declared type of the parameter node, taken in
+  `SignatureExtractor`; for a parameter on a declared expression node, the declaration
+  that normalisation turned into an assertion on the node that holds the value. Never
+  an inferred type, as 4.3 has it: a parameter node without declaration is `user`,
+  whatever the rule knows of it.
+- **The check is in `CtrlHelper.fits`, not in `UnitPar.compatibleWith`.** What is
+  known of an expression argument depends on the declared types of the control
+  variables in it, which the symbol table has and the argument has not. `compatibleWith`
+  still decides sort and direction; `fits` adds the user types, in the direction of
+  the flow: an input argument has to be known to lie within the types of the parameter,
+  and the types of the parameter within those of the variable that takes its output.
+  The direction is that of the argument, so a bidirectional parameter is held to the
+  one that the call uses. No declaration stands for all user types, a wildcard is not
+  checked, and a declared type of an unknown name is not checked beyond "Unknown user
+  type 'Stak'" where it is declared. `CtrlArg.Var.compatibleWith`, which the plan
+  names, has no caller and was left as it is.
+- **Expression arguments.** The symbol table puts the declared types into its sort
+  map, so an operation on a declared variable is checked where the argument is parsed
+  (`count(s)` on a stack is the error of gh #933), and what the argument is known to
+  be is `UserSignature.getTypeSet` over that map: constants, operation outcomes and
+  declared variables, which is the known set of slice 2 for control.
+- **What this closes.** A declared input parameter node was taken on trust; its
+  value now comes from an argument that is known to fit. A declared node that is an
+  output or bidirectional parameter gets its value in the rule, from attributes and
+  operations, which slices 2 and 3 hold to the declaration; a rule in which nothing
+  binds it is "Undetermined variable node" already, unless the algebra family is
+  symbolic (read from `Condition.checkResolution`, not tried). An `ask` parameter
+  cannot be of sort `user`. A control variable gets its values from output arguments
+  and, as a parameter, from input arguments only, so a declared variable holds
+  nothing but its type, error values apart.
+- **Still strict in the way of slice 3.** A declared input parameter node with an
+  attribute edge needs the attribute declared, although the value comes from the call
+  and the edge only tests it.
+- **Messages.** Those that were there, with the names: "Rule r(user<UserTypeStack>)
+  not applicable for arguments (user<UserTypeQueue>)", "(user)" for an undeclared
+  variable, and for an expression what is known of it, "(user<UserContainer>)". The
+  assignment form has "Outcome of rule r() not assignable to variables
+  user<UserTypeQueue>", which names the types of the variables and, as before, not
+  those of the outcome.
+- **Help.** A second entry under `var_type` in `Ctrl.g`, from which the syntax help of
+  the control editor is made.
+- Not done: `CHANGES`, the web manual; `UnitPar.parse`, used by a test only, does not
+  read `user<Name>`; the variables that a group call makes for stored output
+  parameters have no declared type, which nothing can observe.
+- Seen on the way, not touched: `SymbolTable.getType` runs from the innermost scope
+  outwards without stopping, so a variable declared again in an inner block has the
+  type of the outer declaration there. `getUserType` follows it, to stay consistent.
+  Read from the code, not tried.
+- Tests: `UserTypeControlTest` (syntax, unknown names, rule input and output
+  parameters, expression arguments, a parameter on a declared expression node,
+  bidirectional parameters, functions and recipes, an exploration with a declared
+  variable in an expression argument, `UnitPar`). `UserTypeFixture` takes the grammar
+  model of the store now, which sees rules and control programs added later, and has
+  helpers for those.
+- Gates (2026-11-25, run by a sub-agent; the test counts reread from the surefire
+  reports): suite with slow tests 1057 run, 0 failures, 2 skips (`GrammarsTest`,
+  worktree); null check clean on the eight files, 13 warnings overall as before.
+  Run again after the name checks, with `UserSignatureTest.testTypeNameCharErrors`
+  and its three fixture classes: suite 1058 run, 0 failures, 2 skips; whole-project
+  null check 13 warnings, as before.
+  Not run: the GUI tests and the yFiles backend, as nothing under `gui/` or in the
+  view layer is touched; the rule and recipe trees do show the new type names, which
+  no test covers and which was not looked at in a window.
+
+### After the slices: the display of a declared type (branch `user-type-display`, 2026-12-04)
+
+Stacked on `sequence-sorts`, from the review.
+
+- **One place for the form.** `Sort.toLine(userType)` gives the line by which the type
+  of a value is shown. `AspectEdge.toLine` (attributes in type graphs, attribute edges
+  of rules shown on their node), `LabelValue.getDataLine` (variable and expression
+  nodes) and `TypeTree.getText` (the label tree) take it from there; the first two
+  built the same thing each for itself.
+- **The label tree** showed a declared attribute as "s: user": it took the type from
+  the target node of the type edge, which is the one sort node for every user-sorted
+  attribute. It now reads the declared type of the edge.
+- **The form is `user<Stack>`**, by the decision of 2026-12-04 (section 6): the sort in
+  bold, the name of the user type after it in angle brackets, not in bold. Looked at
+  in images of the sample grammar, for a type graph and a rule; not in the simulator.
+- Tests: `UserTypeDisplayTest` (the form, and the label tree of the fixture's type
+  graph).
+
+## 10. Later: guarded uses as knowledge
+
+An option, not planned. Recorded on 2026-11-25 with the decision that obligations are
+checked against what is known of a value (section 9, slice 2).
+
+**What it would add.** A use narrows what is *known* of a value if the operation
+cannot have yielded the error value in a match. Then the narrowing is sound without
+the assumption that the inferred sets of 3.2 rest on. An operation is guarded in that
+sense if its outcome is constrained to a proper value:
+
+- the predicate of a `test:` edge, whose outcome has to be `true`;
+- an operation whose target has a constant, or is the argument of a guarded operation
+  that passes the error value on, as every operation does (`Operation.apply`);
+- possibly an operation whose target is also bound by an attribute edge that is
+  read, once it is certain that no attribute holds an error value. It is not certain
+  today: a rule can write `NaU`.
+
+With `test:sameItems(x, UserTypeStack("s"))` on its level, `x` would be known to be a
+stack and `user=UserTypeStack:push(x,1)` would pass without a declaration on `x`. With
+the outcome of `sameItems` in a node of its own, unconstrained, it would not: the rule
+matches for a queue and the outcome is `NaB`.
+
+**Why it can wait.** It only widens. What is known becomes more, the sets get
+smaller, and an obligation that holds now still holds: no grammar that loads under the
+strict check stops loading. The other direction, from inferred sets to a stricter
+check, would have rejected rules that loaded before. No syntax and no grammar version
+are involved; it is a change in `UserTypeChecker.getKnown`.
+
+**What needs care.**
+
+- Levels. A guard holds for the matches of the level it sits on. On a universal
+  sub-level it says nothing when the sub-level has no match, and in an embargo it holds
+  only for the matches that the embargo forbids. So it narrows what is known in its own
+  scope and further in, never further out: the rule that slice 1 has for uses.
+- A guard on one level and the obligation on another: a value bound further out and
+  guarded on a sub-level is known to be narrower only there.
+- The fixed point. Known sets would no longer follow the operations in one direction
+  only, so `getKnown` becomes an iteration like the one for the inferred sets, kept
+  apart from it.
+- Messages. "It can be ..." should then say what would make the value known: a
+  declaration, or a test.
+
+As a slice it comes after slice 4, when the obligations of all four places exist and
+can be tried against rules that feel the strictness.
+
+**State on 2026-12-13**, after gh #944 and gh #942 reached master; from reading the
+code, nothing built.
+
+- Still an option, and as described: `UserTypeChecker.getKnown` takes what is known
+  of a value from its constant, its declared type, the declared types of the
+  attributes it is read from and the outcomes of the operations that yield it; a use
+  does not count. The condition in the last sentence above is met, since the
+  obligations of all four places exist. No rule is known that feels the strictness,
+  so nothing asks for the slice yet.
+- It still only widens, so it can come after release 8.1.0 without a compatibility
+  cost, a grammar version or syntax.
+- The premise holds for every argument and not only for the receiver: at run time an
+  argument that is not of the class of its parameter makes the call yield the error
+  value (`checkReceiver` in `AlgebraFamily` for the first argument, the reflective
+  invocation for the others; `Operation.apply` turns either failure into the error
+  value). A guarded operation therefore tells of all its `user` arguments.
+- The attribute case stays out: a rule can still write `NaU`, so a value that is
+  read from an attribute may be the error value.
+- New with the sequences of gh #942: a guard has to say what it tells of the
+  elements of a `userseq`, which is the set that `getKnown` holds for such a node.
+  A guarded operation with a parameter `UserSeq<Stack>` tells that every element is
+  a stack, since a sequence with another element makes the call yield the error
+  value (`toUserSeq`); that case fits the option as it stands. A guarded use of
+  `at(xs, i)` tells of the one element at that position and nothing of the set, so
+  it narrows the outcome of the `at` and not `xs`. An empty sequence passes every
+  guard, which is consistent with a set of element types that may be empty.
+- Under the point and term algebra families no user operation is invoked and no
+  call yields the error value for a wrong type, so there a guard holds trivially.
+  The check does not depend on the family, and under those families there are no
+  records whose class could be wrong; not thought through further.
+

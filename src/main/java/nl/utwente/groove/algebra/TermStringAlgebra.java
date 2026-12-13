@@ -16,6 +16,8 @@
  */
 package nl.utwente.groove.algebra;
 
+import org.eclipse.jdt.annotation.NonNullByDefault;
+
 import nl.utwente.groove.algebra.syntax.Expression;
 
 /**
@@ -23,6 +25,7 @@ import nl.utwente.groove.algebra.syntax.Expression;
  * @author Arend Rensink
  * @version $Revision$
  */
+@NonNullByDefault
 public final class TermStringAlgebra
     extends StringAlgebra<Expression,Expression,Expression,Expression> {
     /** Private constructor for the singleton instance. */

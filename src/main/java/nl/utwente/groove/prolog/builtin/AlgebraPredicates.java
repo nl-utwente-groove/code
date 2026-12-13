@@ -38,9 +38,10 @@ public class AlgebraPredicates extends GroovePredicates {
     @ToolTipBody({
         "Converts the value node's value to a prolog term. A string value is converted to an",
         "AtomicTerm, and integer and double value are converted to a IntegerTerm and FloatTerm",
-        "respectively. All other values, including the records of user values and the error",
-        "values of all sorts, are converted to a JavaObjectTerm, which unifies only with a term",
-        "holding the same object"})
+        "respectively. A sequence is converted to the list of the terms of its elements.",
+        "All other values, including the records of user values and the error values of all",
+        "sorts, are converted to a JavaObjectTerm, which cannot be written in a query; the",
+        "terms of equal user values unify"})
     @ToolTipPars({"The value node", "The corresponding term"})
     public void convert_valuenode_2() {
         s(Predicate_convert_valuenode.class, 2);

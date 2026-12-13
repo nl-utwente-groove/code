@@ -16,6 +16,8 @@
  */
 package nl.utwente.groove.algebra;
 
+import org.eclipse.jdt.annotation.NonNullByDefault;
+
 import nl.utwente.groove.algebra.syntax.Expression;
 import nl.utwente.groove.util.parse.StringHandler;
 
@@ -25,6 +27,7 @@ import nl.utwente.groove.util.parse.StringHandler;
  * @author Arend Rensink
  * @version $Revision$
  */
+@NonNullByDefault
 public abstract sealed class AbstractStringAlgebra<INT,REAL>
     extends StringAlgebra<INT,REAL,Boolean,String> permits BigStringAlgebra, JavaStringAlgebra {
     /** Empty constructor for the singleton instance. */

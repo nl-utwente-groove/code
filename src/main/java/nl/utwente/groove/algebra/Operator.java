@@ -49,6 +49,7 @@ public class Operator implements Comparable<Operator> {
         this.declaringSort = Sort.USER;
         this.inverse = false;
         this.varArgs = false;
+        this.bracket = false;
         this.zeroArgs = false;
         this.constructor = executable instanceof Constructor;
         this.name = switch (executable) {
@@ -61,6 +62,10 @@ public class Operator implements Comparable<Operator> {
         }
         var tailType = getTailType(executable);
         this.tail = tailType != null;
+        // the sort of the last parameter itself, which is a sequence sort
+        this.tailSeqSort = tailType == null
+            ? null
+            : Sort.toSort(parTypes[parTypes.length - 1]);
         for (int i = 0; i < parTypes.length; i++) {
             this.parameterSorts
                 .add(toParSort(tailType != null && i == parTypes.length - 1
@@ -72,10 +77,13 @@ public class Operator implements Comparable<Operator> {
         case Method m -> m.getReturnType();
         case Constructor<?> c -> c.getDeclaringClass();
         };
-        if (Seq.class.isAssignableFrom(returnType)) {
+        if (executable instanceof Method m && returnType == UserSeq.class) {
+            // a sequence of user values (gh #942); this checks its element type
+            getUserSeqElementType(m.getGenericReturnType());
+        } else if (Seq.class.isAssignableFrom(returnType)
+            && getSeqElementType(returnType) == null) {
             throw Exceptions
-                .illegalArg("Return type %s is a sequence type, which is only allowed for the last parameter",
-                            returnType.getSimpleName());
+                .illegalArg("Return type %s has no known element type", returnType.getSimpleName());
         }
         if (executable instanceof Method && Collection.class.isAssignableFrom(returnType)) {
             throw Exceptions
@@ -86,59 +94,13 @@ public class Operator implements Comparable<Operator> {
         this.returnSort = toReturnSort(returnType);
         this.symbol = null;
         this.kind = OpKind.CALL;
+        this.methodName = this.name;
         this.description = "User-defined method '" + this.name + "'";
 
         var annotation = executable.getAnnotation(UserOperation.class);
         this.indeterminate = annotation == null
             ? false
             : annotation.indeterminate();
-    }
-
-    /**
-     * Constructs the operator for a generated accessor of a sequence-valued field
-     * of a user type or user interface. The operator takes a value of the user type
-     * as its first argument; its name is derived from the name of the field
-     * (see {@link SeqAccessor#getName(String)}).
-     * @param field the method that yields the sequence: the accessor method of the
-     * field of a user type, or the method that declares the field in a user interface
-     * @param accessor the kind of accessor
-     * @throws IllegalArgumentException if the type of the field is not a sequence type
-     * of a system sort
-     */
-    @AIGenerated("Claude Fable 5.2, 2026-11")
-    Operator(Method field, SeqAccessor accessor) throws IllegalArgumentException {
-        var elementType = getSeqElementType(field.getReturnType());
-        if (elementType == null) {
-            throw Exceptions
-                .illegalArg("Type %s of field '%s' is not a sequence type of a system sort",
-                            field.getReturnType().getSimpleName(), field.getName());
-        }
-        this.declaringSort = Sort.USER;
-        this.inverse = false;
-        this.varArgs = false;
-        this.zeroArgs = false;
-        this.constructor = false;
-        this.tail = false;
-        this.enumerator = false;
-        this.indeterminate = false;
-        this.name = accessor.getName(field.getName());
-        this.parameterSorts = new ArrayList<>();
-        this.parameterSorts.add(Sort.USER);
-        switch (accessor) {
-        case AT -> {
-            this.parameterSorts.add(Sort.INT);
-            this.returnSort = toReturnSort(elementType);
-            this.description = "Element of sequence-valued field '" + field.getName() + "'";
-        }
-        case SIZE -> {
-            this.returnSort = Sort.INT;
-            this.description = "Length of sequence-valued field '" + field.getName() + "'";
-        }
-        default -> throw Exceptions.unreachable();
-        }
-        this.arity = this.parameterSorts.size();
-        this.symbol = null;
-        this.kind = OpKind.CALL;
     }
 
     /**
@@ -151,60 +113,86 @@ public class Operator implements Comparable<Operator> {
      * corresponding Java type (for instance {@code int} for {@link IntSeq});
      * for a {@link UserSeq} it is the type argument, which is a user type or
      * a user interface (the raw one, if it is generic).
-     * @throws IllegalArgumentException if a parameter other than the last is of a sequence type,
-     * or if the last parameter is a sequence type without a known element type,
-     * or a {@link UserSeq} of a system sort
+     * A parameter other than the last that is of a sequence type is no tail:
+     * it is an ordinary parameter of the corresponding sequence sort (gh #942),
+     * {@link Sort#USERSEQ} for a {@link UserSeq}.
+     * @throws IllegalArgumentException if a parameter is a sequence type without
+     * a known element type, or a {@link UserSeq} of a system sort
      * @see #hasTail()
      */
     @AIGenerated("Claude Fable 5.2, 2026-11")
     static @Nullable Class<?> getTailType(Executable executable) throws IllegalArgumentException {
+        var elemTypes = getSeqElementTypes(executable);
+        int last = elemTypes.length - 1;
+        return last < 0
+            ? null
+            : elemTypes[last];
+    }
+
+    /**
+     * Returns the types of the elements of the sequence-typed parameters of a
+     * user-defined constructor or method, one for each parameter: for the sequence types of
+     * the system sorts the corresponding Java type (for instance {@code int} for {@link IntSeq}),
+     * for a {@link UserSeq} its type argument (see {@link #getUserSeqElementType}),
+     * and {@code null} for a parameter that is not of a sequence type.
+     * @throws IllegalArgumentException if a parameter is a sequence type without
+     * a known element type, or a {@link UserSeq} of a system sort
+     * @see #getTailType(Executable)
+     */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    static @Nullable Class<?>[] getSeqElementTypes(Executable executable) throws IllegalArgumentException {
         Class<?>[] parTypes = executable.getParameterTypes();
-        int last = parTypes.length - 1;
-        for (int i = 0; i < last; i++) {
-            if (Seq.class.isAssignableFrom(parTypes[i])) {
-                throw Exceptions
-                    .illegalArg("Sequence type %s is only allowed for the last parameter",
-                                parTypes[i].getSimpleName());
-            }
-        }
-        if (last < 0) {
-            return null;
-        }
-        Class<?> lastType = parTypes[last];
-        var elementType = getSeqElementType(lastType);
-        if (elementType != null) {
-            return elementType;
-        } else if (lastType == UserSeq.class) {
-            // the generic types can only fall short of the parameters for constructors
-            // of inner classes, which do not occur here
-            Type[] genTypes = executable.getGenericParameterTypes();
-            if (genTypes.length == parTypes.length
-                && genTypes[last] instanceof ParameterizedType parType) {
-                Type argType = parType.getActualTypeArguments()[0];
-                if (argType instanceof ParameterizedType genArgType) {
-                    // a generic user interface, of which only the raw type matters
-                    argType = genArgType.getRawType();
-                }
-                if (argType instanceof Class<?> result) {
-                    var sort = Sort.toSort(result);
-                    if (sort != null && sort != Sort.USER) {
-                        // the system sorts have sequence types of their own
-                        throw Exceptions
-                            .illegalArg("Sequence type %s is for user values, not for elements of type %s",
-                                        lastType.getSimpleName(), result.getSimpleName());
-                    }
-                    return result;
+        // the generic types can only fall short of the parameters for constructors
+        // of inner classes, which do not occur here
+        Type[] genTypes = executable.getGenericParameterTypes();
+        var result = new @Nullable Class<?>[parTypes.length];
+        for (int i = 0; i < parTypes.length; i++) {
+            var parType = parTypes[i];
+            if (parType == UserSeq.class) {
+                result[i] = getUserSeqElementType(genTypes.length == parTypes.length
+                    ? genTypes[i]
+                    : parType);
+            } else if (Seq.class.isAssignableFrom(parType)) {
+                result[i] = getSeqElementType(parType);
+                if (result[i] == null) {
+                    throw Exceptions
+                        .illegalArg("Sequence type %s has no known element type",
+                                    parType.getSimpleName());
                 }
             }
-            throw Exceptions
-                .illegalArg("Sequence type %s does not specify the type of its elements",
-                            lastType.getSimpleName());
-        } else if (Seq.class.isAssignableFrom(lastType)) {
-            throw Exceptions
-                .illegalArg("Sequence type %s has no known element type", lastType.getSimpleName());
-        } else {
-            return null;
         }
+        return result;
+    }
+
+    /**
+     * Returns the type of the elements of a {@link UserSeq} type, being the type argument,
+     * which is a user type or a user interface (the raw one, if it is generic).
+     * @param type the generic type of a parameter or a result that is a {@link UserSeq}
+     * @throws IllegalArgumentException if the type does not specify the type of its elements,
+     * or specifies a type of a system sort
+     */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    static Class<?> getUserSeqElementType(Type type) throws IllegalArgumentException {
+        if (type instanceof ParameterizedType parType) {
+            Type argType = parType.getActualTypeArguments()[0];
+            if (argType instanceof ParameterizedType genArgType) {
+                // a generic user interface, of which only the raw type matters
+                argType = genArgType.getRawType();
+            }
+            if (argType instanceof Class<?> result) {
+                var sort = Sort.toSort(result);
+                if (sort != null && sort != Sort.USER) {
+                    // the system sorts have sequence types of their own
+                    throw Exceptions
+                        .illegalArg("Sequence type %s is for user values, not for elements of type %s",
+                                    UserSeq.class.getSimpleName(), result.getSimpleName());
+                }
+                return result;
+            }
+        }
+        throw Exceptions
+            .illegalArg("Sequence type %s does not specify the type of its elements",
+                        UserSeq.class.getSimpleName());
     }
 
     /**
@@ -244,13 +232,21 @@ public class Operator implements Comparable<Operator> {
         this.declaringSort = declaringSort;
         this.inverse = opValue == IntSignature.Op.NEG || opValue == RealSignature.Op.NEG;
         this.arity = methodParameterTypes.length;
-        this.varArgs = this.arity == 1 && methodParameterTypes[0] instanceof ParameterizedType;
+        // a list is either the collection of a collection operator
+        // or the listed elements of the bracket operator
+        boolean listPar = this.arity == 1 && methodParameterTypes[0] instanceof ParameterizedType;
+        this.bracket = opValue.isBracket();
+        assert !this.bracket || listPar;
+        this.varArgs = listPar && !this.bracket;
         this.zeroArgs = opValue.isZeroArgs();
-        this.name = method.getName();
+        this.methodName = method.getName();
+        this.name = this.bracket
+            ? BRACKET_NAME
+            : this.methodName;
         this.parameterSorts = new ArrayList<>();
         for (int i = 0; i < this.arity; i++) {
             Type type = methodParameterTypes[i];
-            if (this.varArgs) {
+            if (listPar) {
                 if (((ParameterizedType) type).getRawType() != List.class) {
                     throw Exceptions
                         .illegalArg("Method '%s' does not represent collection operator");
@@ -275,7 +271,7 @@ public class Operator implements Comparable<Operator> {
         // look up the corresponding method declaration in GSignature, to find the annotations
         Method superMethod;
         try {
-            superMethod = GSignature.class.getMethod(this.name, method.getParameterTypes());
+            superMethod = GSignature.class.getMethod(this.methodName, method.getParameterTypes());
         } catch (NoSuchMethodException exc) {
             throw Exceptions
                 .illegalState("Method %s does not override annotated operation", this.name);
@@ -290,7 +286,8 @@ public class Operator implements Comparable<Operator> {
         this.description = superMethod.getAnnotation(ToolTipHeader.class).value();
         this.indeterminate = false;
         this.constructor = false;
-        this.tail = false;
+        this.tail = this.bracket;
+        this.tailSeqSort = null;
     }
 
     /** Converts a reflected parameter type into a GROOVE sort. */
@@ -347,6 +344,41 @@ public class Operator implements Comparable<Operator> {
 
     private final String name;
 
+    /**
+     * Returns the name of the method that implements this operator in the algebras.
+     * This is the name of the operator (see {@link #getName()}), except for the
+     * bracket operator (see {@link #isBracket()}).
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public String getMethodName() {
+        return this.methodName;
+    }
+
+    private final String methodName;
+
+    /**
+     * Indicates if this is the bracket operator of a sequence sort (gh #942):
+     * the built-in operator that yields the sequence of its arguments, however many
+     * there are, and that stands for a sequence given by its elements between square
+     * brackets, as in {@code [x, y + 1]}. That is the only way to write it:
+     * its name ({@link #BRACKET_NAME}) is no identifier, so the operator cannot be
+     * called by name in an expression and no user operation can have that name.
+     * The arguments are a variable argument tail (see {@link #hasTail()}),
+     * which cannot be given as a whole.
+     * A sequence of constants is a constant, not a call of this operator.
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public boolean isBracket() {
+        return this.bracket;
+    }
+
+    private final boolean bracket;
+
+    /** Name of the bracket operator of every sequence sort.
+     * @see #isBracket()
+     */
+    public static final String BRACKET_NAME = "[...]";
+
     /** Indicates if this is a collection-based operator, i.e.,
      * with a variable number of arguments
      */
@@ -368,9 +400,12 @@ public class Operator implements Comparable<Operator> {
      * all of the sort of that parameter, in addition to one argument for each
      * of its other parameters.
      * This is the case for the constructor of a user type whose last component is a
-     * sequence, and for a user operation whose last parameter is one.
+     * sequence, for a user operation whose last parameter is one, and for the bracket
+     * operator of a sequence sort, which has no other parameters (see {@link #isBracket()}).
      * Unlike a collection-based operator (see {@link #isVarArgs()}),
      * the tail arguments are explicitly listed in the call.
+     * In place of the listed arguments, the operator may take a single argument
+     * for the tail as a whole (see {@link #getTailSeqSort()}).
      * @see #getParamSort(int)
      */
     @AIGenerated("Claude Fable 5.2, 2026-11")
@@ -380,12 +415,66 @@ public class Operator implements Comparable<Operator> {
 
     private final boolean tail;
 
+    /**
+     * Returns the sequence sort of the variable argument tail of this operator, if it
+     * has a tail (gh #942). Such an operator can be called
+     * with a single argument of that sort in the position of its last parameter,
+     * which then is the tail as a whole, instead of with the elements of the tail listed.
+     * The sort of an argument tells the two apart (see {@link #takesSort}).
+     * @return the sequence sort, or {@code null} if this operator has no tail
+     * @see #hasTail()
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public @Nullable Sort getTailSeqSort() {
+        return this.tailSeqSort;
+    }
+
+    private final @Nullable Sort tailSeqSort;
+
+    /**
+     * Tests if this operator takes the variable argument tail as a whole at a given
+     * position of a call with a given number of arguments, as far as position and number go:
+     * the operator has a tail, the position is that of
+     * its last parameter and no arguments follow.
+     * The argument at such a position is either the only element of the tail
+     * or the tail as a whole.
+     * @param index the position of the argument, counting from 0
+     * @param argCount the number of arguments of the call
+     * @see #getTailSeqSort()
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public boolean isWholeTail(int index, int argCount) {
+        return this.tailSeqSort != null && index == getArity() - 1 && argCount == getArity();
+    }
+
+    /**
+     * Tests if this operator takes an argument of a given sort at a given position
+     * of a call with a given number of arguments. This is the case for the sort
+     * that the operator expects there (see {@link #getParamSort(int)}), and for
+     * the sequence sort of a variable argument tail in the position of the tail,
+     * if the argument is the only one there (see {@link #isWholeTail}).
+     * @param index the position of the argument, counting from 0
+     * @param argCount the number of arguments of the call
+     * @param sort the sort of the argument
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public boolean takesSort(int index, int argCount, Sort sort) {
+        var expected = isVarArgs()
+            ? this.parameterSorts.get(0)
+            : getParamSort(index);
+        return sort == expected || isWholeTail(index, argCount) && sort == this.tailSeqSort;
+    }
+
     /** Indicates if this is an enumerator, i.e., an operator that yields
      * a set of values of the result sort rather than a single one.
      * An enumerator is matched once for every value in the set.
      * The order of the values has no meaning, but the set has to iterate over them
      * in an order that is the same in every run, as exploration would otherwise
      * not be deterministic.
+     * The enumerator of the elements of a sequence is the exception: it is matched
+     * once for every position, which a set of values cannot express, so a rule
+     * replaces a call of it by the element at a position that ranges over the size
+     * of the sequence, and no set is computed for it (gh #942).
      * @see #getResultSort()
      */
     public boolean isEnumerator() {
@@ -523,31 +612,6 @@ public class Operator implements Comparable<Operator> {
 
     /** Flag indicating if this operator is the constructor of a user type. */
     private final boolean constructor;
-
-    /**
-     * The accessors that are generated for a sequence-valued field of a user type.
-     * The name of the field itself is not among the names of the accessors, and is
-     * reserved: it is the name that an operator yielding the sequence as a whole would have.
-     */
-    @AIGenerated("Claude Fable 5.2, 2026-11")
-    public enum SeqAccessor {
-        /** Yields the element at a given position, counting from 0. */
-        AT("At"),
-        /** Yields the number of elements. */
-        SIZE("Size");
-
-        private SeqAccessor(String suffix) {
-            this.suffix = suffix;
-        }
-
-        /** Returns the name of the operator for this accessor of a field with a given name. */
-        public String getName(String fieldName) {
-            return fieldName + this.suffix;
-        }
-
-        /** The suffix that turns the name of a field into the name of the operator. */
-        private final String suffix;
-    }
 
     /**
      * Indicates if there are more operators with the same name

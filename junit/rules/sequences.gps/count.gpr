@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<gxl xmlns="http://www.gupro.de/GXL/gxl-1.0.dtd">
+    <graph role="rule" edgeids="false" edgemode="directed" id="count">
+        <attr name="$version">
+            <string>curly</string>
+        </attr>
+        <node id="b">
+            <attr name="layout">
+                <string>80 80 60 30</string>
+            </attr>
+        </node>
+        <node id="s">
+            <attr name="layout">
+                <string>300 80 60 30</string>
+            </attr>
+        </node>
+        <node id="p">
+            <attr name="layout">
+                <string>520 80 60 30</string>
+            </attr>
+        </node>
+        <node id="n">
+            <attr name="layout">
+                <string>80 210 60 30</string>
+            </attr>
+        </node>
+        <node id="o">
+            <attr name="layout">
+                <string>300 210 60 30</string>
+            </attr>
+        </node>
+        <edge from="b" to="b">
+            <attr name="label">
+                <string>type:Buf</string>
+            </attr>
+        </edge>
+        <edge from="s" to="s">
+            <attr name="label">
+                <string>intseq:</string>
+            </attr>
+        </edge>
+        <edge from="p" to="p">
+            <attr name="label">
+                <string>prod:</string>
+            </attr>
+        </edge>
+        <edge from="n" to="n">
+            <attr name="label">
+                <string>int:</string>
+            </attr>
+        </edge>
+        <edge from="o" to="o">
+            <attr name="label">
+                <string>int:</string>
+            </attr>
+        </edge>
+        <edge from="b" to="s">
+            <attr name="label">
+                <string>xs</string>
+            </attr>
+        </edge>
+        <edge from="p" to="s">
+            <attr name="label">
+                <string>arg:0</string>
+            </attr>
+        </edge>
+        <edge from="p" to="n">
+            <attr name="label">
+                <string>intseq:size</string>
+            </attr>
+        </edge>
+        <edge from="b" to="n">
+            <attr name="label">
+                <string>new:n</string>
+            </attr>
+        </edge>
+        <edge from="b" to="o">
+            <attr name="label">
+                <string>del:n</string>
+            </attr>
+        </edge>
+    </graph>
+</gxl>

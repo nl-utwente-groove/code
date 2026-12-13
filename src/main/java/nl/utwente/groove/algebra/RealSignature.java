@@ -18,6 +18,9 @@ package nl.utwente.groove.algebra;
 
 import java.util.List;
 
+import org.eclipse.jdt.annotation.NonNullByDefault;
+import org.eclipse.jdt.annotation.Nullable;
+
 /**
  * The signature for real number algebras.
  * @param <INT> The representation type of the int algebra
@@ -27,8 +30,9 @@ import java.util.List;
  * @author Arend Rensink
  * @version $Revision$
  */
+@NonNullByDefault
 public sealed abstract class RealSignature<INT,REAL,BOOL,STRING>
-    implements GSignature<REAL,INT,REAL,BOOL,STRING> permits RealAlgebra {
+    implements GSignature<REAL,Void,INT,REAL,BOOL,STRING> permits RealAlgebra {
     @Override
     public abstract REAL abs(REAL arg);
 
@@ -161,14 +165,15 @@ public sealed abstract class RealSignature<INT,REAL,BOOL,STRING>
 
         @Override
         public Operator getOperator() {
-            if (this.operator == null) {
-                this.operator = Operator.newInstance(Sort.REAL, this);
+            Operator result = this.operator;
+            if (result == null) {
+                this.operator = result = Operator.newInstance(Sort.REAL, this);
             }
-            return this.operator;
+            return result;
         }
 
         /** Corresponding operator object. */
-        private Operator operator;
+        private @Nullable Operator operator;
 
         @Override
         public boolean isZeroArgs() {

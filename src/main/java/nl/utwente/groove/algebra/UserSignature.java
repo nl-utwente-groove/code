@@ -32,6 +32,8 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.BitSet;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -42,12 +44,17 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.jar.JarFile;
+import java.util.stream.IntStream;
 
+import org.eclipse.jdt.annotation.NonNull;
+import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
 
-import nl.utwente.groove.algebra.Operator.SeqAccessor;
 import nl.utwente.groove.algebra.syntax.CallExpr;
 import nl.utwente.groove.algebra.syntax.Expression;
+import nl.utwente.groove.algebra.syntax.FieldExpr;
+import nl.utwente.groove.algebra.syntax.SortMap;
+import nl.utwente.groove.algebra.syntax.Variable;
 import nl.utwente.groove.annotation.Seq;
 import nl.utwente.groove.annotation.UserDisplay;
 import nl.utwente.groove.annotation.UserInterface;
@@ -59,6 +66,7 @@ import nl.utwente.groove.util.Callback;
 import nl.utwente.groove.util.Exceptions;
 import nl.utwente.groove.util.Factory;
 import nl.utwente.groove.util.FileType;
+import nl.utwente.groove.util.Keywords;
 import nl.utwente.groove.util.ModuleName;
 import nl.utwente.groove.util.QualName;
 import nl.utwente.groove.util.UserClassPath;
@@ -73,6 +81,7 @@ import nl.utwente.groove.util.parse.Severity;
  * @author Arend Rensink
  * @version $Revision: 6239 $
  */
+@NonNullByDefault
 public sealed abstract class UserSignature implements Signature permits UserAlgebra {
     /** Sets the user-defined classes containing the operator definitions,
      * loaded through the class path of a given grammar directory
@@ -111,6 +120,7 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
     public static void setUserClass(List<QualName> classNames) {
         implementations.clear();
         userTypes.clear();
+        typeNames.clear();
         operators.reset();
         var classes = toClasses(classNames);
         var result = new FallibleObject<>(new LinkedHashMap<Operator,Impl>());
@@ -119,6 +129,19 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
         for (var claz : classes.get()) {
             if (claz.getAnnotation(UserType.class) != null && claz.isRecord()) {
                 userTypes.add(claz);
+                typeNames.putIfAbsent(claz.getSimpleName(), claz);
+            }
+        }
+        // the user interfaces, after the user types: where the names
+        // clash, which is an error (see #checkTypeNames), the user type has the name
+        var all = new LinkedHashSet<Class<?>>();
+        for (var claz : classes.get()) {
+            addUserInterfaces(all, claz);
+            all.add(claz);
+        }
+        for (var claz : all) {
+            if (claz.getAnnotation(UserInterface.class) != null) {
+                typeNames.putIfAbsent(claz.getSimpleName(), claz);
             }
         }
         resetUsers();
@@ -143,10 +166,7 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
 
     /** Adds the operations of a given set of user classes to a given result,
      * together with the errors found, in the individual classes
-     * (see {@link #parseUserClass}) and between them: an operation may not have the name
-     * of a sequence-valued field of a user type or user interface, in whatever class
-     * it is declared. That name is reserved for an operator that yields the sequence
-     * as a whole, which only exists once sequences are values (gh #942).
+     * (see {@link #parseUserClass}) and between them (see {@link #addOperator}).
      * The user interfaces that the classes implement or extend are user classes
      * as well, whether or not they are among the given ones (see {@link #addUserInterfaces}).
      */
@@ -159,27 +179,19 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
             all.add(claz);
         }
         checkTypeNames(result, all);
-        var seqFields = new LinkedHashMap<String,@Nullable Method>();
         for (var claz : all) {
-            parseUserClass(result, claz, all, seqFields);
-        }
-        for (var e : result.get().entrySet()) {
-            var name = e.getKey().getName();
-            var seqField = seqFields.get(name);
-            if (seqField != null) {
-                result
-                    .addError("User operation '%s' in '%s' has the name of sequence-valued field '%s.%s', which is reserved",
-                              name,
-                              e.getValue().executable().getDeclaringClass().getCanonicalName(),
-                              seqField.getDeclaringClass().getCanonicalName(), name);
-            }
+            parseUserClass(result, claz, all);
         }
     }
 
     /** Tests that no user interface has the simple name of another user interface
-     * or of a user type, among a given set of user classes.
+     * or of a user type, among a given set of user classes, and that the simple name
+     * of every user type and user interface starts with a letter, rather than with
+     * an underscore, and has no currency symbol in it, such as a dollar sign.
      * User values are described by the simple names of their types, in messages
-     * and wherever a type is to be named in a grammar (gh #944).
+     * and wherever a type is to be named in a grammar (gh #944); a control program
+     * has no way to write a name that does not start with a letter or that has
+     * a currency symbol.
      * The simple names of user types are unique already, being those of their
      * constructor operations, so two user types are not reported here.
      */
@@ -192,7 +204,29 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
             if (!isInterface && claz.getAnnotation(UserType.class) == null) {
                 continue;
             }
-            var other = named.putIfAbsent(claz.getSimpleName(), claz);
+            var name = claz.getSimpleName();
+            // neither kind of name can be written as a declared type in a control program
+            int currency = name
+                .chars()
+                .filter(c -> Character.getType(c) == Character.CURRENCY_SYMBOL)
+                .findFirst()
+                .orElse(-1);
+            if (currency >= 0) {
+                result
+                    .addError("The simple name of user %s '%s' contains the currency symbol '%s'",
+                              isInterface
+                                  ? "interface"
+                                  : "type",
+                              claz.getCanonicalName(), (char) currency);
+            } else if (!name.isEmpty() && !Character.isLetter(name.charAt(0))) {
+                result
+                    .addError("The simple name of user %s '%s' does not start with a letter",
+                              isInterface
+                                  ? "interface"
+                                  : "type",
+                              claz.getCanonicalName());
+            }
+            var other = named.putIfAbsent(name, claz);
             if (other == null) {
                 continue;
             }
@@ -520,14 +554,12 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
      * A field or method of a user type that implements an operation of a user interface
      * is not an operation of its own, and is not added (see {@link #implementsInterfaceOp}):
      * that is how user types share a name (gh #933).
-     * A sequence-valued field has no operation of its own name, but two generated ones
-     * (see {@link SeqAccessor}), both based on the accessor method of the field;
-     * that method is added to a given map, from the name of the field. A user interface
-     * declares such a field by a method without parameters that returns the sequence.
+     * A sequence-valued field has an operation of its own name, which yields the
+     * sequence, as any field has (gh #942); its elements are reached through the
+     * operators of the sequence sort.
      */
     private static void parseUserClass(FallibleObject<? extends Map<Operator,Impl>> result,
-                                       Class<?> claz, Set<Class<?>> others,
-                                       Map<String,@Nullable Method> seqFields) {
+                                       Class<?> claz, Set<Class<?>> others) {
         String className = claz.getCanonicalName();
         // check that the class is public
         if (!Modifier.isPublic(claz.getModifiers())) {
@@ -559,17 +591,11 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
                     parTypes[i] = rc.getType();
                     var sort = Sort.toSort(rc.getType());
                     if (Seq.class.isAssignableFrom(rc.getType())) {
-                        // a sequence-valued field: its elements are the tail of the
-                        // constructor arguments, so it has to be the last field
-                        if (i < rcs.length - 1) {
-                            result
-                                .addError("Sequence-valued field '%s.%s' is not the last field",
-                                          className, name);
-                            clazOk = false;
-                        } else if (checkSeqField(result, rc.getAccessor())) {
-                            seqFields.putIfAbsent(name, rc.getAccessor());
+                        // a sequence-valued field: in last position its elements are the tail
+                        // of the constructor arguments, elsewhere it is one argument (gh #942)
+                        if (checkSeqField(result, rc.getAccessor())) {
                             if (!implementsInterfaceOp(result, rc.getAccessor(), implemented)) {
-                                addSeqAccessors(result, rc.getAccessor());
+                                addExecutable(result, rc.getAccessor());
                             }
                         } else {
                             clazOk = false;
@@ -608,13 +634,6 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
                 result.addError("User operation '%s.%s' is not public", className, m.getName());
             } else if (!isStatic && implementsInterfaceOp(result, m, implemented)) {
                 // the operation is that of the user interface
-            } else if (isUserInterface && !isStatic && m.getParameterCount() == 0
-                && Seq.class.isAssignableFrom(m.getReturnType())) {
-                // the declaration of a sequence-valued field
-                if (checkSeqField(result, m)) {
-                    seqFields.putIfAbsent(m.getName(), m);
-                    addSeqAccessors(result, m);
-                }
             } else {
                 try {
                     var newMethod = checkMethod(m, others);
@@ -627,11 +646,10 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
         checkDisplayMethods(result, claz, isUserType);
     }
 
-    /** Checks the type of a sequence-valued field of a user type or user interface,
+    /** Checks the type of a sequence-valued field of a user type,
      * which has to be a sequence of values of a system sort, and adds the error
      * to a given result if it is not.
-     * @param field the accessor method of the field, or the method that declares it
-     * in a user interface
+     * @param field the accessor method of the field
      * @return {@code true} if the type is correct
      */
     @AIGenerated("Claude Fable 5.2, 2026-11")
@@ -639,7 +657,7 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
         var className = field.getDeclaringClass().getCanonicalName();
         if (field.getReturnType() == UserSeq.class) {
             result
-                .addError("Field '%s.%s' is a sequence of user values, which is only allowed as an operation parameter",
+                .addError("Field '%s.%s' is a sequence of user values, which is only allowed as a parameter or result of a user operation",
                           className, field.getName());
             return false;
         } else if (Operator.getSeqElementType(field.getReturnType()) == null) {
@@ -649,21 +667,6 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
             return false;
         } else {
             return true;
-        }
-    }
-
-    /** Adds the generated accessors of a sequence-valued field of a user type
-     * or user interface to a given result.
-     * @param field the accessor method of the field, or the method that declares it
-     * in a user interface
-     * @see SeqAccessor
-     */
-    @AIGenerated("Claude Fable 5.2, 2026-11")
-    private static void addSeqAccessors(FallibleObject<? extends Map<Operator,Impl>> result,
-                                        Method field) {
-        for (var accessor : SeqAccessor.values()) {
-            addOperator(result, new Operator(field, accessor),
-                        new Impl(field, field.getDeclaringClass(), accessor));
         }
     }
 
@@ -733,7 +736,7 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
      */
     static private final ClassValue<Optional<Method>> DISPLAY_METHODS = new ClassValue<>() {
         @Override
-        protected Optional<Method> computeValue(Class<?> claz) {
+        protected @Nullable Optional<Method> computeValue(Class<?> claz) {
             Optional<Method> result = Optional.empty();
             if (Sort.toSort(claz) == Sort.USER && claz.isRecord()) {
                 var methods = Arrays
@@ -760,8 +763,6 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
     /** Adds a given operation, with its implementation, to a result, or reports
      * an error if the result already has an operation of that name. In that case the existing
      * operation is kept, so that an operator is never paired with the implementation of another.
-     * This also finds the clashes of the generated accessors of a sequence-valued field
-     * with other operations, in both orders.
      * User types can only have a field or operation of the same name by implementing
      * an operation of a user interface, which is then the one operation of that name
      * (gh #933; see {@link #implementsInterfaceOp}).
@@ -781,42 +782,55 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
             result
                 .addError("Duplicate user operation '%s' in %s and %s%s", op.getName(),
                           describeSource(oldImpl), describeSource(impl), hint);
+        } else {
+            var seqSort = getHiddenSeqSort(op);
+            if (seqSort != null) {
+                result
+                    .getErrors()
+                    .add(new FormatError(Severity.WARNING,
+                        "User operation '%s' in %s hides the built-in operation of that name on sequences"
+                            + " in a call with arguments of unknown sort; write a sort prefix,"
+                            + " such as '%s:%s', for the built-in one",
+                        op.getName(), describeSource(impl), seqSort.getName(), op.getName()));
+            }
         }
     }
 
+    /** Returns a sequence sort that has a built-in operator of the name of a given user operator,
+     * if there is one.
+     * Such an operator is hidden by the user operator in a call that both of them can type,
+     * which is one with arguments of unknown sort (see {@code ExprTree.toCallExprs}; gh #942).
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    static private @Nullable Sort getHiddenSeqSort(Operator op) {
+        for (var sort : Sort.values()) {
+            if (sort.isSequence() && sort.getOperator(op.getName()) != null) {
+                return sort;
+            }
+        }
+        return null;
+    }
+
     /** Returns a description of where a given implementation stems from, for error messages:
-     * the class of the executable on which it is based, and for a generated accessor
-     * the sequence-valued field as well.
+     * the class of the executable on which it is based.
      */
     @AIGenerated("Claude Fable 5.2, 2026-11")
     static private String describeSource(Impl impl) {
-        var exec = impl.executable();
-        var result = "'" + exec.getDeclaringClass().getCanonicalName() + "'";
-        if (impl.accessor() != null) {
-            result += " (generated for sequence-valued field '" + exec.getName() + "')";
-        }
-        return result;
+        return "'" + impl.executable().getDeclaringClass().getCanonicalName() + "'";
     }
 
     /**
      * The implementation of a user operator: the constructor or method that computes
      * its outcome, together with what determines how that is invoked.
-     * @param executable the constructor or method on which the implementation is based;
-     * for a generated accessor of a sequence-valued field, this is the accessor method
-     * of the field, or the method that declares the field in a user interface
+     * @param executable the constructor or method on which the implementation is based
      * @param receiver the user type or user interface whose values this implementation
      * applies to as first argument, if the executable is an instance method of that type;
      * {@code null} for a constructor or a static method. For a user interface,
      * the invocation of the method ends up in the user type of the value, which is
      * how user types share an operation (gh #933).
-     * @param accessor the kind of accessor that this implementation is for
-     * a sequence-valued field of the receiver, or {@code null} if it is not such an accessor.
-     * An accessor is generated, rather than declared by a user operation;
-     * it is evaluated by applying the accessor to the value of the field.
      */
     @AIGenerated("Claude Fable 5.2, 2026-11")
-    public record Impl(Executable executable, @Nullable Class<?> receiver,
-        @Nullable SeqAccessor accessor) {
+    public record Impl(Executable executable, @Nullable Class<?> receiver) {
         /** Returns the implementation consisting of the invocation of a given
          * constructor or method.
          */
@@ -824,17 +838,21 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
             var receiver = exec instanceof Method m && !Modifier.isStatic(m.getModifiers())
                 ? m.getDeclaringClass()
                 : null;
-            return new Impl(exec, receiver, null);
+            return new Impl(exec, receiver);
         }
 
         /** Returns the Java class of the outcome of this implementation:
          * the return type of a method, and the constructed type for a constructor.
-         * This is only meaningful for an operator with result sort {@link Sort#USER}:
-         * for a generated accessor, it is the type of the field rather than of the outcome.
+         * For a method that returns a sequence of user values, it is the type of the elements
+         * (see {@link Operator#getUserSeqElementType}; gh #942).
+         * This is only meaningful for an operator with result sort {@link Sort#USER}
+         * or {@link Sort#USERSEQ}.
          */
         Class<?> returnClass() {
             return switch (executable()) {
-            case Method m -> m.getReturnType();
+            case Method m -> m.getReturnType() == UserSeq.class
+                ? Operator.getUserSeqElementType(m.getGenericReturnType())
+                : m.getReturnType();
             case Constructor<?> c -> c.getDeclaringClass();
             };
         }
@@ -844,10 +862,11 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
          * if there is one, and otherwise the type of the corresponding parameter
          * of the executable, where every position in a variable argument tail
          * has the element type of the sequence (see {@link Operator#getTailType}).
+         * For a parameter in another position that is a sequence of user values,
+         * it is the type of the elements as well (gh #942).
          * @param index the position of the argument, counting from 0
-         * @return the required class, or {@code null} if this implementation does
-         * not pass the argument on to its executable, as for the position
-         * of a generated accessor
+         * @return the required class, or {@code null} if the executable has
+         * no parameter for the argument
          */
         @Nullable Class<?> parClass(int index) {
             var receiver = receiver();
@@ -872,7 +891,9 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
                     return tailType;
                 }
             }
-            return parTypes[index];
+            return parTypes[index] == UserSeq.class
+                ? Operator.getSeqElementTypes(executable())[index]
+                : parTypes[index];
         }
 
         /** Returns this implementation as it is for first arguments of a given class,
@@ -887,7 +908,7 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
          */
         Impl refine(Class<?> receiverClass) {
             var receiver = receiver();
-            if (receiver == null || receiver == receiverClass || accessor() != null
+            if (receiver == null || receiver == receiverClass
                 || !receiver.isAssignableFrom(receiverClass)
                 || !(executable() instanceof Method method)) {
                 return this;
@@ -917,124 +938,823 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
                     : null;
             return result == null
                 ? this
-                : new Impl(result, receiverClass, null);
+                : new Impl(result, receiverClass);
         }
     }
 
-    /** Tests if a value of one class can be a value of another: one of them is a subtype
-     * of the other, or they are user interfaces that some currently loaded user type
-     * implements both.
-     * @param required the class that is required of a value: a user type or user interface
-     * @param actual the class that the value is known to have; the class of the value
-     * itself may be a subtype of this
+    /**
+     * An immutable set of currently loaded user types (gh #944): the user types that
+     * a value of sort {@link Sort#USER} can have, as far as that is known.
+     * For a value of sort {@link Sort#USERSEQ}, it is the set of user types that
+     * the elements of the sequence can have (gh #942): the empty set for a sequence
+     * that is known to have no elements, which is why such a set is tested
+     * by {@link #fits} rather than {@link #meets}.
+     * The members are kept as positions in the list of loaded user types, so that
+     * they are listed in the order in which the types were loaded, and a set is only
+     * meaningful as long as the user classes are not replaced.
+     * A set may carry a label: the user type or user interface it was made from
+     * (see {@link #of}), by which it is named in messages.
+     * Sets are compared by their members only.
      */
-    @AIGenerated("Claude Fable 5.2, 2026-11")
-    private static boolean isCompatible(Class<?> required, Class<?> actual) {
-        return required.isAssignableFrom(actual) || userTypes
-            .stream()
-            .anyMatch(t -> required.isAssignableFrom(t) && actual.isAssignableFrom(t));
+    @AIGenerated("Claude Opus 5.5, 2026-11")
+    public static final class TypeSet {
+        private TypeSet(BitSet members, @Nullable Class<?> label) {
+            this.members = members;
+            this.label = label;
+        }
+
+        /** Returns the set of all currently loaded user types, without label. */
+        public static TypeSet all() {
+            var members = new BitSet();
+            members.set(0, userTypes.size());
+            return new TypeSet(members, null);
+        }
+
+        /** Returns the empty set of user types, without label. */
+        public static TypeSet none() {
+            return new TypeSet(new BitSet(), null);
+        }
+
+        /** Returns the set of currently loaded user types that are a given class or
+         * implement it (see {@link UserSignature#getUserTypes}), labelled with that class.
+         * @param bound a user type or user interface
+         */
+        public static TypeSet of(Class<?> bound) {
+            var members = new BitSet();
+            for (int i = 0; i < userTypes.size(); i++) {
+                if (bound.isAssignableFrom(userTypes.get(i))) {
+                    members.set(i);
+                }
+            }
+            return new TypeSet(members, bound);
+        }
+
+        /** Returns the label of this set: the class it was made from by {@link #of},
+         * if it was, and it was not changed since.
+         */
+        public @Nullable Class<?> getLabel() {
+            return this.label;
+        }
+
+        /** Returns the intersection of this set and another; the label is that
+         * of an operand that equals the result, if any.
+         */
+        public TypeSet meet(TypeSet other) {
+            var members = (BitSet) this.members.clone();
+            members.and(other.members);
+            return combine(members, other);
+        }
+
+        /** Returns the union of this set and another; the label is that
+         * of an operand that equals the result, if any.
+         */
+        public TypeSet join(TypeSet other) {
+            var members = (BitSet) this.members.clone();
+            members.or(other.members);
+            return combine(members, other);
+        }
+
+        /** Returns this set or another if it has given members, preferring one
+         * with a label, or a new unlabelled set otherwise.
+         */
+        private TypeSet combine(BitSet members, TypeSet other) {
+            boolean isThis = members.equals(this.members);
+            boolean isOther = members.equals(other.members);
+            if (isThis && (this.label != null || !isOther)) {
+                return this;
+            } else if (isOther) {
+                return other;
+            } else {
+                return new TypeSet(members, null);
+            }
+        }
+
+        /** Tests if this set has no members. */
+        public boolean isEmpty() {
+            return this.members.isEmpty();
+        }
+
+        /** Tests if this set has a member in common with another. */
+        public boolean meets(TypeSet other) {
+            return this.members.intersects(other.members);
+        }
+
+        /** Tests if a sequence whose elements have the types of this set can be one
+         * whose elements have the types of another set (gh #942): the sets have a
+         * member in common, or either is empty, as the sequence without elements
+         * is one of both.
+         */
+        @AIGenerated("Claude Fable 5.2, 2026-12")
+        public boolean fits(TypeSet other) {
+            return isEmpty() || other.isEmpty() || meets(other);
+        }
+
+        /** Tests if this set has all members of another. */
+        public boolean includes(TypeSet other) {
+            var rest = (BitSet) other.members.clone();
+            rest.andNot(this.members);
+            return rest.isEmpty();
+        }
+
+        /** Returns the members of this set, in the order in which they were loaded. */
+        public List<Class<?>> getTypes() {
+            var result = new ArrayList<Class<?>>();
+            for (int i = this.members.nextSetBit(0); i >= 0 && i < userTypes.size();
+                 i = this.members.nextSetBit(i + 1)) {
+                result.add(userTypes.get(i));
+            }
+            return result;
+        }
+
+        /** Returns the short description of this set, for messages: the simple name
+         * of the label, if there is one; otherwise the simple names of the members,
+         * or "any user type" if these are all user types.
+         */
+        public String getName() {
+            var label = this.label;
+            if (label != null) {
+                return label.getSimpleName();
+            }
+            if (isEmpty()) {
+                return "no user type";
+            }
+            if (equals(all())) {
+                return "any user type";
+            }
+            return String.join(" or ", getTypes().stream().map(Class::getSimpleName).toList());
+        }
+
+        /** Returns the long description of this set, for messages: that of
+         * {@link UserSignature#describeType} for the label, if there is one,
+         * and the short description otherwise.
+         */
+        public String describe() {
+            var label = this.label;
+            return label == null
+                ? getName()
+                : describeType(label);
+        }
+
+        @Override
+        public boolean equals(@Nullable Object obj) {
+            return obj instanceof TypeSet other && this.members.equals(other.members);
+        }
+
+        @Override
+        public int hashCode() {
+            return this.members.hashCode();
+        }
+
+        @Override
+        public String toString() {
+            return getName();
+        }
+
+        /** The members, as positions in {@link UserSignature#userTypes}. */
+        private final BitSet members;
+        /** The class this set was made from, if any. */
+        private final @Nullable Class<?> label;
+    }
+
+    /** Returns the set of user types that a given class stands for (see {@link TypeSet#of}),
+     * if that equals a given set: as the given set, but labelled with the class, so that
+     * it is named after the class in messages; otherwise returns the given set.
+     */
+    @AIGenerated("Claude Opus 5.5, 2026-11")
+    private static TypeSet relabel(TypeSet set, @Nullable Class<?> claz) {
+        if (claz == null || set.getLabel() != null) {
+            return set;
+        }
+        var labelled = TypeSet.of(claz);
+        return labelled.equals(set)
+            ? labelled
+            : set;
     }
 
     /**
-     * Returns the Java class of the values of a given expression, if the expression
-     * is of sort {@link Sort#USER} and the class is statically known (gh #933).
-     * That is the case for a user type constant and a constructor call, which have
-     * the constructed type, and for a call of another user operator, which has
-     * the return type of the method that implements the operator.
-     * If the operator is one of a user interface and the class of the first argument
-     * is known, that is the method of that class (see {@link Impl#refine}).
-     * The class returned may be a user interface, in which case the values
-     * are of user types that implement it.
-     * The class of a variable or field is never known.
-     * <p>
-     * The class is derived from the currently loaded user classes whenever it is asked for,
-     * rather than stored in the expression: it is only needed while a call is being built,
-     * and the classes are replaced whenever a grammar is (re)loaded,
-     * whereas expressions are created in many places and compared by content.
-     * @return the class of the values of {@code expr}, or {@code null} if it is
-     * not statically known
+     * A profile of a user operator: what one implementation requires of the
+     * user-sorted arguments of a call and what it yields, as sets of user types (gh #944).
+     * For a position or result that is a sequence of user values, the set is that
+     * of the elements (gh #942).
+     * @param args per argument position, the user types that the implementation takes
+     * there; {@code null} if the position is not of sort {@link Sort#USER}
+     * or {@link Sort#USERSEQ},
+     * or the implementation does not pass the argument on (see {@link Impl#parClass})
+     * @param result the user types that the implementation yields; {@code null}
+     * if the result sort of the operator is not {@link Sort#USER} or {@link Sort#USERSEQ}
+     * @param impl the implementation from which the profile stems; for an
+     * operation with a receiver, this is the implementation refined for one user type
+     * (see {@link Impl#refine})
      */
-    @AIGenerated("Claude Fable 5.2, 2026-11")
-    public static @Nullable Class<?> getUserClass(Expression expr) {
-        if (expr.getSort() != Sort.USER) {
+    @AIGenerated("Claude Opus 5.5, 2026-11")
+    public record Profile(@NonNull List<@Nullable TypeSet> args, @Nullable TypeSet result,
+        @NonNull Impl impl) {
+        // no further members
+    }
+
+    /**
+     * Returns the profiles of a user operator for a call with a given number of arguments.
+     * An operation without receiver (a constructor or a static method) has one profile;
+     * an operation with a receiver has one for every user type that a value of the receiver
+     * can have (see {@link #getUserTypes}), in the order in which the types were loaded,
+     * with that type as the only one at position 0.
+     * @param op the operator
+     * @param argCount the number of arguments of the call
+     * @return the profiles; empty if {@code op} is not defined in the currently loaded
+     * user classes
+     */
+    @AIGenerated("Claude Opus 5.5, 2026-11")
+    public static List<Profile> getProfiles(Operator op, int argCount) {
+        var impl = implementations.get(op);
+        if (impl == null) {
+            return List.of();
+        }
+        var receiver = impl.receiver();
+        if (receiver == null) {
+            return List.of(toProfile(op, argCount, impl, null));
+        }
+        var result = new ArrayList<Profile>();
+        for (var type : getUserTypes(receiver)) {
+            result.add(toProfile(op, argCount, impl.refine(type), type));
+        }
+        return result;
+    }
+
+    /** Returns the profile of a given implementation of an operator.
+     * @param receiverType the user type of the receiver, for an implementation with receiver;
+     * {@code null} otherwise
+     */
+    @AIGenerated("Claude Opus 5.5, 2026-11")
+    private static Profile toProfile(Operator op, int argCount, Impl impl,
+                                     @Nullable Class<?> receiverType) {
+        var args = new ArrayList<@Nullable TypeSet>(argCount);
+        for (int i = 0; i < argCount; i++) {
+            TypeSet set = null;
+            if (isUserSort(op.getParamSort(i))) {
+                var parClass = i == 0 && receiverType != null
+                    ? receiverType
+                    : impl.parClass(i);
+                if (parClass != null) {
+                    set = TypeSet.of(parClass);
+                }
+            }
+            args.add(set);
+        }
+        var result = isUserSort(op.getResultSort())
+            ? TypeSet.of(impl.returnClass())
+            : null;
+        return new Profile(Collections.unmodifiableList(args), result, impl);
+    }
+
+    /** Tests if a sort is one whose values have user types: {@link Sort#USER},
+     * and {@link Sort#USERSEQ} for the elements of its values (gh #942).
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public static boolean isUserSort(@Nullable Sort sort) {
+        return sort == Sort.USER || sort == Sort.USERSEQ;
+    }
+
+    /**
+     * Tests if the last argument of a call is the variable argument tail of the operator
+     * as a whole, being a sequence of user values, rather than the only element of the tail
+     * (see {@link Operator#isWholeTail}; gh #942).
+     * @param op the operator of the call
+     * @param argSorts the sorts of the arguments of the call
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public static boolean isWholeUserTail(Operator op, List<Sort> argSorts) {
+        int last = argSorts.size() - 1;
+        return last >= 0 && argSorts.get(last) == Sort.USERSEQ
+            && op.getTailSeqSort() == Sort.USERSEQ && op.isWholeTail(last, argSorts.size());
+    }
+
+    /**
+     * The outcome of checking the user types of the arguments, and possibly the target,
+     * of a call against the profiles of its operator (see {@link #checkTypes}).
+     * @param profiles the profiles that are feasible for all positions;
+     * empty if the check failed
+     * @param faulty the first position at which no profile is feasible, where
+     * the position after the arguments stands for the target; -1 if there is none
+     * @param message the error message for the faulty position; {@code null} if there is none
+     */
+    @AIGenerated("Claude Opus 5.5, 2026-11")
+    public record TypeCheck(@NonNull List<Profile> profiles, int faulty,
+        @Nullable String message) {
+        /** Tests if the check succeeded. */
+        public boolean isOk() {
+            return message() == null;
+        }
+
+        /** Returns the union of the sets that the feasible profiles take at a given
+         * argument position, or {@code null} if there is no feasible profile or one of them
+         * takes any value there.
+         */
+        @AIGenerated("Claude Fable 5.2, 2026-12")
+        public @Nullable TypeSet getArg(int index) {
+            TypeSet result = null;
+            for (var profile : profiles()) {
+                var set = profile.args().get(index);
+                if (set == null) {
+                    return null;
+                }
+                result = result == null
+                    ? set
+                    : result.join(set);
+            }
+            return result;
+        }
+
+        /** Returns the union of the result sets of the feasible profiles, labelled
+         * with the class of the outcome of the operator if it equals that,
+         * or {@code null} if the operator does not yield a user value
+         * or a sequence of user values.
+         */
+        public @Nullable TypeSet getResult(Operator op) {
+            var impl = implementations.get(op);
+            if (impl == null || !isUserSort(op.getResultSort())) {
+                return null;
+            }
+            var result = TypeSet.none();
+            for (var profile : profiles()) {
+                var set = profile.result();
+                if (set != null) {
+                    result = result.join(set);
+                }
+            }
+            return relabel(result, impl.returnClass());
+        }
+    }
+
+    /**
+     * Checks the user types of the arguments of a call, and optionally of its target,
+     * against the profiles of its operator (see {@link #getProfiles}) (gh #933, gh #944).
+     * The profiles are filtered position by position, keeping those whose set at
+     * the position has a type in common with that of the argument; the target is
+     * checked last, against the result sets. The first position at which no profile
+     * remains is the faulty one: a call with arguments of those types would always
+     * yield an error value.
+     * For an operator that is not defined in the currently loaded user classes,
+     * the check succeeds without profiles.
+     * <p>
+     * A sequence of user values, as an argument or as the outcome, is checked through
+     * the types of its elements (gh #942). Since a sequence may have no elements,
+     * a profile is then kept if the sets have a type in common or either is empty
+     * (see {@link TypeSet#fits}): the faulty position is one whose elements, if any,
+     * always make the call yield an error value.
+     * @param op the operator of the call
+     * @param args per argument position, the types the argument can have, or for
+     * a sequence of user values its elements;
+     * {@code null} for a position that is not of sort {@link Sort#USER} or
+     * {@link Sort#USERSEQ} or is not to be checked
+     * @param wholeTail if {@code true}, the last argument is the variable argument tail
+     * as a whole (see {@link #isWholeUserTail})
+     * @param target the types that the outcome of the call can have, or for a sequence
+     * of user values its elements, if this is to be checked; {@code null} otherwise
+     */
+    @AIGenerated("Claude Opus 5.5, 2026-11")
+    public static TypeCheck checkTypes(Operator op, List<@Nullable TypeSet> args,
+                                       boolean wholeTail, @Nullable TypeSet target) {
+        var profiles = getProfiles(op, args.size());
+        var impl = implementations.get(op);
+        if (impl == null) {
+            return new TypeCheck(profiles, -1, null);
+        }
+        for (int i = 0; i < args.size(); i++) {
+            var arg = args.get(i);
+            if (arg == null) {
+                continue;
+            }
+            boolean seq = op.getParamSort(i) == Sort.USERSEQ || wholeTail && i == args.size() - 1;
+            var remaining = new ArrayList<Profile>();
+            for (var profile : profiles) {
+                var set = profile.args().get(i);
+                if (set == null || (seq
+                    ? set.fits(arg)
+                    : set.meets(arg))) {
+                    remaining.add(profile);
+                }
+            }
+            if (remaining.isEmpty()) {
+                return new TypeCheck(List.of(), i,
+                    getArgMessage(op, impl, profiles, i, arg, seq));
+            }
+            profiles = remaining;
+        }
+        if (target != null && isUserSort(op.getResultSort())) {
+            boolean seq = op.getResultSort() == Sort.USERSEQ;
+            var remaining = new ArrayList<Profile>();
+            var yields = TypeSet.none();
+            for (var profile : profiles) {
+                var set = profile.result();
+                if (set == null || (seq
+                    ? set.fits(target)
+                    : set.meets(target))) {
+                    remaining.add(profile);
+                }
+                if (set != null) {
+                    yields = yields.join(set);
+                }
+            }
+            if (remaining.isEmpty()) {
+                var message = String
+                    .format(seq
+                        ? "User operation '%s' yields a sequence with elements of type %s, but its target has elements of type %s"
+                        : "User operation '%s' yields a value of type %s, but its target has type %s",
+                            op.getName(), relabel(yields, impl.returnClass()).describe(),
+                            target.getName());
+                return new TypeCheck(List.of(), args.size(), message);
+            }
+            profiles = remaining;
+        }
+        return new TypeCheck(profiles, -1, null);
+    }
+
+    /** Checks the user types of the arguments of a call, and optionally of its target,
+     * none of which is a variable argument tail as a whole
+     * (see {@link #checkTypes(Operator, List, boolean, TypeSet)}).
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public static TypeCheck checkTypes(Operator op, List<@Nullable TypeSet> args,
+                                       @Nullable TypeSet target) {
+        return checkTypes(op, args, false, target);
+    }
+
+    /**
+     * Returns the user types that the profiles of a user operator take at a given position
+     * of a call, or yield, taken together (see {@link #getProfiles}): what the operator
+     * requires of an argument or a target regardless of the other arguments.
+     * The set is labelled with the class that the implementation of the operator
+     * takes or yields, if it equals that.
+     * @param op the operator
+     * @param argCount the number of arguments of the call
+     * @param index the position of an argument, or {@code argCount} for the outcome
+     * @return the user types; {@code null} if the operator is not defined in the currently
+     * loaded user classes or the position is not one of sort {@link Sort#USER}
+     * or {@link Sort#USERSEQ} that the implementations pass on
+     */
+    @AIGenerated("Claude Opus 5.5, 2026-11")
+    public static @Nullable TypeSet getPositionSet(Operator op, int argCount, int index) {
+        var impl = implementations.get(op);
+        if (impl == null) {
+            return null;
+        }
+        TypeSet result = null;
+        for (var profile : getProfiles(op, argCount)) {
+            var set = index == argCount
+                ? profile.result()
+                : profile.args().get(index);
+            if (set != null) {
+                result = result == null
+                    ? set
+                    : result.join(set);
+            }
+        }
+        if (result == null) {
+            return null;
+        }
+        return relabel(result, index == argCount
+            ? impl.returnClass()
+            : impl.parClass(index));
+    }
+
+    /** Returns the error message for an argument position at which none of the profiles
+     * that were feasible so far is feasible.
+     * @param op the operator of the call
+     * @param impl the implementation of the operator
+     * @param profiles the profiles that are feasible for the positions before the faulty one
+     * @param index the faulty position
+     * @param arg the types of the argument at the faulty position
+     * @param seq flag indicating that the argument is a sequence of user values,
+     * of which {@code arg} has the types of the elements
+     */
+    @AIGenerated("Claude Opus 5.5, 2026-11")
+    private static String getArgMessage(Operator op, Impl impl, List<Profile> profiles,
+                                        int index, TypeSet arg, boolean seq) {
+        var receiver = impl.receiver();
+        if (index == 0 && receiver != null) {
+            return String
+                .format("User operation '%s' is not implemented for a value of type %s, only for %s",
+                        op.getName(), arg.getName(), describeType(receiver));
+        }
+        // the class that the remaining profiles require, if they agree on one
+        Class<?> parClass = null;
+        boolean agree = true;
+        // the class of the receiver of the remaining profiles, if they agree on one
+        Class<?> refined = null;
+        boolean agreeRefined = true;
+        var union = TypeSet.none();
+        for (var profile : profiles) {
+            var claz = profile.impl().parClass(index);
+            if (parClass == null) {
+                parClass = claz;
+            } else if (parClass != claz) {
+                agree = false;
+            }
+            var profileReceiver = profile.impl().receiver();
+            if (refined == null) {
+                refined = profileReceiver;
+            } else if (refined != profileReceiver) {
+                agreeRefined = false;
+            }
+            var set = profile.args().get(index);
+            if (set != null) {
+                union = union.join(set);
+            }
+        }
+        var required = agree && parClass != null
+            ? describeType(parClass)
+            : relabel(union, impl.parClass(index)).describe();
+        var result = String
+            .format(seq
+                ? "Parameter %s of user operation '%s' should have elements of type %s rather than %s"
+                : "Parameter %s of user operation '%s' should have type %s rather than %s",
+                    index, op.getName(), required, arg.getName());
+        if (agreeRefined && refined != null && refined != receiver) {
+            result += ", as implemented for " + refined.getSimpleName();
+        }
+        return result;
+    }
+
+    /**
+     * Returns the user types that the values of a given expression can have,
+     * if the expression is of sort {@link Sort#USER} (gh #933, gh #944).
+     * For a user type constant, a constructor call or a call of another user operator,
+     * these are the types that the profiles of the operator yield which are feasible for
+     * the arguments (see {@link #checkTypes}), determined recursively; for a variable
+     * or a field with a declared user type, the types that the declared type stands for
+     * (see {@link #getDeclaredSet}); for anything else, such as another variable or field,
+     * they are all user types.
+     * <p>
+     * For an expression of sort {@link Sort#USERSEQ}, these are the user types that the
+     * elements of its values can have (gh #942): those of the elements of a constant,
+     * and what the built-in operators pass on (see {@link #getSeqOpSet}).
+     * <p>
+     * The types are derived from the currently loaded user classes whenever they are asked for,
+     * rather than stored in the expression: they are only needed while a call or rule is being
+     * built, and the classes are replaced whenever a grammar is (re)loaded,
+     * whereas expressions are created in many places and compared by content.
+     * @param expr the expression
+     * @param sortMap the typing of the variables of the expression, which holds
+     * their declared user types
+     * @return the types of the values of {@code expr}, or {@code null} if it is
+     * not of sort {@link Sort#USER} or {@link Sort#USERSEQ}
+     */
+    @AIGenerated("Claude Opus 5.5, 2026-11")
+    public static @Nullable TypeSet getTypeSet(Expression expr, SortMap sortMap) {
+        if (!isUserSort(expr.getSort())) {
             return null;
         }
         CallExpr call = null;
         if (expr instanceof CallExpr c) {
             call = c;
+            var seqOp = getSeqOp(c.getOperator());
+            if (seqOp != null) {
+                return getSeqOpSet(seqOp, getTypeSets(c, sortMap));
+            }
+        } else if (expr instanceof Constant c && c.getSort() == Sort.USERSEQ) {
+            // the elements of an error value are not known
+            var result = c.isError()
+                ? TypeSet.all()
+                : TypeSet.none();
+            if (!c.isError()) {
+                for (var elem : c.getSeqRepr()) {
+                    var set = getTypeSet(elem, sortMap);
+                    assert set != null; // the elements are of sort USER
+                    result = result.join(set);
+                }
+            }
+            return result;
         } else if (expr instanceof Constant c) {
             // an error value has no constructor call
             call = c.getUserRepr();
-        }
-        if (call == null) {
-            return null;
-        }
-        var found = getImplementations().get(call.getOperator());
-        if (found == null) {
-            return null;
-        }
-        Impl impl = found;
-        var args = call.getArgs();
-        if (impl.receiver() != null && !args.isEmpty()) {
-            var receiverClass = getUserClass(args.get(0));
-            if (receiverClass != null) {
-                impl = impl.refine(receiverClass);
+        } else if (expr instanceof Variable v) {
+            // a declared type of an unknown name is reported where it is declared
+            var typeName = sortMap.getUserType(v.getName());
+            var declared = typeName.isPresent()
+                ? getDeclaredSet(typeName.get())
+                : null;
+            if (declared != null) {
+                return declared;
+            }
+        } else if (expr instanceof FieldExpr f) {
+            // the field of a node, or of the node on which the expression stands
+            var target = f.getTarget();
+            var name = new QualName(target == null
+                ? Keywords.SELF
+                : target, f.getField());
+            var typeName = sortMap.getUserType(name.toString());
+            var declared = typeName.isPresent()
+                ? getDeclaredSet(typeName.get())
+                : null;
+            if (declared != null) {
+                return declared;
             }
         }
-        return impl.returnClass();
+        if (call == null || !implementations.containsKey(call.getOperator())) {
+            return TypeSet.all();
+        }
+        var check = checkTypes(call.getOperator(), getTypeSets(call, sortMap),
+                               isWholeUserTail(call), null);
+        // a call that fails the check is reported where it is built (see #checkCall);
+        // here it is left undetermined, so that it does not cause follow-up errors
+        var result = check.isOk()
+            ? check.getResult(call.getOperator())
+            : null;
+        return result == null
+            ? TypeSet.all()
+            : result;
+    }
+
+    /** Tests if a given operator is defined in the currently loaded user classes,
+     * and so is checked against its profiles (see {@link #checkTypes}).
+     * This includes an operation of a user interface that no loaded user type implements,
+     * which has no profiles: every call of it is in error.
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-11")
+    public static boolean isUserOperator(Operator op) {
+        return implementations.containsKey(op);
+    }
+
+    /** Returns the user types that the values of a given expression without
+     * declared variables can have (see {@link #getTypeSet(Expression, SortMap)}).
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-11")
+    public static @Nullable TypeSet getTypeSet(Expression expr) {
+        return getTypeSet(expr, SortMap.newInstance());
+    }
+
+    /** Returns the user types of the arguments of a call (see {@link #getTypeSet}). */
+    @AIGenerated("Claude Opus 5.5, 2026-11")
+    private static List<@Nullable TypeSet> getTypeSets(CallExpr call, SortMap sortMap) {
+        var result = new ArrayList<@Nullable TypeSet>();
+        for (var arg : call.getArgs()) {
+            result.add(getTypeSet(arg, sortMap));
+        }
+        return result;
+    }
+
+    /** Tests if the last argument of a call is the variable argument tail of its
+     * operator as a whole (see {@link #isWholeUserTail(Operator, List)}).
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private static boolean isWholeUserTail(CallExpr call) {
+        return isWholeUserTail(call.getOperator(),
+                               call.getArgs().stream().map(Expression::getSort).toList());
     }
 
     /**
-     * Checks a call of a user operator against the Java classes of its implementation,
-     * as far as the classes of the arguments are statically known
-     * (see {@link #getUserClass}); arguments of unknown class are never an error (gh #933).
+     * Returns the built-in operator on sequences of user values that a given operator is,
+     * if it is one through which the user types of the elements pass (gh #942):
+     * {@code at} and {@code elems}, which yield an element, and {@code append},
+     * {@code replace}, {@code concat} and the bracket operator, which yield a sequence.
+     * @return the operator value, or {@code null} if the operator is not one of these
+     * @see #getSeqOpSet
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public static UserSeqSignature.@Nullable Op getSeqOp(Operator op) {
+        if (op.getDeclaringSort() != Sort.USERSEQ) {
+            return null;
+        }
+        for (var value : SEQ_OPS) {
+            if (value.getOperator().equals(op)) {
+                return value;
+            }
+        }
+        return null;
+    }
+
+    /** The built-in operators through which the user types of the elements pass. */
+    static private final List<UserSeqSignature.Op> SEQ_OPS
+        = List
+            .of(UserSeqSignature.Op.AT, UserSeqSignature.Op.ELEMS, UserSeqSignature.Op.APPEND,
+                UserSeqSignature.Op.REPLACE, UserSeqSignature.Op.CONCAT,
+                UserSeqSignature.Op.SEQ_OF);
+
+    /**
+     * Returns the positions of the arguments of a built-in operator on sequences
+     * of user values whose user types the outcome can have (see {@link #getSeqOp}):
+     * the sequence for {@code at} and {@code elems}, the sequence and the new element
+     * for {@code append} and {@code replace}, both sequences for {@code concat}
+     * and every element for the bracket operator.
+     * @param seqOp the operator
+     * @param argCount the number of arguments of the call
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public static List<Integer> getSeqOpSources(UserSeqSignature.Op seqOp, int argCount) {
+        return switch (seqOp) {
+        case AT, ELEMS -> List.of(0);
+        case APPEND, CONCAT -> List.of(0, 1);
+        case REPLACE -> List.of(0, 2);
+        case SEQ_OF -> IntStream.range(0, argCount).boxed().toList();
+        default -> List.of();
+        };
+    }
+
+    /**
+     * Returns the user types that the outcome of a built-in operator on sequences
+     * of user values can have, or the elements of the outcome if that is a sequence,
+     * given those of its arguments (gh #942): the user types of the arguments that
+     * the outcome stems from (see {@link #getSeqOpSources}), taken together.
+     * @param seqOp the operator
+     * @param args per argument position, the user types that the argument or
+     * its elements can have; {@code null} stands for all user types
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public static TypeSet getSeqOpSet(UserSeqSignature.Op seqOp, List<@Nullable TypeSet> args) {
+        var result = TypeSet.none();
+        for (int i : getSeqOpSources(seqOp, args.size())) {
+            var arg = i < args.size()
+                ? args.get(i)
+                : null;
+            result = result.join(arg == null
+                ? TypeSet.all()
+                : arg);
+        }
+        return result;
+    }
+
+    /**
+     * Collects the elements that are certain to be in the value of an expression of
+     * sort {@link Sort#USERSEQ}, as far as the expression shows them: the elements
+     * of a constant and of a bracket expression, the element that {@code append}
+     * or {@code replace} puts in, and those of the operands of {@code append}
+     * and {@code concat}.
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private static void collectElems(Expression seq, List<Expression> result) {
+        if (seq instanceof Constant c) {
+            if (!c.isError()) {
+                result.addAll(c.getSeqRepr());
+            }
+        } else if (seq instanceof CallExpr call) {
+            var seqOp = getSeqOp(call.getOperator());
+            var args = call.getArgs();
+            if (seqOp != null) {
+                switch (seqOp) {
+                case SEQ_OF -> result.addAll(args);
+                case APPEND -> {
+                    collectElems(args.get(0), result);
+                    result.add(args.get(1));
+                }
+                case REPLACE -> result.add(args.get(2));
+                case CONCAT -> {
+                    collectElems(args.get(0), result);
+                    collectElems(args.get(1), result);
+                }
+                default -> {
+                    // not a sequence
+                }
+                }
+            }
+        }
+    }
+
+    /**
+     * Checks a call of a user operator against the profiles of its operator,
+     * as far as the types of the arguments are statically known (see {@link #getTypeSet}
+     * and {@link #checkTypes}) (gh #933, gh #944).
      * The arguments are assumed to have the sorts that the operator requires.
-     * The call is rejected at the first argument that cannot have a value of the class
-     * that the implementation requires in that position, as its evaluation would
-     * then yield an error value (see {@link #isCompatible}). For an operator of
-     * a user interface, the class of the first argument determines what is required of
-     * the others, if it is known (see {@link Impl#refine}).
      * This does nothing for an operator that is not defined in the currently loaded
      * user classes.
+     * @param call the call to be checked
+     * @param sortMap the typing of the variables of the call, which holds
+     * their declared user types
+     * <p>
+     * An argument that is a sequence of user values is checked through the types
+     * that its elements can have, taken together, and in addition through every element
+     * that the argument shows to be in the sequence (see {@link #collectElems}): one that
+     * the operator does not take makes the call yield an error value, whatever
+     * the other elements are (gh #942).
      * @throws FormatException if the operator cannot be applied to the arguments of the call
      */
-    @AIGenerated("Claude Fable 5.2, 2026-11")
-    public static void checkCall(CallExpr call) throws FormatException {
+    @AIGenerated("Claude Opus 5.5, 2026-11")
+    public static void checkCall(CallExpr call, SortMap sortMap) throws FormatException {
         var op = call.getOperator();
-        var found = getImplementations().get(op);
-        if (found == null) {
-            return;
-        }
-        Impl impl = found;
-        var receiver = impl.receiver();
         var args = call.getArgs();
+        boolean wholeTail = isWholeUserTail(call);
+        var check = checkTypes(op, getTypeSets(call, sortMap), wholeTail, null);
+        var message = check.message();
+        if (message != null) {
+            throw new FormatException(message);
+        }
         for (int i = 0; i < args.size(); i++) {
-            var argClass = getUserClass(args.get(i));
-            if (argClass == null) {
+            if (args.get(i).getSort() != Sort.USERSEQ) {
                 continue;
             }
-            var parClass = impl.parClass(i);
-            if (parClass == null) {
+            var required = check.getArg(i);
+            if (required == null) {
                 continue;
             }
-            boolean isReceiver = i == 0 && receiver != null;
-            if (isCompatible(parClass, argClass)) {
-                if (isReceiver) {
-                    impl = impl.refine(argClass);
+            var elems = new ArrayList<Expression>();
+            collectElems(args.get(i), elems);
+            for (var elem : elems) {
+                var set = getTypeSet(elem, sortMap);
+                if (set != null && !set.meets(required)) {
+                    throw new FormatException(
+                        "Parameter %s of user operation '%s' should have elements of type %s, but %s has type %s",
+                        i, op.getName(), required.describe(), elem.toParseString(),
+                        set.getName());
                 }
-            } else if (isReceiver) {
-                throw new FormatException(
-                    "User operation '%s' is not implemented for a value of type %s, only for %s",
-                    op.getName(), argClass.getSimpleName(), describeType(parClass));
-            } else {
-                var message = String
-                    .format("Parameter %s of user operation '%s' should have type %s rather than %s",
-                            i, op.getName(), describeType(parClass), argClass.getSimpleName());
-                var refined = impl.receiver();
-                if (refined != null && refined != receiver) {
-                    message += ", as implemented for " + refined.getSimpleName();
-                }
-                throw new FormatException(message);
             }
         }
     }
@@ -1049,6 +1769,7 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
             var op = new Operator(m);
             boolean isObjectMethod = !Modifier.isStatic(m.getModifiers());
             var tailType = Operator.getTailType(m);
+            var elemTypes = Operator.getSeqElementTypes(m);
             for (int i = 0; i < op.getArity(); i++) {
                 var parType = isObjectMethod
                     ? (i == 0
@@ -1058,15 +1779,29 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
                 if (tailType != null && i == op.getArity() - 1) {
                     // the arguments are the elements of the sequence
                     parType = tailType;
+                } else if (op.getParamSorts().get(i) == Sort.USERSEQ) {
+                    // a sequence of user values in another position (gh #942)
+                    var elemType = elemTypes[isObjectMethod
+                        ? i - 1
+                        : i];
+                    assert elemType != null; // the parameter is a UserSeq
+                    parType = elemType;
                 }
-                if (op.getParamSorts().get(i) == Sort.USER && !userClasses.contains(parType)) {
+                var parSort = op.getParamSorts().get(i);
+                if ((parSort == Sort.USER || parSort == Sort.USERSEQ)
+                    && !userClasses.contains(parType)) {
                     errors
                         .add("User-defined parameter type %s of user operation '%s.%s' not declared in systems properties",
                              parType.getName(), className, m.getName());
                 }
             }
             var returnType = m.getReturnType();
-            if (op.getResultSort() == Sort.USER && !userClasses.contains(returnType)) {
+            if (op.getResultSort() == Sort.USERSEQ) {
+                // the elements of a sequence of user values (gh #942)
+                returnType = Operator.getUserSeqElementType(m.getGenericReturnType());
+            }
+            if ((op.getResultSort() == Sort.USER || op.getResultSort() == Sort.USERSEQ)
+                && !userClasses.contains(returnType)) {
                 errors
                     .add("User-defined return type %s of user operation '%s.%s' not declared in systems properties",
                          returnType.getName(), className, m.getName());
@@ -1336,6 +2071,69 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
 
     /** The currently loaded user types. */
     static private final List<Class<?>> userTypes = new ArrayList<>();
+
+    /**
+     * Returns the set of user types that a declared user type stands for (gh #944):
+     * the loaded user type of a given simple name, or the loaded user types that
+     * implement the user interface of that name, labelled with that class
+     * (see {@link TypeSet#of}).
+     * @param typeName the simple name of a user type or user interface
+     * @return the set of user types, or {@code null} if no user type or user interface
+     * of that name is among the currently loaded user classes
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-11")
+    public static @Nullable TypeSet getDeclaredSet(String typeName) {
+        var claz = typeNames.get(typeName);
+        return claz == null
+            ? null
+            : TypeSet.of(claz);
+    }
+
+    /**
+     * Returns the set that consists of the user type of a given value (gh #944).
+     * In the term family, where a value is a term, it is the set of the user types that
+     * the values of the term can have (see {@link #getTypeSet(Expression)}): a singleton
+     * for a user constant, which is what a value in a host graph is.
+     * For a sequence of user values, it is the set of the user types of its elements (gh #942).
+     * @param value a value of the user algebra of one of the families, or of
+     * the algebra of the sequences of user values
+     * @return the singleton set of the class of {@code value}, labelled with that class,
+     * or {@code null} if that is not a currently loaded user type, as for an error value
+     * or the single user value of the point family and the constant for it
+     * (see {@link Constant#isUserPoint()}); for a sequence, the set of the classes
+     * of its elements, or {@code null} if one of those is not a currently loaded user type
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-11")
+    public static @Nullable TypeSet getValueSet(Object value) {
+        if (value instanceof Constant constant && constant.isUserPoint()) {
+            // the user point constant is the value of the point family, of no user type
+            return null;
+        }
+        if (value instanceof Expression expr) {
+            return getTypeSet(expr);
+        }
+        if (value instanceof List<?> seq && !userTypes.contains(value.getClass())) {
+            var result = TypeSet.none();
+            for (var elem : seq) {
+                var set = elem == null
+                    ? null
+                    : getValueSet(elem);
+                if (set == null) {
+                    return null;
+                }
+                result = result.join(set);
+            }
+            return result;
+        }
+        var claz = value.getClass();
+        return userTypes.contains(claz)
+            ? TypeSet.of(claz)
+            : null;
+    }
+
+    /** The currently loaded user types and user interfaces, by their simple names.
+     * Only looked up. */
+    static private final Map<String,@Nullable Class<?>> typeNames = new HashMap<>();
 
     /** Returns the set of operators defined in the user class. */
     public static Map<String,Operator> getOperators() {

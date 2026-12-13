@@ -33,7 +33,6 @@ import java.util.function.Supplier;
 
 import org.eclipse.jdt.annotation.Nullable;
 
-import nl.utwente.groove.algebra.Operator.SeqAccessor;
 import nl.utwente.groove.algebra.UserSignature.Impl;
 import nl.utwente.groove.algebra.syntax.CallExpr;
 import nl.utwente.groove.algebra.syntax.Expression;
@@ -65,11 +64,15 @@ public enum AlgebraFamily implements DocumentedEnum {
     DEFAULT("default",
         "Java-based values (<tt>int</tt>, <tt>boolean</tt>, <tt>String</tt>, <tt>double</tt>)",
         JavaIntAlgebra.instance, JavaBoolAlgebra.instance, JavaStringAlgebra.instance,
-        JavaRealAlgebra.instance, UserAlgebra.instance),
+        JavaRealAlgebra.instance, JavaUserAlgebra.DEFAULT, JavaSeqAlgebra.INTSEQ,
+        JavaSeqAlgebra.REALSEQ, JavaSeqAlgebra.STRINGSEQ, JavaSeqAlgebra.BOOLSEQ,
+        UserSeqAlgebra.DEFAULT),
     /** Point algebra family: every sort has a single value. */
     POINT("point", "A single value for every type (so all values are equal)",
         PointIntAlgebra.instance, PointBoolAlgebra.instance, PointStringAlgebra.instance,
-        PointRealAlgebra.instance),
+        PointRealAlgebra.instance, PointUserAlgebra.instance, PointSeqAlgebra.INTSEQ,
+        PointSeqAlgebra.REALSEQ, PointSeqAlgebra.STRINGSEQ, PointSeqAlgebra.BOOLSEQ,
+        PointSeqAlgebra.USERSEQ),
     /** High-precision algebra family:
      * {@link BigInteger} for {@code int},
      * {@link Boolean} for {@code bool},
@@ -79,10 +82,14 @@ public enum AlgebraFamily implements DocumentedEnum {
     BIG("big",
         "High-precision values (<tt>BigInteger</tt>, <tt>boolean</tt>, <tt>String</tt>, <tt>BigDecimal</tt>)",
         BigIntAlgebra.instance, BigBoolAlgebra.instance, BigStringAlgebra.instance,
-        BigRealAlgebra.instance),
+        BigRealAlgebra.instance, JavaUserAlgebra.BIG, BigSeqAlgebra.INTSEQ,
+        BigSeqAlgebra.REALSEQ, BigSeqAlgebra.STRINGSEQ, BigSeqAlgebra.BOOLSEQ,
+        UserSeqAlgebra.BIG),
     /** Term algebra: symbolic representations for all values. */
     TERM("term", "Symbolic term representations", TermIntAlgebra.instance, TermBoolAlgebra.instance,
-        TermStringAlgebra.instance, TermRealAlgebra.instance, UserAlgebra.instance);
+        TermStringAlgebra.instance, TermRealAlgebra.instance, TermUserAlgebra.instance,
+        TermSeqAlgebra.INTSEQ, TermSeqAlgebra.REALSEQ, TermSeqAlgebra.STRINGSEQ,
+        TermSeqAlgebra.BOOLSEQ, TermSeqAlgebra.USERSEQ);
 
     /**
      * Constructs a new register, loaded with a given set of algebras.
@@ -124,9 +131,6 @@ public enum AlgebraFamily implements DocumentedEnum {
      */
     private void checkCompleteness() throws IllegalStateException {
         for (Sort sort : Sort.values()) {
-            if (sort == Sort.USER && this != DEFAULT) {
-                continue;
-            }
             if (!this.algebraMap.containsKey(sort)) {
                 throw Exceptions.illegalState("Implementation of signature '%s' is missing", sort);
             }
@@ -302,7 +306,11 @@ public enum AlgebraFamily implements DocumentedEnum {
      */
     private Map<Operator,Operation> computeSystemOperations(Sort sort) {
         Map<Operator,Operation> result = new HashMap<>();
-        var ops = new HashMap<>(sort.getOperatorMap());
+        // by the name of the method, which is not that of the bracket operator
+        var ops = new HashMap<String,Operator>();
+        for (var op : sort.getOperatorMap().values()) {
+            ops.put(op.getMethodName(), op);
+        }
         // now create an operation for all those declared methods
         // including those from superclasses
         Class<?> myClass = getAlgebra(sort).getClass();
@@ -376,7 +384,11 @@ public enum AlgebraFamily implements DocumentedEnum {
         @Override
         protected Object invoke(List<Object> args) throws ReflectiveOperationException {
             var m = this.method;
-            if (getOperator().isVarArgs() && !(args.size() == 1 && args.get(0) instanceof List)) {
+            if (getOperator().isBracket()) {
+                // the listed arguments are the one list that the method takes
+                return m.invoke(getDeclaringAlgebra(), args);
+            } else if (getOperator().isVarArgs()
+                && !(args.size() == 1 && args.get(0) instanceof List)) {
                 return m.invoke(getDeclaringAlgebra(), args);
             } else {
                 var argsArray = args.toArray();
@@ -393,23 +405,118 @@ public enum AlgebraFamily implements DocumentedEnum {
         UserOperation(Operator op, Impl impl) {
             super(AlgebraFamily.this, op);
             this.impl = impl;
+            this.seqElemTypes = Operator.getSeqElementTypes(impl.executable());
         }
 
-        /** Invokes the implementation of this operation on the given list of arguments.
+        /**
+         * Applies this operation to the given list of arguments, in the way of the
+         * algebra family:
+         * <ul>
+         * <li>the default family invokes the implementation (see {@link #invokeJava}),
+         * and checks its outcome (see {@link #checkResult});
+         * <li>the big family does so on the Java values of the arguments, and converts
+         * the outcome back. An argument that is out of the range of its Java type makes
+         * the outcome an error value (see {@link Algebra#toJavaValueExact});
+         * <li>the point family yields the point value of the result sort, without
+         * invoking anything;
+         * <li>the term family yields the term for the application
+         * (see {@link TermUserAlgebra#newTerm}), without invoking anything either.
+         * </ul>
+         */
+        @Override
+        @AIGenerated("Claude Fable 5.2, 2026-12")
+        protected Object invoke(List<Object> args) throws ReflectiveOperationException {
+            return switch (AlgebraFamily.this) {
+            case DEFAULT -> unpackSeq(checkResult(invokeJava(args)));
+            case BIG -> invokeBig(args);
+            case POINT -> ((PointAlgebra<?>) getResultAlgebra()).getPointValue();
+            case TERM -> TermUserAlgebra.instance.newTerm(getOperator(), args);
+            };
+        }
+
+        /**
+         * Invokes the implementation of this operation on the Java values of the given
+         * list of arguments, which are values of the big family, and converts the
+         * outcome to a value of that family.
+         * @throws IllegalArgumentException if an argument is out of the range of its
+         * Java type, or the outcome does not pass {@link #checkResult};
+         * either makes the outcome of the operation an error value
+         */
+        @AIGenerated("Claude Fable 5.2, 2026-12")
+        private Object invokeBig(List<Object> args) throws ReflectiveOperationException {
+            var op = getOperator();
+            var javaArgs = new ArrayList<>(args.size());
+            for (int i = 0; i < args.size(); i++) {
+                var algebra = getAlgebra(op.getParamSort(i));
+                var seqSort = op.getTailSeqSort();
+                if (seqSort != null && op.isWholeTail(i, args.size())
+                    && getAlgebra(seqSort).isValidValue(args.get(i))) {
+                    // the tail as a whole rather than its only element
+                    algebra = getAlgebra(seqSort);
+                }
+                javaArgs.add(algebra.toJavaValueExact(args.get(i)));
+            }
+            return getResultAlgebra().toValueFromJava(checkResult(invokeJava(javaArgs)));
+        }
+
+        /**
+         * Checks the outcome of the implementation of this operation, which is user code:
+         * it may not be {@code null}, and a user value must be a proper one
+         * (see {@link JavaUserAlgebra#checkValue(Object)}), as must every element of
+         * a sequence of user values (gh #942).
+         * @return the outcome, if it passes the check
+         * @throws IllegalArgumentException if the outcome does not pass the check,
+         * which makes the outcome of the operation an error value
+         */
+        @AIGenerated("Claude Opus 5.5, 2026-12")
+        private Object checkResult(@Nullable Object result) throws IllegalArgumentException {
+            if (result == null) {
+                throw Exceptions
+                    .illegalArg("User operation '%s' returned null", getOperator().getName());
+            }
+            if (getOperator().getResultSort() == Sort.USER) {
+                JavaUserAlgebra.DEFAULT.checkValue(result);
+            } else if (getOperator().getResultSort() == Sort.USERSEQ) {
+                // a UserSeq has no null elements, and elements of its element type;
+                // that is a user type or a user interface, which classes can implement
+                // that are no user types
+                if (!(result instanceof UserSeq<?> seq)) {
+                    throw Exceptions
+                        .illegalArg("User operation '%s' returned %s, which is not a sequence of user values",
+                                    getOperator().getName(), result);
+                }
+                for (int i = 0; i < seq.size(); i++) {
+                    JavaUserAlgebra.DEFAULT.checkValue(seq.get(i));
+                }
+            }
+            return result;
+        }
+
+        /**
+         * Converts the outcome of the implementation of this operation into a value
+         * of the default family. This is the outcome itself, except for a sequence of
+         * user values, which user code returns as a {@link UserSeq} and the default family
+         * represents as a list (see {@link UserSeqAlgebra}).
+         */
+        @AIGenerated("Claude Opus 5.5, 2026-12")
+        private Object unpackSeq(Object result) {
+            return result instanceof UserSeq<?> seq
+                ? UserSeqAlgebra.DEFAULT.toValueFromJava(seq)
+                : result;
+        }
+
+        /** Invokes the implementation of this operation on the given list of arguments,
+         * which are values of the default family.
          * For an operation of a user interface, this is the method of the interface,
          * so that the user type of the first argument determines what is executed (gh #933).
          */
-        @Override
-        protected Object invoke(List<Object> args) throws ReflectiveOperationException {
+        private Object invokeJava(List<Object> args) throws ReflectiveOperationException {
             var impl = this.impl;
             checkReceiver(args);
-            var accessor = impl.accessor();
-            if (accessor != null) {
-                return accessSeq((Method) impl.executable(), accessor, args);
-            }
             var argsArray = getOperator().hasTail()
                 ? packTail(impl.executable(), args)
                 : args.toArray();
+            packSeqs(argsArray);
             switch (impl.executable()) {
             case Method m:
                 if (Modifier.isStatic(m.getModifiers())) {
@@ -452,41 +559,11 @@ public enum AlgebraFamily implements DocumentedEnum {
         }
 
         /**
-         * Applies a generated accessor of a sequence-valued field to the
-         * accessor method of the field, whose result is the sequence to inspect.
-         * @throws IllegalArgumentException if the position is out of range,
-         * which makes the outcome of the operation an error value
-         * @see Impl#accessor()
-         */
-        @AIGenerated("Claude Fable 5.2, 2026-11")
-        private Object accessSeq(Method field, SeqAccessor accessor,
-                                 List<Object> args) throws ReflectiveOperationException {
-            if (!(field.invoke(args.get(0)) instanceof Seq<?> seq)) {
-                // user code can construct a record without a value for the field
-                throw Exceptions.illegalArg("Field '%s' has no value", field.getName());
-            }
-            switch (accessor) {
-            case AT:
-                if (!(args.get(1) instanceof Integer index)) {
-                    throw Exceptions.illegalArg("Position %s is not an integer", args.get(1));
-                }
-                if (index < 0 || index >= seq.size()) {
-                    throw Exceptions
-                        .illegalArg("Position %s is out of range for field '%s' of length %s",
-                                    index, field.getName(), seq.size());
-                }
-                return seq.value(index);
-            case SIZE:
-                return seq.size();
-            default:
-                throw Exceptions.unreachable();
-            }
-        }
-
-        /**
          * Converts the arguments of an operator with a variable argument tail
          * into the arguments of its executable, by collecting the tail arguments
          * into a single sequence of the type of the last parameter.
+         * A single tail argument that is itself a sequence of that type is the tail
+         * as a whole (see {@link Operator#getTailSeqSort()}), and is passed on as it is.
          * @throws IllegalArgumentException if there are too few arguments, or
          * the tail arguments are not of the element type of the sequence
          * @see Operator#hasTail()
@@ -503,6 +580,19 @@ public enum AlgebraFamily implements DocumentedEnum {
             var tail = args.subList(fixed, args.size());
             var parTypes = executable.getParameterTypes();
             var seqType = parTypes[parTypes.length - 1];
+            if (getOperator().getTailSeqSort() != null && tail.size() == 1) {
+                var arg = tail.get(0);
+                if (seqType.isInstance(arg)) {
+                    // no element of a tail of system values is a sequence
+                    return result;
+                }
+                if (seqType == UserSeq.class && arg instanceof List<?> list
+                    && !JavaUserAlgebra.DEFAULT.isValidValue(arg)) {
+                    // the tail as a whole: a sequence of user values is a list (gh #942)
+                    result[fixed] = toUserSeq(parTypes.length - 1, list);
+                    return result;
+                }
+            }
             try {
                 Seq<?> seq;
                 if (seqType == IntSeq.class) {
@@ -530,9 +620,7 @@ public enum AlgebraFamily implements DocumentedEnum {
                     }
                     seq = StringSeq.of(elems);
                 } else {
-                    var elemType = Operator.getTailType(executable);
-                    assert elemType != null; // the operator has a tail
-                    seq = UserSeq.copyOf(elemType, tail);
+                    seq = toUserSeq(parTypes.length - 1, tail);
                 }
                 result[fixed] = seq;
             } catch (ClassCastException exc) {
@@ -542,7 +630,60 @@ public enum AlgebraFamily implements DocumentedEnum {
             return result;
         }
 
+        /**
+         * Converts the arguments for the parameters of the executable of this operation
+         * that are sequences of user values (gh #942), other than a variable argument tail,
+         * from the lists that the default family has for them into {@link UserSeq}s
+         * of the element types of the parameters.
+         * @param argsArray the arguments of the executable, preceded by the receiving
+         * object if there is one; with a variable argument tail, the tail has been
+         * packed already (see {@link #packTail})
+         * @throws IllegalArgumentException if such an argument is not a list, or one
+         * of its elements is not of the element type of the parameter
+         */
+        @AIGenerated("Claude Opus 5.5, 2026-12")
+        private void packSeqs(Object[] argsArray) throws IllegalArgumentException {
+            var op = getOperator();
+            // the number of arguments before those of the parameters: the receiving object
+            int offset = argsArray.length - this.seqElemTypes.length;
+            if (offset < 0) {
+                throw Exceptions.illegalArg("Too few arguments for %s", op);
+            }
+            for (int j = 0; j < this.seqElemTypes.length; j++) {
+                int i = offset + j;
+                // at the position of a tail, the parameter sort is that of the elements
+                if (op.getParamSort(i) == Sort.USERSEQ) {
+                    if (!(argsArray[i] instanceof List<?> list)) {
+                        throw Exceptions
+                            .illegalArg("Argument %s of user operation '%s' is not a sequence",
+                                        argsArray[i], op.getName());
+                    }
+                    argsArray[i] = toUserSeq(j, list);
+                }
+            }
+        }
+
+        /**
+         * Returns the sequence of given user values for a given parameter of the
+         * executable of this operation, which is a {@link UserSeq}.
+         * @param index the position of the parameter in the executable, counting from 0
+         * @param elems the elements of the sequence
+         * @throws IllegalArgumentException if one of the elements is not of the element type
+         * of the parameter
+         */
+        @AIGenerated("Claude Opus 5.5, 2026-12")
+        private UserSeq<?> toUserSeq(int index, List<?> elems) throws IllegalArgumentException {
+            var elemType = this.seqElemTypes[index];
+            assert elemType != null; // the parameter is a sequence
+            return UserSeq.copyOf(elemType, elems);
+        }
+
         /** The implementation of this operation. */
         private final Impl impl;
+        /** The types of the elements of the sequence-typed parameters of the executable
+         * of the implementation, one for each parameter, {@code null} for the others
+         * (see {@link Operator#getSeqElementTypes}).
+         */
+        private final @Nullable Class<?>[] seqElemTypes;
     }
 }

@@ -28,16 +28,21 @@ import static nl.utwente.groove.util.parse.OpKind.UNARY;
 import java.util.List;
 import java.util.Set;
 
+import org.eclipse.jdt.annotation.NonNullByDefault;
+
 import nl.utwente.groove.annotation.OpSymbol;
 import nl.utwente.groove.annotation.Syntax;
 import nl.utwente.groove.annotation.ToolTipBody;
 import nl.utwente.groove.annotation.ToolTipHeader;
+import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.Exceptions;
 
 /**
  * Generic signature extension (only) containing methods for all algebraic operations.
  * This serves for a uniform representation, in particular for documentation purposes.
  * @param <MAIN> The main sort to which the signature is specialised
+ * @param <ELEM> The representation type of the elements of a value of the main sort,
+ * if that is a sequence sort (and {@link Void} otherwise)
  * @param <INT> The representation type of the int algebra
  * @param <REAL> The representation type of the real algebra
  * @param <BOOL> The representation type of the boolean algebra
@@ -45,7 +50,8 @@ import nl.utwente.groove.util.Exceptions;
  * @author Arend Rensink
  * @version $Revision$
  */
-public interface GSignature<MAIN,INT,REAL,BOOL,STRING> extends Signature {
+@NonNullByDefault
+public interface GSignature<MAIN,ELEM,INT,REAL,BOOL,STRING> extends Signature {
     /** Absolute value of a real number. */
     @Syntax("[sort:]Q%s.LPAR.expr.RPAR")
     @ToolTipHeader("Absolute value")
@@ -365,10 +371,10 @@ public interface GSignature<MAIN,INT,REAL,BOOL,STRING> extends Signature {
             .unsupportedOp("Operation %s not implemented for sort %s", "length", getSort());
     }
 
-    /** String concatenation. */
+    /** Concatenation of strings or of sequences. */
     @Syntax("[sort:]Q%s.LPAR.expr1.COMMA.expr2.RPAR")
-    @ToolTipHeader("String concatenation")
-    @ToolTipBody("Yields a string consisting of %2$s followed by %3$s.")
+    @ToolTipHeader("Concatenation")
+    @ToolTipBody("Yields the string or sequence consisting of %2$s followed by %3$s.")
     @OpSymbol(symbol = "+", kind = ADD)
     public default MAIN concat(MAIN arg0, MAIN arg1) {
         throw Exceptions
@@ -402,5 +408,71 @@ public interface GSignature<MAIN,INT,REAL,BOOL,STRING> extends Signature {
     public default INT lookup(MAIN arg0, MAIN arg1) {
         throw Exceptions
             .unsupportedOp("Operation %s not implemented for sort %s", "lookup", getSort());
+    }
+
+    /** Number of elements of a sequence. */
+    @ToolTipHeader("Sequence size")
+    @Syntax("[sort:]Q%s.LPAR.expr.RPAR")
+    @ToolTipBody("Yields the number of elements of the sequence %2$s.")
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public default INT size(MAIN arg) {
+        throw Exceptions
+            .unsupportedOp("Operation %s not implemented for sort %s", "size", getSort());
+    }
+
+    /** Element of a sequence at a given position. */
+    @ToolTipHeader("Sequence element")
+    @Syntax("[sort:]Q%s.LPAR.expr1.COMMA.expr2.RPAR")
+    @ToolTipBody("Yields the element of the sequence %2$s at position %3$s, counting from 0;"
+        + " the outcome is an error if %3$s is out of range.")
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public default ELEM at(MAIN arg0, INT arg1) {
+        throw Exceptions.unsupportedOp("Operation %s not implemented for sort %s", "at", getSort());
+    }
+
+    /** Extension of a sequence by one element. */
+    @ToolTipHeader("Sequence extension")
+    @Syntax("[sort:]Q%s.LPAR.expr1.COMMA.expr2.RPAR")
+    @ToolTipBody("Yields the sequence consisting of the sequence %2$s followed by the element %3$s.")
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public default MAIN append(MAIN arg0, ELEM arg1) {
+        throw Exceptions
+            .unsupportedOp("Operation %s not implemented for sort %s", "append", getSort());
+    }
+
+    /** Sequence of given elements. */
+    @ToolTipHeader("Sequence of elements")
+    @Syntax("[sort:]LSQUARE.elems.RSQUARE")
+    @ToolTipBody({"Yields the sequence of the values of %2$s, in the order in which they are given.",
+        "If all of them are constants, this is the constant with those elements.",
+        "Not allowed in a host graph, where a sequence consists of constants."})
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public default MAIN seqOf(List<ELEM> arg) {
+        throw Exceptions
+            .unsupportedOp("Operation %s not implemented for sort %s", "seqOf", getSort());
+    }
+
+    /** Replacement of the element of a sequence at a given position. */
+    @ToolTipHeader("Sequence element replacement")
+    @Syntax("[sort:]Q%s.LPAR.expr1.COMMA.expr2.COMMA.expr3.RPAR")
+    @ToolTipBody("Yields the sequence that equals %2$s except for having %4$s as its element"
+        + " at position %3$s, counting from 0; the outcome is an error if %3$s is out of range.")
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public default MAIN replace(MAIN arg0, INT arg1, ELEM arg2) {
+        throw Exceptions
+            .unsupportedOp("Operation %s not implemented for sort %s", "replace", getSort());
+    }
+
+    /** Elements of a sequence, one per position. */
+    @ToolTipHeader("Sequence elements")
+    @Syntax("[sort:]Q%s.LPAR.expr.RPAR")
+    @ToolTipBody({
+        "Enumerator: yields each of the elements of the sequence %2$s, once for every position,",
+        "so an element that occurs more than once is found as often as it occurs.",
+        "Use on a quantified level to range over the elements."})
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public default Set<ELEM> elems(MAIN arg) {
+        throw Exceptions
+            .unsupportedOp("Operation %s not implemented for sort %s", "elems", getSort());
     }
 }

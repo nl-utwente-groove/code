@@ -18,18 +18,18 @@ package nl.utwente.groove.test.algebra.user;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 
-import nl.utwente.groove.annotation.IntSeq;
 import nl.utwente.groove.annotation.UserType;
 import nl.utwente.groove.util.AIGenerated;
 
 /**
- * User type with two sequence-valued fields, the first of which is therefore not the last field.
+ * Erroneous user type: its simple name starts with an underscore, so it cannot be
+ * written as a declared type in a control program (gh #944).
  * @author Arend Rensink
  * @version $Revision$
  */
 @UserType
 @NonNullByDefault
 @AIGenerated("Claude Fable 5.2, 2026-11")
-public record UserTypeSeqNotLast(IntSeq first, IntSeq second) {
-    // no operations
+public record _UserTypeUnderscore(int value) {
+    // no further members
 }

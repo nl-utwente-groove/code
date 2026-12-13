@@ -11,12 +11,12 @@
         </node>
         <edge from="t" to="t">
             <attr name="label">
-                <string>test:coeffsSize(p) &lt; 3</string>
+                <string>test:size(coeffs(p)) &lt; 3</string>
             </attr>
         </edge>
         <edge from="t" to="t">
             <attr name="label">
-                <string>let:p = append(append(p, coeffsSize(p)), coeffsSize(p) + 1)</string>
+                <string>let:p = append(append(p, size(coeffs(p))), size(coeffs(p)) + 1)</string>
             </attr>
         </edge>
     </graph>

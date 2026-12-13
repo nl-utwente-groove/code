@@ -235,9 +235,29 @@ public sealed interface AspectContent
          */
         REAL(Sort.REAL),
         /**
+         * Integer sequence constant or operation, used in a typed value aspect.
+         */
+        INTSEQ(Sort.INTSEQ),
+        /**
+         * Real number sequence constant or operation, used in a typed value aspect.
+         */
+        REALSEQ(Sort.REALSEQ),
+        /**
+         * String sequence constant or operation, used in a typed value aspect.
+         */
+        STRINGSEQ(Sort.STRINGSEQ),
+        /**
+         * Boolean sequence constant or operation, used in a typed value aspect.
+         */
+        BOOLSEQ(Sort.BOOLSEQ),
+        /**
          * User-defined operation, used in a typed value aspect.
          */
         USER(Sort.USER),
+        /**
+         * Sequence of user-defined values, or an operation on one, used in a typed value aspect.
+         */
+        USERSEQ(Sort.USERSEQ),
         /**
          * Multiplicity: either a single number,
          * or of the form {@code n..m} where {@code n<m} or {@code m=*}.
@@ -649,8 +669,9 @@ public sealed interface AspectContent
                 } else {
                     // then it must be an expression
                     ExprTree exprTree = Expression.parse(text);
-                    // check if the expression has the appropriate type
-                    exprTree.toExpression(getSort());
+                    // check if the expression can have the appropriate type; the sorts
+                    // of the fields in it are only known once the graph is typed
+                    exprTree.checkSort(getSort());
                     result = new ExprContent(this, exprTree);
                 }
             }

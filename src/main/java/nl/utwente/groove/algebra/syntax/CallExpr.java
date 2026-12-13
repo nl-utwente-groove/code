@@ -134,6 +134,12 @@ public final class CallExpr extends Expression {
     }
 
     @Override
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public boolean hasUserPoint() {
+        return getArgs().stream().anyMatch(Expression::hasUserPoint);
+    }
+
+    @Override
     public boolean isUserConstant() {
         return this.op.isConstructor() && getArgs().stream().allMatch(a -> a instanceof Constant);
     }
@@ -170,7 +176,9 @@ public final class CallExpr extends Expression {
 
     @Override
     protected Line toLine(OpKind context) {
-        if (getOperator().getSymbol() == null) {
+        if (isBracket()) {
+            return toBracketLine();
+        } else if (getOperator().getSymbol() == null) {
             return toCallLine();
         } else {
             return toFixLine(context);
@@ -191,6 +199,24 @@ public final class CallExpr extends Expression {
             result.add(arg.toLine(OpKind.NONE));
         }
         result.add(Line.atom(")"));
+        return Line.composed(result);
+    }
+
+    /** Builds a display string for a bracket expression. */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private @NonNull Line toBracketLine() {
+        List<Line> result = new ArrayList<>();
+        result.add(Line.atom(Sort.SEQ_START));
+        boolean firstElem = true;
+        for (Expression elem : getArgs()) {
+            if (!firstElem) {
+                result.add(Line.atom(Sort.SEQ_SEPARATOR + " "));
+            } else {
+                firstElem = false;
+            }
+            result.add(elem.toLine(OpKind.NONE));
+        }
+        result.add(Line.atom(Sort.SEQ_END));
         return Line.composed(result);
     }
 
@@ -240,6 +266,24 @@ public final class CallExpr extends Expression {
     @Override
     protected String createParseString() {
         StringBuilder result = new StringBuilder();
+        if (isBracket()) {
+            if (isPrefixed()) {
+                result.append(getSort().getName());
+                result.append(':');
+            }
+            result.append(Sort.SEQ_START);
+            boolean firstElem = true;
+            for (Expression elem : getArgs()) {
+                if (!firstElem) {
+                    result.append(Sort.SEQ_SEPARATOR + " ");
+                } else {
+                    firstElem = false;
+                }
+                result.append(elem.toParseString());
+            }
+            result.append(Sort.SEQ_END);
+            return result.toString();
+        }
         if (isPrefixed()) {
             result.append(getOperator().getFullName());
         } else {
@@ -261,8 +305,13 @@ public final class CallExpr extends Expression {
 
     @Override
     public String toString() {
-        StringBuilder result = new StringBuilder(this.op.getFullName());
-        result.append('(');
+        boolean bracket = isBracket();
+        StringBuilder result = new StringBuilder(bracket
+            ? getSort().getName() + ":"
+            : this.op.getFullName());
+        result.append(bracket
+            ? Sort.SEQ_START
+            : "(");
         boolean firstArg = true;
         for (Expression arg : getArgs()) {
             if (!firstArg) {
@@ -272,7 +321,9 @@ public final class CallExpr extends Expression {
             }
             result.append(arg.toString());
         }
-        result.append(')');
+        result.append(bracket
+            ? Sort.SEQ_END
+            : ")");
         return result.toString();
     }
 
@@ -291,12 +342,46 @@ public final class CallExpr extends Expression {
             }
         } else {
             for (int i = 0; i < args.size(); i++) {
-                if (args.get(i).getSort() != this.op.getParamSort(i)) {
+                if (!this.op.takesSort(i, args.size(), args.get(i).getSort())) {
                     return false;
                 }
             }
         }
         return true;
+    }
+
+    /**
+     * Indicates if this is a bracket expression (gh #942): a sequence given by its elements
+     * between square brackets, at least one of which is not a constant,
+     * as in {@code [x, y + 1]}.
+     * Such an expression is a call of the bracket operator of its sequence sort,
+     * with the elements as arguments (see {@link Operator#isBracket()}).
+     * @see #newSeq(boolean, Sort, List)
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public boolean isBracket() {
+        return getOperator().isBracket();
+    }
+
+    /**
+     * Returns the expression for a sequence that is given by its elements (gh #942).
+     * If all elements are valid constants, this is the sequence constant; otherwise it is the
+     * bracket expression of the elements, which is the call of the bracket operator
+     * of the sequence sort on the elements.
+     * @param prefixed indicates if the expression was explicitly typed by a sort prefix
+     * @param seqSort the sort of the sequence
+     * @param elems the elements, which are of the element sort of {@code seqSort}
+     * @see #isBracket()
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public static Expression newSeq(boolean prefixed, Sort seqSort, List<Expression> elems) {
+        assert seqSort.isSequence();
+        if (elems.stream().allMatch(e -> e instanceof Constant c && !c.isError())) {
+            return Constant.instance(seqSort, elems.stream().map(e -> (Constant) e).toList());
+        }
+        var bracket = seqSort.getOperator(Operator.BRACKET_NAME);
+        assert bracket != null; // every sequence sort has this operator
+        return new CallExpr(prefixed, bracket, elems);
     }
 
     private final Operator op;

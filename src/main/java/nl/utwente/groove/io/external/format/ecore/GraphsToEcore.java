@@ -614,6 +614,12 @@ public class GraphsToEcore {
                     .add("Feature '%s.%s' has no type", ownerLabel, descriptor.name());
                 return null;
             }
+            if (sort.isSequence()) {
+                this.errors
+                    .add("Feature '%s.%s' of sort %s cannot be exported: Ecore has no sequence attribute type",
+                         ownerLabel, descriptor.name(), sort);
+                return null;
+            }
             if (sort == Sort.USER) {
                 // user values are Java objects without a textual form, and the
                 // type graph does not name their class
@@ -945,6 +951,7 @@ public class GraphsToEcore {
         case BOOL -> constant.getBoolRepr().toString();
         case INT -> constant.getIntRepr().toString();
         case REAL -> constant.getRealRepr().toPlainString();
+        case INTSEQ, REALSEQ, STRINGSEQ, BOOLSEQ -> constant.getSymbol();
         default -> constant.getStringRepr();
         };
         try {

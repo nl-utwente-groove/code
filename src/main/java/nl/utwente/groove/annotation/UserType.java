@@ -25,21 +25,22 @@ import java.lang.annotation.Target;
 /**
  * Annotation for records that serve as user types.
  * The record thus annotated should be public, and its components should be of type
- * int, double, boolean or String. The record gives rise to a constructor operation
+ * int, double, boolean or String, or a sequence of values of one of those types:
+ * an {@link IntSeq}, {@link RealSeq}, {@link BoolSeq} or {@link StringSeq}.
+ * The record gives rise to a constructor operation
  * named after the record, and for each component an accessor operation named after
  * the component.
  * <p>
- * The last component may instead be a sequence of values of one of those types:
- * an {@link IntSeq}, {@link RealSeq}, {@link BoolSeq} or {@link StringSeq}. For
- * such a component {@code c},
+ * For a sequence-valued component {@code c},
  * <ul>
- * <li> the constructor operation takes the elements of the sequence as trailing
- * arguments, any number of them, and a constant of the type is written likewise;
- * <li> in place of the accessor there are two operations: {@code cAt}, which takes
- * a value of the user type and a position (counting from 0) and yields the element
- * at that position, or an error value if there is none; and {@code cSize}, which
- * yields the number of elements;
- * <li> the name {@code c} itself is reserved: no user operation may have it.
+ * <li> if it is the last component, the constructor operation takes the elements
+ * of the sequence as trailing arguments, any number of them, or the sequence itself
+ * as the one argument in that position; a constant of the type is written and
+ * printed with the elements as trailing arguments;
+ * <li> if it is not the last component, the constructor operation takes the sequence
+ * as one argument;
+ * <li> the accessor {@code c} yields the sequence, whose elements are reached through
+ * the operators of the sequence sort, as in {@code at(c(v), i)} and {@code size(c(v))}.
  * </ul>
  * Methods of the record annotated with {@link UserOperation} are operations as well.
  * <p>

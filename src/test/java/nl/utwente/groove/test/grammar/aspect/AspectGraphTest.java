@@ -31,6 +31,7 @@ import java.util.stream.Collectors;
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.junit.jupiter.api.Test;
 
+import nl.utwente.groove.algebra.Sort;
 import nl.utwente.groove.grammar.aspect.AspectGraph;
 import nl.utwente.groove.grammar.aspect.AspectKind;
 import nl.utwente.groove.grammar.aspect.AspectNode;
@@ -96,6 +97,109 @@ public class AspectGraphTest {
         assertEquals(0, empty.nodeCount());
         assertEquals(GraphRole.RULE, empty.getRole());
         assertEquals(QualName.name("e"), empty.getQualName());
+    }
+
+    /** The {@code intseq:} prefix declares a constant in a host graph, a variable or
+     * expression node in a rule and an attribute field in a type graph (gh #942). */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    @Test
+    public void testIntSeqAspect() throws FormatException {
+        PlainGraph host = plain("host", GraphRole.HOST);
+        PlainNode h0 = host.addNode();
+        PlainNode h1 = host.addNode();
+        host.addEdge(h1, "intseq:[1, 2, -3]", h1);
+        host.addEdge(h0, "xs", h1);
+        AspectGraph hostGraph = aspect(host);
+        assertFalse(hostGraph.hasErrors(), hostGraph.getErrors().toString());
+        AspectNode value = hostGraph
+            .nodeSet()
+            .stream()
+            .filter(AspectNode::hasValue)
+            .findAny()
+            .orElseThrow();
+        assertEquals(Sort.INTSEQ, value.getSort());
+        assertEquals(Sort.INTSEQ.createConstant("[1, 2, -3]"), value.getValue());
+        assertEquals(List.of("intseq:[1, 2, -3]", "xs"), plainLabels(hostGraph));
+
+        PlainGraph rule = plain("rule", GraphRole.RULE);
+        for (String label : List.of("intseq:", "intseq:[]", "intseq:[1] + [2]")) {
+            PlainNode node = rule.addNode();
+            rule.addEdge(node, label, node);
+        }
+        AspectGraph ruleGraph = aspect(rule);
+        assertFalse(ruleGraph.hasErrors(), ruleGraph.getErrors().toString());
+        for (var node : ruleGraph.nodeSet()) {
+            assertEquals(Sort.INTSEQ, node.getSort());
+        }
+
+        PlainGraph type = plain("type", GraphRole.TYPE);
+        PlainNode t0 = type.addNode();
+        type.addEdge(t0, "type:T", t0);
+        type.addEdge(t0, "intseq:xs", t0);
+        AspectGraph typeGraph = aspect(type);
+        assertFalse(typeGraph.hasErrors(), typeGraph.getErrors().toString());
+
+        PlainGraph wrong = plain("wrong", GraphRole.HOST);
+        PlainNode w0 = wrong.addNode();
+        wrong.addEdge(w0, "intseq:[1, \"a\"]", w0);
+        assertTrue(aspect(wrong).hasErrors());
+    }
+
+    /** The prefixes {@code realseq:}, {@code stringseq:} and {@code boolseq:} work as
+     * {@code intseq:} does (gh #942). */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    @Test
+    public void testOtherSeqAspects() throws FormatException {
+        // per sort: the sort, a constant, a constant of another sequence sort
+        record Case(Sort sort, String constant, String wrong) {
+            // no body
+        }
+        for (var c : List
+            .of(new Case(Sort.REALSEQ, "[1.5, -2.0]", "[1]"),
+                new Case(Sort.STRINGSEQ, "[\"a\", \"b\"]", "[true]"),
+                new Case(Sort.BOOLSEQ, "[true, false]", "[\"a\"]"))) {
+            String prefix = c.sort().getName() + ":";
+            PlainGraph host = plain("host", GraphRole.HOST);
+            PlainNode h0 = host.addNode();
+            PlainNode h1 = host.addNode();
+            host.addEdge(h1, prefix + c.constant(), h1);
+            host.addEdge(h0, "xs", h1);
+            AspectGraph hostGraph = aspect(host);
+            assertFalse(hostGraph.hasErrors(), hostGraph.getErrors().toString());
+            AspectNode value = hostGraph
+                .nodeSet()
+                .stream()
+                .filter(AspectNode::hasValue)
+                .findAny()
+                .orElseThrow();
+            assertEquals(c.sort(), value.getSort());
+            assertEquals(c.sort().createConstant(c.constant()), value.getValue());
+            assertEquals(List.of(prefix + c.constant(), "xs"), plainLabels(hostGraph));
+
+            PlainGraph rule = plain("rule", GraphRole.RULE);
+            for (String label : List
+                .of(prefix, prefix + "[]", prefix + c.constant() + " + " + c.constant())) {
+                PlainNode node = rule.addNode();
+                rule.addEdge(node, label, node);
+            }
+            AspectGraph ruleGraph = aspect(rule);
+            assertFalse(ruleGraph.hasErrors(), ruleGraph.getErrors().toString());
+            for (var node : ruleGraph.nodeSet()) {
+                assertEquals(c.sort(), node.getSort());
+            }
+
+            PlainGraph type = plain("type", GraphRole.TYPE);
+            PlainNode t0 = type.addNode();
+            type.addEdge(t0, "type:T", t0);
+            type.addEdge(t0, prefix + "xs", t0);
+            AspectGraph typeGraph = aspect(type);
+            assertFalse(typeGraph.hasErrors(), typeGraph.getErrors().toString());
+
+            PlainGraph wrong = plain("wrong", GraphRole.HOST);
+            PlainNode w0 = wrong.addNode();
+            wrong.addEdge(w0, prefix + c.wrong(), w0);
+            assertTrue(aspect(wrong).hasErrors(), prefix + c.wrong());
+        }
     }
 
     /** Renaming and setting the name both update the qualified name. */

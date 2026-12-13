@@ -20,7 +20,11 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.List;
 
+import org.eclipse.jdt.annotation.NonNullByDefault;
+
 import nl.utwente.groove.algebra.syntax.Expression;
+import nl.utwente.groove.util.AIGenerated;
+import nl.utwente.groove.util.Exceptions;
 
 /**
  * Double algebra based on reals of arbitrary precision.
@@ -28,6 +32,7 @@ import nl.utwente.groove.algebra.syntax.Expression;
  * @author Arend Rensink
  * @version $Revision$
  */
+@NonNullByDefault
 public final class BigRealAlgebra extends RealAlgebra<BigInteger,BigDecimal,Boolean,String> {
     /** Private constructor for the singleton instance. */
     private BigRealAlgebra() {
@@ -164,6 +169,15 @@ public final class BigRealAlgebra extends RealAlgebra<BigInteger,BigDecimal,Bool
             assert value instanceof ErrorValue;
             return value;
         }
+    }
+
+    @Override
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public Object toJavaValueExact(Object value) throws IllegalArgumentException {
+        if (value instanceof BigDecimal bigReal && Double.isInfinite(bigReal.doubleValue())) {
+            throw Exceptions.illegalArg("Real %s is out of the range of a Java double", bigReal);
+        }
+        return toJavaValue(value);
     }
 
     @Override

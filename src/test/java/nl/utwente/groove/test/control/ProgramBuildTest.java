@@ -44,6 +44,7 @@ import nl.utwente.groove.grammar.Callable;
 import nl.utwente.groove.grammar.Grammar;
 import nl.utwente.groove.grammar.Rule;
 import nl.utwente.groove.io.Groove;
+import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.QualName;
 import nl.utwente.groove.util.parse.FormatErrorSet;
 import nl.utwente.groove.util.parse.FormatException;
@@ -114,6 +115,132 @@ public class ProgramBuildTest {
         build("funpars", "function f(int x) { iInt(x); } f(1);");
         buildWrong("funpars", "function f(int x) { iInt(x); } f(1.0);");
         buildWrong("funpars", "function f(int x) { iInt(x); } node y; oNode(out y); f(y);");
+    }
+
+    /** Tests integer sequence parameters and sequence literals as arguments (gh #942). */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    @Test
+    public void testIntSeqArgs() {
+        build("seqpars", "function f(intseq x) { a; } f([1, 2, -3]);");
+        build("seqpars", "function f(intseq x) { a; } function g(intseq y) { f(y); } g([4]);");
+        buildWrong("seqpars", "function f(intseq x) { a; } f(1);");
+        buildWrong("seqpars", "function f(int x) { iInt(x); } f([1]);");
+        buildWrong("seqpars", "function f(intseq x) { a; } f([1.0]);");
+    }
+
+    /** Tests real, string and boolean sequence parameters and literals as arguments (gh #942). */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    @Test
+    public void testOtherSeqArgs() {
+        build("seqpars", "function f(realseq x) { a; } f([1.5, -2.0]);");
+        build("seqpars", "function f(stringseq x) { a; } f([\"a\", \"b\"]);");
+        build("seqpars", "function f(boolseq x) { a; } f([true, false]);");
+        build("seqpars",
+            "function f(realseq x) { a; } function g(realseq y) { f(y); } g([4.0]);");
+        build("seqpars",
+            "function f(stringseq x) { a; } function g(stringseq y) { f(y); } g([\"c\"]);");
+        build("seqpars",
+            "function f(boolseq x) { a; } function g(boolseq y) { f(y); } g([true]);");
+        // wrong element sorts
+        buildWrong("seqpars", "function f(realseq x) { a; } f([1]);");
+        buildWrong("seqpars", "function f(stringseq x) { a; } f([1.0]);");
+        buildWrong("seqpars", "function f(boolseq x) { a; } f([\"true\"]);");
+        buildWrong("seqpars", "function f(intseq x) { a; } f([true]);");
+        // mixed elements
+        buildWrong("seqpars", "function f(realseq x) { a; } f([1.0, 2]);");
+        buildWrong("seqpars", "function f(stringseq x) { a; } f([\"a\", true]);");
+        // a sequence variable of the wrong sort
+        buildWrong("seqpars",
+            "function f(realseq x) { a; } function g(intseq y) { f(y); } g([4]);");
+        buildWrong("seqpars",
+            "function f(boolseq x) { a; } function g(stringseq y) { f(y); } g([\"c\"]);");
+        // a scalar where a sequence is expected, and the other way around
+        buildWrong("seqpars", "function f(stringseq x) { a; } f(\"a\");");
+        buildWrong("seqpars", "function f(bool x) { a; } f([true]);");
+    }
+
+    /**
+     * Tests bracket expressions as input arguments: sequences given by their elements,
+     * which may be variables and operator invocations (gh #942).
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    @Test
+    public void testBracketArgs() {
+        String f = "function f(intseq x) { a; } ";
+        build("seqpars", f + "function g(int y) { f([y, 1]); } g(4);");
+        build("seqpars", f + "function g(int y) { f([y]); f([y, y + 1, -y]); } g(4);");
+        build("seqpars", f + "f([1 + 1, 2]);");
+        build("seqpars",
+              f + "function g(int y, intseq z) { f([y, size(z), at(z, 0)]); } g(4, [1]);");
+        build("seqpars", f + "function g(int y) { f(intseq:[y, 1]); f(intseq : [ y ]); } g(4);");
+        // as a part of an argument
+        build("seqpars", f + "function g(int y) { f(append([y], 1)); f([y] + [1, 2]); } g(4);");
+        build("seqpars", f + "function g(int y) { f([size([y, 1]), 2]); } g(4);");
+        build("seqpars",
+              "function f(int x) { iInt(x); } function g(int y) { f(at([y, 1], 0)); } g(4);");
+        // of the other sorts
+        build("seqpars",
+              "function f(realseq x) { a; } function g(real y) { f([y, 1.5]); } g(4.0);");
+        build("seqpars", "function f(stringseq x) { a; } "
+            + "function g(string y) { f([y, y + \"a\"]); } g(\"c\");");
+        build("seqpars", "function f(boolseq x) { a; } "
+            + "function g(bool y, int z) { f([y, z > 1]); } g(true, 2);");
+        // elements of different sorts, or of another sort than the parameter
+        buildWrong("seqpars", f + "function g(int y, real z) { f([y, z]); } g(4, 1.0);");
+        buildWrong("seqpars", f + "function g(int y) { f([y, 1.0]); } g(4);");
+        buildWrong("seqpars", f + "function g(real y) { f([y]); } g(4.0);");
+        buildWrong("seqpars", f + "function g(int y) { f(realseq:[y]); } g(4);");
+        buildWrong("seqpars", f + "function g(intseq y) { f([y]); } g([4]);");
+        buildWrong("seqpars",
+                   "function f(int x) { iInt(x); } function g(int y) { f([y]); } g(4);");
+        // an element that is no value: an unknown or uninitialised variable, a node
+        buildWrong("seqpars", f + "f([y]);");
+        buildWrong("seqpars", f + "int y; f([y, 1]);");
+        buildWrong("seqpars", f + "function g(node y) { f([y]); }");
+        // the syntax is that of the constants
+        buildWrong("seqpars", f + "function g(int y) { f([y, ]); } g(4);");
+        buildWrong("seqpars", f + "function g(int y) { f([y 1]); } g(4);");
+    }
+
+    /**
+     * Tests sort prefixes on input arguments, which the empty sequence needs
+     * as an argument on its own (gh #942).
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    @Test
+    public void testSortPrefixArgs() {
+        // the empty sequence as an argument has no sort of its own
+        buildWrong("seqpars", "function f(intseq x) { a; } f([ ]);");
+        build("seqpars", "function f(intseq x) { a; } f(intseq:[]);");
+        build("seqpars", "function f(intseq x) { a; } f(intseq : [ ]);");
+        build("seqpars", "function f(realseq x) { a; } f(realseq:[]);");
+        build("seqpars", "function f(stringseq x) { a; } f(stringseq:[]);");
+        build("seqpars", "function f(boolseq x) { a; } f(boolseq:[]);");
+        buildWrong("seqpars", "function f(intseq x) { a; } f(realseq:[]);");
+        buildWrong("seqpars", "function f(intseq x) { a; } f(int:[]);");
+        buildWrong("seqpars", "function f(intseq x) { a; } f(intseq:intseq:[]);");
+        // inside an argument it is typed by its context, or by a prefix
+        build("seqpars", "function f(intseq x) { a; } f(append([], 1));");
+        build("seqpars", "function f(intseq x) { a; } f([] + [1]);");
+        build("seqpars", "function f(intseq x) { a; } f(intseq:[] + [1]);");
+        build("seqpars", "function f(intseq x) { a; } f(concat(intseq:[], []));");
+        build("seqpars", "function f(int x) { iInt(x); } f(size(stringseq:[]));");
+        buildWrong("seqpars", "function f(intseq x) { a; } f(concat([], []));");
+        buildWrong("seqpars", "function f(int x) { iInt(x); } f(size([]));");
+        buildWrong("seqpars", "function f(intseq x) { a; } f(append(realseq:[], 1));");
+        // a prefix goes on any input argument
+        build("seqpars", "function f(int x) { iInt(x); } f(int:1);");
+        build("seqpars", "function f(int x) { iInt(x); } f(int:(1 + 2) + int:3);");
+        build("seqpars", "function f(intseq x) { a; } f(intseq:append([1], 2));");
+        build("seqpars",
+            "function f(intseq x) { a; } function g(intseq y) { f(intseq:y); } g([4]);");
+        buildWrong("seqpars", "function f(int x) { iInt(x); } f(real:1);");
+        buildWrong("seqpars",
+            "function f(intseq x) { a; } function g(intseq y) { f(realseq:y); } g([4]);");
+        // an uninitialised variable is found under a prefix as well
+        buildWrong("seqpars", "function f(int x) { iInt(x); } int y; f(int:y);");
+        // a cast is not a prefix
+        build("seqpars", "function f(real x) { a; } f((real) 1);");
     }
 
     @Test

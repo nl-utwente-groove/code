@@ -636,20 +636,15 @@ public enum GrammarKey implements Properties.Key, GrammarChecker {
         public static ActionPolicyChecker instance = new ActionPolicyChecker();
     }
 
-    /** Checks whether the user-defined operations conflict with the algebra family. */
+    /** Checks whether the user-defined operations can be loaded and are well-formed.
+     * They can be used with every algebra family. */
     private static class UserOperationsChecker implements GrammarChecker {
         @Override
         public FormatErrorSet apply(GrammarModel grammar, Entry value) {
             FormatErrorSet result = new FormatErrorSet();
-            var family = grammar.getProperties().getAlgebraFamily();
             var classNames = value.value(ValueType.QUAL_NAME_LIST);
             if (!classNames.isEmpty()) {
                 result.addAll(UserSignature.checkUserClass(classNames).getErrors());
-                if (family != AlgebraFamily.DEFAULT) {
-                    result
-                        .add("User-defined operations cannot be used with '%s' algebra family",
-                             family.getName());
-                }
             }
             return result;
         }

@@ -133,7 +133,7 @@ public class Version {
      * @return the latest grammar version.
      */
     public static String getCurrentGrammarVersion() {
-        return GRAMMAR_VERSION_3_12;
+        return GRAMMAR_VERSION_3_13;
     }
 
     /**
@@ -392,4 +392,32 @@ public class Version {
      * </ul>
      */
     public static final String GRAMMAR_VERSION_3_12 = "3.12";
+    /**
+     * This is the grammar version introduced with Groove version 8.1.0.
+     * <ul>
+     * <li> A value of sort {@code user} can be given a declared user type (gh #944):
+     * the simple name of a user type or user interface, which is checked against
+     * the user operations applied to the value and against what the value is
+     * known to be. On a rule node this is written {@code user=Name:} in place
+     * of {@code user:}, and for an attribute in a type graph {@code user=Name:field}
+     * in place of {@code user:field}; the values of a declared attribute are of
+     * the declared type in every state.
+     * Grammars from before this version declare nothing and behave as they did.
+     * Older Groove versions reject the new labels as a {@code user} prefix
+     * that is not followed by a colon.
+     * <li> There are five sequence sorts (gh #942): {@code intseq}, {@code realseq},
+     * {@code stringseq} and {@code boolseq} for sequences of system values and
+     * {@code userseq} for sequences of user values, each with a prefix of that name
+     * for nodes, attributes and operators, constants of the form {@code [1, 2, 3]}
+     * and a type of that name in control programs. The elements of a {@code userseq}
+     * can be given a declared user type, written {@code userseq=Name:} in a graph and
+     * {@code userseq<Name>} in a control program.
+     * Older Groove versions do not know the prefixes.
+     * <li> The operations {@code cAt} and {@code cSize} that used to be generated
+     * for a sequence-valued field {@code c} of a user type or user interface are
+     * gone. A grammar from before this version that calls them has to be changed
+     * by hand: {@code at(c(v), i)} and {@code size(c(v))} take their place.
+     * </ul>
+     */
+    public static final String GRAMMAR_VERSION_3_13 = "3.13";
 }

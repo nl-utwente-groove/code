@@ -41,6 +41,12 @@ public class Keywords {
      */
     @Reserved
     public static final String BOOL = "bool";
+    /** The type of sequences of booleans.
+     * @see Sort#BOOLSEQ
+     * @see AspectKind#BOOLSEQ
+     */
+    @Reserved
+    public static final String BOOLSEQ = "boolseq";
     /**
      * Boolean value for "false"
      * @see Sort#BOOL
@@ -57,26 +63,56 @@ public class Keywords {
      */
     @Reserved
     public static final String INT = "int";
+    /** The type of sequences of integers.
+     * @see Sort#INTSEQ
+     * @see AspectKind#INTSEQ
+     */
+    @Reserved
+    public static final String INTSEQ = "intseq";
 
     /** Error value denotation of {@link Sort#BOOL}. */
     @Reserved
     public static final String NAB = "NaB";
 
+    /** Error value denotation of {@link Sort#BOOLSEQ}. */
+    @Reserved
+    public static final String NABS = "NaBS";
+
     /** Error value denotation of {@link Sort#INT}. */
     @Reserved
     public static final String NAI = "NaI";
+
+    /** Error value denotation of {@link Sort#INTSEQ}. */
+    @Reserved
+    public static final String NAIS = "NaIS";
 
     /** Error value denotation of {@link Sort#REAL}. */
     @Reserved
     public static final String NAR = "NaR";
 
+    /** Error value denotation of {@link Sort#REALSEQ}. */
+    @Reserved
+    public static final String NARS = "NaRS";
+
     /** Error value denotation of {@link Sort#STRING}. */
     @Reserved
     public static final String NAS = "NaS";
 
+    /** Error value denotation of {@link Sort#STRINGSEQ}. */
+    @Reserved
+    public static final String NASS = "NaSS";
+
     /** Error value denotation of {@link Sort#USER}. */
     @Reserved
     public static final String NAU = "NaU";
+
+    /** Error value denotation of {@link Sort#USERSEQ}. */
+    @Reserved
+    public static final String NAUS = "NaUS";
+
+    /** Denotation of the single {@link Sort#USER} value of the point algebra family. */
+    @Reserved
+    public static final String ANYU = "AnyU";
 
     /**
      * The parameter prefix.
@@ -104,6 +140,12 @@ public class Keywords {
      */
     @Reserved
     public static final String REAL = "real";
+    /** The type of sequences of reals.
+     * @see Sort#REALSEQ
+     * @see AspectKind#REALSEQ
+     */
+    @Reserved
+    public static final String REALSEQ = "realseq";
     /**
      * The self keyword in attribute expressions.
      * @see ContentKind#NODE_NAME
@@ -116,6 +158,12 @@ public class Keywords {
      */
     @Reserved
     public static final String STRING = "string";
+    /** The type of sequences of strings.
+     * @see Sort#STRINGSEQ
+     * @see AspectKind#STRINGSEQ
+     */
+    @Reserved
+    public static final String STRINGSEQ = "stringseq";
     /**
      * Boolean value for "true"
      * @see Sort#BOOL
@@ -128,6 +176,12 @@ public class Keywords {
      */
     @Reserved
     public static final String USER = "user";
+    /** The type of sequences of user-defined values.
+     * @see Sort#USERSEQ
+     * @see AspectKind#USERSEQ
+     */
+    @Reserved
+    public static final String USERSEQ = "userseq";
 
     /** Tests whether a given (identifier) string is a reserved keyword. */
     public static boolean isReserved(String id) {

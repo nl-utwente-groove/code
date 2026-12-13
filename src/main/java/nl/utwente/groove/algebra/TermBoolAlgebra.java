@@ -18,6 +18,8 @@ package nl.utwente.groove.algebra;
 
 import java.util.List;
 
+import org.eclipse.jdt.annotation.NonNullByDefault;
+
 import nl.utwente.groove.algebra.syntax.Expression;
 
 /**
@@ -25,6 +27,7 @@ import nl.utwente.groove.algebra.syntax.Expression;
  * @author Arend Rensink
  * @version $Revision$
  */
+@NonNullByDefault
 public final class TermBoolAlgebra extends BoolAlgebra<Expression> {
     /** Private constructor for the singleton instance. */
     private TermBoolAlgebra() {

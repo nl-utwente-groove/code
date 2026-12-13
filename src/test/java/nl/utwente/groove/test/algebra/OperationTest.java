@@ -33,6 +33,10 @@ import nl.utwente.groove.algebra.Operation;
 import nl.utwente.groove.algebra.Operator;
 import nl.utwente.groove.algebra.Sort;
 import nl.utwente.groove.algebra.syntax.Expression;
+import nl.utwente.groove.annotation.BoolSeq;
+import nl.utwente.groove.annotation.IntSeq;
+import nl.utwente.groove.annotation.RealSeq;
+import nl.utwente.groove.annotation.StringSeq;
 import nl.utwente.groove.util.AIGenerated;
 
 /**
@@ -88,11 +92,11 @@ public class OperationTest {
         }
     }
 
-    /** Tests if an operator involves the user-defined sort, which has no
-     * algebra outside the DEFAULT family. */
+    /** Tests if an operator involves the user-defined sort or the sequences of its values,
+     * which have no sample values without user classes. */
     private boolean involvesUserSort(Operator op) {
-        return op.getDeclaringSort() == Sort.USER || op.getResultSort() == Sort.USER
-            || op.getParamSorts().contains(Sort.USER);
+        return !op.getDeclaringSort().isSystem() || !op.getResultSort().isSystem()
+            || op.getParamSorts().stream().anyMatch(s -> !s.isSystem());
     }
 
     /** Builds a sample argument list for an operator in a given family. */
@@ -117,6 +121,10 @@ public class OperationTest {
         case INT -> 2;
         case REAL -> 1.5;
         case STRING -> "1";
+        case INTSEQ -> IntSeq.of(1, 2, 3);
+        case REALSEQ -> RealSeq.of(1.5, -2.0, 3.0);
+        case STRINGSEQ -> StringSeq.of("a", "b", "c");
+        case BOOLSEQ -> BoolSeq.of(true, false, true);
         default -> throw new IllegalStateException("unexpected sort " + sort);
         };
         return family.getAlgebra(sort).toValueFromJava(javaValue);

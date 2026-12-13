@@ -21,15 +21,19 @@ import java.math.BigInteger;
 import java.util.List;
 import java.util.Set;
 
+import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
 
 import nl.utwente.groove.algebra.syntax.Expression;
+import nl.utwente.groove.util.AIGenerated;
+import nl.utwente.groove.util.Exceptions;
 
 /**
  * Integer algebra based on the java type {@link Integer}.
  * @author Arend Rensink
  * @version $Revision$
  */
+@NonNullByDefault
 public final class BigIntAlgebra extends IntAlgebra<BigInteger,BigDecimal,Boolean,String> {
     /** Private constructor for the singleton instance. */
     private BigIntAlgebra() {
@@ -192,6 +196,15 @@ public final class BigIntAlgebra extends IntAlgebra<BigInteger,BigDecimal,Boolea
             assert value instanceof ErrorValue;
             return value;
         }
+    }
+
+    @Override
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public Object toJavaValueExact(Object value) throws IllegalArgumentException {
+        if (value instanceof BigInteger bigInt && bigInt.bitLength() >= Integer.SIZE) {
+            throw Exceptions.illegalArg("Integer %s is out of the range of a Java int", bigInt);
+        }
+        return toJavaValue(value);
     }
 
     @Override

@@ -445,7 +445,12 @@ public enum Look {
         aspectLookMap.put(AspectKind.INT, DATA);
         aspectLookMap.put(AspectKind.STRING, DATA);
         aspectLookMap.put(AspectKind.REAL, DATA);
+        aspectLookMap.put(AspectKind.INTSEQ, DATA);
+        aspectLookMap.put(AspectKind.REALSEQ, DATA);
+        aspectLookMap.put(AspectKind.STRINGSEQ, DATA);
+        aspectLookMap.put(AspectKind.BOOLSEQ, DATA);
         aspectLookMap.put(AspectKind.USER, DATA);
+        aspectLookMap.put(AspectKind.USERSEQ, DATA);
         aspectLookMap.put(AspectKind.PRODUCT, PRODUCT);
     }
 }

@@ -32,6 +32,9 @@ import org.antlr.runtime.CommonToken;
 import org.antlr.runtime.Token;
 import org.antlr.runtime.tree.CommonTree;
 
+import nl.utwente.groove.algebra.Constant;
+import nl.utwente.groove.algebra.UserSignature;
+import nl.utwente.groove.algebra.UserSignature.TypeSet;
 import nl.utwente.groove.algebra.syntax.Expression;
 import nl.utwente.groove.control.Call;
 import nl.utwente.groove.control.CtrlArg;
@@ -46,6 +49,7 @@ import nl.utwente.groove.grammar.Signature;
 import nl.utwente.groove.grammar.UnitPar;
 import nl.utwente.groove.grammar.UnitPar.Direction;
 import nl.utwente.groove.grammar.aspect.AspectKind;
+import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.ModuleName;
 import nl.utwente.groove.util.QualName;
 import nl.utwente.groove.util.Strings;
@@ -324,7 +328,7 @@ public class CtrlHelper {
                     .getText();
                 result
                     .add(UnitPar
-                        .par(procName, name, type, out
+                        .par(procName, name, type, typeTree.getUserType(), out
                             ? Direction.OUT
                             : Direction.IN));
             }
@@ -383,7 +387,8 @@ public class CtrlHelper {
         boolean result = true;
         String name = nameTree.getText();
         CtrlType type = typeTree.getCtrlType();
-        if (!this.symbolTable.declareSymbol(name, type, out != null)) {
+        checkUserType(typeTree);
+        if (!this.symbolTable.declareSymbol(name, type, typeTree.getUserType(), out != null)) {
             emitErrorMessage(nameTree, "Duplicate local variable name %s", name);
             result = false;
         } else if (out == null) {
@@ -399,13 +404,110 @@ public class CtrlHelper {
         boolean result = true;
         String name = nameTree.getText();
         CtrlType type = typeTree.getCtrlType();
-        if (!this.symbolTable.declareSymbol(name, type)) {
+        checkUserType(typeTree);
+        if (!this.symbolTable.declareSymbol(name, type, typeTree.getUserType(), false)) {
             emitErrorMessage(nameTree, "Duplicate local variable name %s", name);
             result = false;
         } else {
             nameTree.setCtrlVar(new CtrlVar(this.procName, name, type));
         }
         return result;
+    }
+
+    /** Tests that the declared user type of a type tree, if it has one, is the name
+     * of a loaded user type or user interface (gh #944).
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-11")
+    private void checkUserType(CtrlTree typeTree) {
+        String userType = typeTree.getUserType();
+        if (userType != null && UserSignature.getDeclaredSet(userType) == null) {
+            emitErrorMessage(typeTree, "Unknown user type '%s'", userType);
+        }
+    }
+
+    /**
+     * Tests if a formal parameter can take a given argument: if the two are compatible in
+     * type and direction (see {@link UnitPar#compatibleWith}), and if the declared user types
+     * allow the value to be passed (gh #944). The latter follows the direction of the flow:
+     * what is known of an input argument has to lie within the user types of the parameter,
+     * and the user types of the parameter within those of the variable that takes its output.
+     * A parameter or variable without declared user type stands for all user types;
+     * a declared type of an unknown name, which is reported where it is declared,
+     * and a wildcard argument are not tested.
+     * For a sequence of user values, the same holds of the user types of its elements
+     * (gh #942).
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-11")
+    private boolean fits(UnitPar par, CtrlArg arg) {
+        if (!par.compatibleWith(arg)) {
+            return false;
+        }
+        if (par.getType() != CtrlType.USER && par.getType() != CtrlType.USERSEQ
+            || arg.dontCare()) {
+            return true;
+        }
+        TypeSet parSet = getTypeSet(par.getUserType());
+        TypeSet argSet = getTypeSet(arg);
+        if (parSet == null || argSet == null) {
+            return true;
+        }
+        return arg.inOnly()
+            ? parSet.includes(argSet)
+            : argSet.includes(parSet);
+    }
+
+    /** Returns the user types that a declared user type stands for.
+     * @param userType the declared user type, or {@code null} if there is none
+     * @return the user types, which are all user types if none is declared,
+     * or {@code null} if {@code userType} is not the name of a loaded user type
+     * or user interface
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-11")
+    private TypeSet getTypeSet(String userType) {
+        return userType == null
+            ? TypeSet.all()
+            : UserSignature.getDeclaredSet(userType);
+    }
+
+    /**
+     * Returns the user types that the value of a user-sorted argument is known to have:
+     * those of the declared user type of a variable, and for an expression those that
+     * follow from its constants, its operations and the declared user types of its variables.
+     * @return the user types, or {@code null} if the argument is a wildcard or
+     * a variable with a declared user type of an unknown name
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-11")
+    private TypeSet getTypeSet(CtrlArg arg) {
+        if (arg instanceof CtrlArg.Var v) {
+            return getTypeSet(this.symbolTable.getUserType(v.var().name()));
+        } else if (arg instanceof CtrlArg.Expr e) {
+            return UserSignature.getTypeSet(e.expr(), this.symbolTable.getSortMap());
+        } else {
+            return null;
+        }
+    }
+
+    /**
+     * Returns the type of an argument as it is shown in an error message: the control type,
+     * followed for a user-sorted argument by what is known of its user types
+     * (see {@link #getTypeSet(CtrlArg)}) unless they can be any, as in {@code user<Stack>}.
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-11")
+    private String getTypeName(CtrlArg arg) {
+        CtrlType type = arg.getType();
+        if (type != CtrlType.USER && type != CtrlType.USERSEQ) {
+            return "" + type;
+        }
+        String userType = null;
+        if (arg instanceof CtrlArg.Var v) {
+            userType = this.symbolTable.getUserType(v.var().name());
+        } else {
+            TypeSet set = getTypeSet(arg);
+            if (set != null && !set.equals(TypeSet.all())) {
+                userType = set.getName();
+            }
+        }
+        return UnitPar.toTypeName(type, userType);
     }
 
     /** Tests whether a package declaration is appropriate. */
@@ -483,11 +585,35 @@ public class CtrlHelper {
     }
 
     void checkInArg(CtrlTree argTree) {
+        if (argTree.getType() == CtrlChecker.ARG_LIT && isNestedArg(argTree)) {
+            // a constant inside an argument is typed as a part of that argument:
+            // the empty sequence has no sort without its context (gh #942)
+            return;
+        }
         try {
-            argTree.setCtrlArg(CtrlArg.expr(parseExpr(argTree)));
+            var expr = parseExpr(argTree);
+            if (expr.hasUserPoint()) {
+                // the user point constant only occurs in states (gh #942)
+                throw new FormatException(Constant.USER_POINT_ERROR, expr.toDisplayString());
+            }
+            argTree.setCtrlArg(CtrlArg.expr(expr));
         } catch (FormatException e) {
             emitErrorMessage(argTree, e.getMessage());
         }
+    }
+
+    /**
+     * Tests if a given input argument tree is a part of another input argument,
+     * rather than an argument of a rule, procedure or group call.
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private boolean isNestedArg(CtrlTree argTree) {
+        var parent = argTree.getParent();
+        return switch (parent.getType()) {
+        case CtrlChecker.ARG_OP, CtrlChecker.ARG_SORT, CtrlChecker.LSQUARE -> true;
+        case CtrlChecker.ARGS -> parent.getParent().getType() == CtrlChecker.ARG_CALL;
+        default -> false;
+        };
     }
 
     /** Parses the input string of a given control tree node as an expression. */
@@ -755,7 +881,7 @@ public class CtrlHelper {
         } else {
             outResult = outPars.size() == targets.size();
             for (int i = 0; outResult && i < targets.size(); i++) {
-                outResult = outPars.get(i).compatibleWith(targets.get(i));
+                outResult = fits(outPars.get(i), targets.get(i));
             }
             if (!outResult) {
                 String message = "Outcome of %s %s%s not assignable to variables %s";
@@ -775,7 +901,7 @@ public class CtrlHelper {
         } else {
             inResult = args.size() == inPars.size();
             for (int i = 0; inResult && i < args.size(); i++) {
-                inResult = inPars.get(i).compatibleWith(args.get(i));
+                inResult = fits(inPars.get(i), args.get(i));
             }
             if (!inResult) {
                 String message = "%s %s%s not callable with arguments %s";
@@ -813,7 +939,7 @@ public class CtrlHelper {
         } else {
             result = args.size() == sig.size();
             for (int i = 0; result && i < args.size(); i++) {
-                result = sig.getPar(i).compatibleWith(args.get(i));
+                result = fits(sig.getPar(i), args.get(i));
             }
             if (!result) {
                 String message = "%s %s%s not applicable for arguments %s";
@@ -845,7 +971,7 @@ public class CtrlHelper {
                 result.append(CtrlArg.OUT_PREFIX);
                 result.append(' ');
             }
-            result.append(par.getType());
+            result.append(getTypeName(par));
         }
         if (brackets) {
             result.append(')');

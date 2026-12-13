@@ -194,6 +194,10 @@ public class AspectEdge extends AEdge<@NonNull AspectNode,@NonNull AspectLabel>
                             var op = getSort().getOperator(id);
                             assert op != null;
                             setOperator(op);
+                            if (NormalAspectGraph.isElems(op)) {
+                                // this stands for the indexed form
+                                getGraph().setNonNormal();
+                            }
                         }
                     }
                     break;
@@ -639,8 +643,14 @@ public class AspectEdge extends AEdge<@NonNull AspectNode,@NonNull AspectLabel>
         }
         if (onNode) {
             Sort type = null;
+            // a declared user type is shown with the sort, as in user<Stack>
+            String userType = null;
             if (isLoop()) {
                 type = getSort();
+                var sortAspect = get(Category.SORT);
+                if (sortAspect != null) {
+                    userType = sortAspect.getUserType();
+                }
             } else if (target().hasSort()) {
                 type = target().getSort();
                 assert type != null;
@@ -656,8 +666,9 @@ public class AspectEdge extends AEdge<@NonNull AspectNode,@NonNull AspectLabel>
                         ? ELEMENT_OF_SYMBOL
                         : POINTS_TO_SYMBOL;
                     result = result.append(Unicode.THIN_SPACE + symbol + Unicode.THIN_SPACE);
+                    var targetType = target().getUserType();
                     var targetLine = targetValue == null
-                        ? Line.atom(type.getName()).style(Style.BOLD)
+                        ? type.toLine(targetType)
                         : targetValue.toLine();
                     result = result.append(targetLine);
                     // reset type to null to prevent further suffixing below
@@ -677,7 +688,7 @@ public class AspectEdge extends AEdge<@NonNull AspectNode,@NonNull AspectLabel>
                     ? POINTS_TO_SYMBOL
                     : TYPED_AS_SYMBOL;
                 result = result.append(Unicode.HAIR_SPACE + separator + Unicode.HAIR_SPACE);
-                result = result.append(Line.atom(type.getName()).style(Style.BOLD));
+                result = result.append(type.toLine(userType));
             }
         }
         if (has(Category.ROLE)) {

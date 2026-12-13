@@ -19,28 +19,46 @@ package nl.utwente.groove.test.algebra.user;
 import org.eclipse.jdt.annotation.NonNullByDefault;
 
 import nl.utwente.groove.annotation.IntSeq;
+import nl.utwente.groove.annotation.Seq;
 import nl.utwente.groove.annotation.UserOperation;
 import nl.utwente.groove.annotation.UserSeq;
 import nl.utwente.groove.util.AIGenerated;
 
 /**
- * User operations that use a sequence type where it is not allowed.
+ * User operations that use a sequence type where it is not allowed. A sequence of
+ * a system sort is allowed in any position (gh #942; see {@link UserOpsSeqAny}), and so
+ * is a sequence of user values (see {@link UserOpsUserSeq}), if it states the type of its
+ * elements and that is a user type or user interface.
  * @author Arend Rensink
  * @version $Revision$
  */
 @NonNullByDefault
 @AIGenerated("Claude Fable 5.2, 2026-11")
 public class UserOpsSeqErrors {
-    /** A sequence as a parameter that is not the last. */
+    /** A sequence of user values as the result, with a system sort as element type. */
     @UserOperation
-    static public int notLast(IntSeq values, int index) {
-        return values.get(index);
+    static public UserSeq<String> stringsResult(int count) {
+        return UserSeq.of(String.class, "x".repeat(count));
     }
 
-    /** A sequence as the result. */
+    /** A sequence of user values as the result, without the type of its elements. */
     @UserOperation
-    static public IntSeq result(int value) {
-        return IntSeq.of(value);
+    @SuppressWarnings("rawtypes")
+    static public UserSeq untypedResult(int count) {
+        return UserSeq.of(String.class, "x".repeat(count));
+    }
+
+    /** A sequence of user values as a parameter that is not the last,
+     * with a system sort as element type. */
+    @UserOperation
+    static public int stringsFirst(UserSeq<String> values, int index) {
+        return values.get(index).length();
+    }
+
+    /** A sequence that is not one of a system sort as the result. */
+    @UserOperation
+    static public Seq<Integer> rawResult(IntSeq values) {
+        return values;
     }
 
     /** A sequence of user values that does not state the type of its elements. */

@@ -202,6 +202,56 @@ public class RuleApplicationTest extends TestCase {
         test("sums");
     }
 
+    /** Tests the operators on sequence values (gh #942), in the two algebra families
+     * that compute with them. */
+    @Test
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public void testSequences() {
+        test("sequences");
+        test("sequences", AlgebraFamily.BIG);
+    }
+
+    /** Tests the enumerator of the elements of a sequence (gh #942), in the two algebra
+     * families that compute with sequences: as existential choice, under a universal
+     * quantifier with a creator and with a sum, as membership test and its negation,
+     * and as an operator edge drawn by hand. The sequences have an element that occurs
+     * twice, which is ranged over once per position. */
+    @Test
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public void testElems() {
+        test("elems");
+        test("elems", AlgebraFamily.BIG);
+    }
+
+    /** Tests that the point algebra accepts the enumerator of the elements of a sequence:
+     * every rule can be matched and applied. */
+    @Test
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public void testElemsPoint() {
+        Assert.assertEquals(0, countRejected("elems", AlgebraFamily.POINT));
+    }
+
+    /** Tests bracket expressions (gh #942), sequences given by elements that are not
+     * all constants, in the two algebra families that compute with sequences: assigned,
+     * as a part of a larger expression, in a test and in an embargo, on a value node of
+     * its own, of each of the sequence sorts, and on a creator node under a universal
+     * quantifier. */
+    @Test
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public void testSeqBrackets() {
+        test("seqBrackets");
+        test("seqBrackets", AlgebraFamily.BIG);
+    }
+
+    /** Tests that the point and term algebras accept bracket expressions:
+     * every rule can be matched and applied. */
+    @Test
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public void testSeqBracketsPointAndTerm() {
+        Assert.assertEquals(0, countRejected("seqBrackets", AlgebraFamily.POINT));
+        Assert.assertEquals(0, countRejected("seqBrackets", AlgebraFamily.TERM));
+    }
+
     /** Tests the working of enumerators:
      * as existential choice, under a universal quantifier, and as membership test. */
     @Test
@@ -261,24 +311,154 @@ public class RuleApplicationTest extends TestCase {
         test("userOps");
     }
 
-    /** Tests that user-defined operations are rejected in the point algebra,
-     * which has no user algebra. */
-    @AIGenerated("Claude Opus 5.5, 2026-11")
+    /** Tests the user-defined operations in the big algebra family, which invokes them on
+     * the Java values of their arguments: the rules have the effects that they have in
+     * the default family. */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    @Test
+    public void testUserOpsBig() {
+        UserOpsExample.resetRandomness();
+        test("userOps", AlgebraFamily.BIG);
+    }
+
+    /** Tests the user-defined operations in the point algebra family, which was rejected
+     * for want of a user algebra (gh #937): the grammar compiles, and every rule
+     * can be matched and applied. */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
     @Test
     public void testUserOpsPoint() {
+        Assert.assertEquals(0, countRejected("userOps", AlgebraFamily.POINT));
+    }
+
+    /** Tests the user-defined operations in the term algebra family: every rule can be
+     * matched and applied, except for the three that are rejected for their enumerator. */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    @Test
+    public void testUserOpsTerm() {
+        Assert.assertEquals(3, countRejected("userOps", AlgebraFamily.TERM));
+    }
+
+    /** Tests user operations with sequence types in any position (gh #942) at the level
+     * of rules, in the two algebra families that compute with them: a variable argument
+     * tail given as one sequence and as listed elements, a sequence-valued field accessor,
+     * a sequence as result and as first argument, constructors with sequence arguments,
+     * and combinations of these. */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    @Test
+    public void testUserSeqOps() {
+        test("userSeqOps");
+        test("userSeqOps", AlgebraFamily.BIG);
+    }
+
+    /** Tests the user operations with sequence types in the point algebra family:
+     * every rule can be matched and applied. */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    @Test
+    public void testUserSeqOpsPoint() {
+        Assert.assertEquals(0, countRejected("userSeqOps", AlgebraFamily.POINT));
+    }
+
+    /** Tests the user operations with sequence types in the term algebra family:
+     * every rule can be matched and applied. */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    @Test
+    public void testUserSeqOpsTerm() {
+        Assert.assertEquals(0, countRejected("userSeqOps", AlgebraFamily.TERM));
+    }
+
+    /** Tests the sort of the sequences of user values (gh #942) at the level of rules,
+     * in the two algebra families that compute with them: its operators, bracket
+     * expressions, sequence constants in rules and host graphs, equality and the
+     * enumerator {@code elems}. */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    @Test
+    public void testUserSeqs() {
+        test("userSeqs");
+        test("userSeqs", AlgebraFamily.BIG);
+    }
+
+    /** Tests the sequences of user values in the point and term algebra families:
+     * every rule can be matched and applied, except that the term family rejects
+     * the rule with the enumerator {@code elems}. */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    @Test
+    public void testUserSeqsPointAndTerm() {
+        Assert.assertEquals(0, countRejected("userSeqs", AlgebraFamily.POINT));
+        Assert.assertEquals(1, countRejected("userSeqs", AlgebraFamily.TERM));
+    }
+
+    /** Tests user operations with sequences of user values (gh #942) at the level of rules,
+     * in the two algebra families that invoke them: a sequence as a parameter that is not
+     * the last and as a result, a tail given as a whole and listed, and a call in a test. */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    @Test
+    public void testUserSeqUserOps() {
+        test("userSeqUserOps");
+        test("userSeqUserOps", AlgebraFamily.BIG);
+    }
+
+    /** Tests the user operations with sequences of user values in the point and term
+     * algebra families: every rule can be matched and applied. */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    @Test
+    public void testUserSeqUserOpsPointAndTerm() {
+        Assert.assertEquals(0, countRejected("userSeqUserOps", AlgebraFamily.POINT));
+        Assert.assertEquals(0, countRejected("userSeqUserOps", AlgebraFamily.TERM));
+    }
+
+    /**
+     * Matches and applies every rule of a named grammar under a given algebra family,
+     * in place of the one in the grammar properties, on each of the start graphs of the rule
+     * (see {@link #test(QualName)}), without comparing the outcome to anything.
+     * Each enabled rule is compiled on its own; a rule that is rejected for an enumerator,
+     * which the term family does not support, is counted and left out.
+     * @return the number of rules that were rejected
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private int countRejected(String grammarName, AlgebraFamily family) {
+        int result = 0;
         try {
-            var grammar = Groove.loadGrammar(INPUT_DIR + "/userOps");
-            try {
-                toGrammar(grammar, AlgebraFamily.POINT);
-                Assert.fail("User operations should be rejected in the point algebra");
-            } catch (FormatException e) {
-                var message = String.valueOf(e.getMessage());
-                Assert.assertTrue(message,
-                                  message.contains("cannot be used with 'point' algebra family"));
+            var model = Groove.loadGrammar(INPUT_DIR + "/" + grammarName);
+            var properties = model.getProperties().clone();
+            properties.setAlgebraFamily(family);
+            model.setProperties(properties);
+            int applied = 0;
+            for (QualName ruleName : List.copyOf(model.getActiveNames(RULE))) {
+                model.setLocalActiveNames(RULE, ruleName);
+                String namePrefix = ruleName.last() + "-";
+                for (QualName startName : model.getNames(HOST)) {
+                    if (!startName.parent().equals(ruleName.parent())
+                        || !startName.last().startsWith(namePrefix)
+                        || startName.last().substring(namePrefix.length()).contains("-")) {
+                        continue;
+                    }
+                    model.setLocalActiveNames(HOST, startName);
+                    Grammar grammar;
+                    try {
+                        grammar = model.toGrammar();
+                    } catch (FormatException e) {
+                        var message = String.valueOf(e.getMessage());
+                        Assert.assertTrue(message, message.contains("Enumerator"));
+                        result++;
+                        break;
+                    }
+                    var rule = grammar.getRule(ruleName);
+                    Assert.assertNotNull(rule);
+                    var start = grammar.getStartGraph().clone(family);
+                    for (Proof proof : rule.getProver().getAllMatches(start)) {
+                        var event = RuleEvent.createEvent(proof, null);
+                        var target = new RuleApplication(event, start,
+                            properties.getValueOracle()).getTarget();
+                        Assert.assertNotNull(target);
+                        applied++;
+                    }
+                }
             }
-        } catch (IOException e) {
+            Assert.assertTrue("No rule was applied", applied > 0);
+        } catch (FormatException | IOException e) {
             Assert.fail(e.getMessage());
         }
+        return result;
     }
 
     /** Tests attribute expressions referring to parameter nodes
@@ -292,6 +472,24 @@ public class RuleApplicationTest extends TestCase {
     private void test(String grammarName) {
         try {
             this.grammar = Groove.loadGrammar(INPUT_DIR + "/" + grammarName);
+            this.oracle = this.grammar.getProperties().getValueOracle();
+            for (QualName ruleName : this.grammar.getNames(RULE)) {
+                test(ruleName);
+            }
+        } catch (FormatException | IOException e) {
+            Assert.fail(e.getMessage());
+        }
+    }
+
+    /** Tests all rules of a named grammar under a given algebra family,
+     * in place of the one in the grammar properties. */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private void test(String grammarName, AlgebraFamily family) {
+        try {
+            this.grammar = Groove.loadGrammar(INPUT_DIR + "/" + grammarName);
+            var properties = this.grammar.getProperties().clone();
+            properties.setAlgebraFamily(family);
+            this.grammar.setProperties(properties);
             this.oracle = this.grammar.getProperties().getValueOracle();
             for (QualName ruleName : this.grammar.getNames(RULE)) {
                 test(ruleName);

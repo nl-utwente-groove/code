@@ -33,7 +33,7 @@ import org.junit.jupiter.api.Test;
 import nl.utwente.groove.algebra.AlgebraFamily;
 import nl.utwente.groove.algebra.Constant;
 import nl.utwente.groove.algebra.Sort;
-import nl.utwente.groove.algebra.UserAlgebra;
+import nl.utwente.groove.algebra.JavaUserAlgebra;
 import nl.utwente.groove.algebra.UserSignature;
 import nl.utwente.groove.algebra.syntax.CallExpr;
 import nl.utwente.groove.algebra.syntax.Expression;
@@ -114,7 +114,7 @@ public class UserConstantTest {
 
     /** Tests that a value prints as a given symbol, and that the symbol is read back as the value. */
     private void checkSymbol(String symbol, Object value) throws FormatException {
-        assertEquals(symbol, UserAlgebra.instance.toSymbol(value));
+        assertEquals(symbol, JavaUserAlgebra.DEFAULT.toSymbol(value));
         assertEquals(value, AlgebraFamily.DEFAULT.toValue(Sort.USER.createConstant(symbol)));
     }
 

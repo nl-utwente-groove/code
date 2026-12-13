@@ -103,18 +103,16 @@ public class Assignment implements Iterable<Binding> {
     /** Concatenates this assignment with another, by applying this one after the other.
      * This results in a new assignment, in which each {@link Source#VAR} binding
      * of this one (call it {@code b}) is replaced with the binding in {@code other}
-     * at index {@code b.index()}.
+     * at index {@code b.index()}, and the variables of each {@link Source#EXPR} binding
+     * are rebound in the same way.
      * @param other the other assignment, to be applied after this one
      * @return the new assignment
+     * @see Binding#after(Assignment)
      */
     public Assignment after(Assignment other) {
         Assignment result = new Assignment();
         for (Binding bind : this.bindings) {
-            if (bind.type() == Source.VAR) {
-                result.add(bind.after(other));
-            } else {
-                result.add(bind);
-            }
+            result.add(bind.after(other));
         }
         return result;
     }

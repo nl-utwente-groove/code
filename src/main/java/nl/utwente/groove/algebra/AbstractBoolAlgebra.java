@@ -18,6 +18,8 @@ package nl.utwente.groove.algebra;
 
 import java.util.List;
 
+import org.eclipse.jdt.annotation.NonNullByDefault;
+
 import nl.utwente.groove.algebra.syntax.Expression;
 
 /**
@@ -26,6 +28,7 @@ import nl.utwente.groove.algebra.syntax.Expression;
  * @author Arend Rensink
  * @version $Revision$
  */
+@NonNullByDefault
 public abstract sealed class AbstractBoolAlgebra extends BoolAlgebra<Boolean>
     permits BigBoolAlgebra, JavaBoolAlgebra {
     /** Private constructor for the singleton instance. */

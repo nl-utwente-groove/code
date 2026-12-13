@@ -25,15 +25,21 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+
 import org.junit.ClassRule;
 import org.junit.Test;
 
 import nl.utwente.groove.algebra.AlgebraFamily;
+import nl.utwente.groove.algebra.Constant;
+import nl.utwente.groove.algebra.PointUserAlgebra;
 import nl.utwente.groove.explore.config.ExploreConfig;
 import nl.utwente.groove.explore.config.ExploreTypeConverter;
 import nl.utwente.groove.grammar.Grammar;
+import nl.utwente.groove.grammar.aspect.GraphConverter;
 import nl.utwente.groove.grammar.host.ValueNode;
 import nl.utwente.groove.grammar.model.GrammarModel;
+import nl.utwente.groove.grammar.model.HostModel;
 import nl.utwente.groove.lts.GTS;
 import nl.utwente.groove.lts.GTS.CollapseMode;
 import nl.utwente.groove.test.MasterSeedGuard;
@@ -133,32 +139,83 @@ public class OverridesTest {
     }
 
     /**
-     * Tests that the algebra override is refused for a grammar with
-     * user-defined operations, which are implemented in the default family
-     * only (gh #937): the exploration type does not pass the test against the
-     * grammar, and no state space can be built for it, since the grammar does
-     * not compile under the overriding family.
+     * Tests the algebra override for a grammar with user-defined operations,
+     * which every family supports; gh #937 refused all of them but the default one.
+     * The big family invokes the operations as the default family does, so the state
+     * space is the same; the point family has a single user value, so the rules of
+     * this grammar, which only change that value, leave the start state as it is.
+     * The term family is refused for this grammar, but for its enumerator and not for
+     * its user operations.
      */
     @Test
-    @AIGenerated("Claude Fable 5.2, 2026-11")
+    @AIGenerated("Claude Fable 5.2, 2026-12")
     public void testAlgebraOverrideWithUserOperations() throws Exception {
         GrammarModel model = loadGrammarModel("poly-growth");
         Grammar grammar = model.toGrammar();
-        var error = "User-defined operations cannot be used with '%s' algebra family";
-        for (var family : new String[] {"point", "big", "term"}) {
-            var type = ExploreTypeConverter.toExploreType(ExploreConfig.parse("algebra=" + family));
-            var expected = String.format(error, family);
-            var tested = assertThrows(FormatException.class, () -> type.test(grammar));
-            var testedMessage = String.valueOf(tested.getMessage());
-            assertTrue(testedMessage.contains(expected), testedMessage);
-            var built = assertThrows(FormatException.class, () -> type.newGTS(model));
-            var builtMessage = String.valueOf(built.getMessage());
-            assertTrue(builtMessage.contains(expected), builtMessage);
-        }
-        // the default family is what such a grammar is explored under anyway
-        GTS byDefault = explore(grammar, "algebra=default");
+        GTS byDefault = explore(model, "");
         assertEquals(AlgebraFamily.DEFAULT, byDefault.getAlgebraFamily());
-        assertTrue(byDefault.nodeCount() > 0);
+        assertTrue(byDefault.nodeCount() > 1);
+        for (var family : new String[] {"point", "big"}) {
+            var type = ExploreTypeConverter.toExploreType(ExploreConfig.parse("algebra=" + family));
+            type.test(grammar);
+        }
+        GTS big = explore(model, "algebra=big");
+        assertEquals(AlgebraFamily.BIG, big.getAlgebraFamily());
+        assertEquals(byDefault.nodeCount(), big.nodeCount());
+        assertEquals(byDefault.edgeCount(), big.edgeCount());
+        GTS point = explore(model, "algebra=point");
+        assertEquals(AlgebraFamily.POINT, point.getAlgebraFamily());
+        assertTrue(point.nodeCount() > 0);
+        assertTrue(point.nodeCount() <= byDefault.nodeCount());
+        for (GTS gts : new GTS[] {big, point}) {
+            var values = gts.startState().getGraph().nodeSet().stream()
+                .filter(ValueNode.class::isInstance).map(ValueNode.class::cast).toList();
+            assertFalse(values.isEmpty());
+            for (var value : values) {
+                assertEquals(gts.getAlgebraFamily(), value.getAlgebra().getFamily());
+            }
+        }
+        var term = ExploreTypeConverter.toExploreType(ExploreConfig.parse("algebra=term"));
+        var refused = assertThrows(FormatException.class, () -> term.newGTS(model));
+        var message = String.valueOf(refused.getMessage());
+        assertTrue(message.contains("Enumerator"), message);
+        assertFalse(message.contains("User-defined"), message);
+    }
+
+    /**
+     * Tests that a state with a user value of an exploration under the point family
+     * converts to an aspect graph with the user point constant (gh #942), so that it
+     * can be displayed and saved, and that the saved state is a host graph of the
+     * grammar under the point family and under no other one.
+     */
+    @Test
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public void testUserPointState() throws Exception {
+        GrammarModel model = loadGrammarModel("poly-growth");
+        GTS point = explore(model, "algebra=point");
+        var state = GraphConverter.toAspectMap(point.startState().getGraph()).getAspectGraph();
+        assertFalse(state.hasErrors(), state.getErrors().toString());
+        var labels = state.edgeSet().stream().map(e -> e.label().text()).toList();
+        assertTrue(labels.contains("let:p=AnyU"), labels.toString());
+        for (var family : AlgebraFamily.values()) {
+            var derived = new GrammarModel(model.getStore());
+            var properties = model.getProperties().clone();
+            properties.setAlgebraFamily(family);
+            derived.setProperties(properties);
+            var hostModel = new HostModel(derived, state);
+            if (family == AlgebraFamily.POINT) {
+                var values = hostModel.toResource().clone(family).nodeSet().stream()
+                    .filter(ValueNode.class::isInstance).map(ValueNode.class::cast)
+                    .map(ValueNode::getValue).toList();
+                assertEquals(List.of(PointUserAlgebra.POINT), values);
+            } else {
+                var refused = assertThrows(FormatException.class, hostModel::toResource,
+                                           family.getName());
+                var message = String.valueOf(refused.getMessage());
+                assertTrue(message.contains(Constant.USER_POINT_ERROR.formatted("AnyU")),
+                           message);
+            }
+        }
     }
 
     /**

@@ -27,14 +27,17 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.LinkedList;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
+import org.eclipse.jdt.annotation.NonNull;
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
 
 import nl.utwente.groove.algebra.Constant;
+import nl.utwente.groove.algebra.IntSignature;
 import nl.utwente.groove.algebra.Operator;
 import nl.utwente.groove.algebra.Sort;
 import nl.utwente.groove.algebra.syntax.Assignment;
@@ -152,6 +155,35 @@ public class NormalAspectGraph extends AspectGraph {
     /** Inverse of the {@link #originToNormalMap} before actual normalisation. */
     private final Map<AspectElement,AspectElement> normalToOriginMap;
 
+    /**
+     * The declared user type of an expression node of the origin, as an assertion
+     * about the node of this graph that holds the value of the expression (gh #944).
+     * That node cannot carry the declaration itself: it may be a node that the origin
+     * has as well, as for an expression that is a variable or a field, and a declaration
+     * on a node without expression is what its value is taken to be, not what it
+     * is required to be.
+     * @param node the node of this graph that holds the value of the expression
+     * @param userType the declared user type of the expression node
+     * @param holder the expression node, in the origin
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-11")
+    public record UserTypeAssertion(@NonNull AspectNode node, @NonNull String userType,
+        @NonNull AspectElement holder) {
+        // no further members
+    }
+
+    /** Returns the declared user types of the expression nodes of the origin.
+     * Should only be called after the normalised graph has been fixed.
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-11")
+    public List<UserTypeAssertion> getUserTypeAssertions() {
+        assert isFixed();
+        return this.userTypeAssertions;
+    }
+
+    /** The declared user types of the expression nodes of the origin. */
+    private final List<UserTypeAssertion> userTypeAssertions = new ArrayList<>();
+
     private AspectNode addNormalisedNode(AspectElement orig) {
         AspectNode result = addNode();
         addNormalToSource(orig, result);
@@ -229,6 +261,14 @@ public class NormalAspectGraph extends AspectGraph {
                     checkEnumerationEdges(node, nodeExpr);
                     AspectNode outcome = addExpression(level, node, nodeExpr);
                     exprNodeMap.put(node, outcome);
+                    var userType = node.getUserType();
+                    var holder = this.normalToOriginMap.get(node);
+                    if (userType != null && holder != null) {
+                        // the outcome may be a node that exists by itself, so it
+                        // cannot take over the declaration
+                        this.userTypeAssertions
+                            .add(new UserTypeAssertion(outcome, userType, holder));
+                    }
                 } catch (FormatException exc) {
                     errors.addAll(exc.getErrors());
                 }
@@ -339,6 +379,8 @@ public class NormalAspectGraph extends AspectGraph {
             replaceNormalisedNode(node, image);
             removeNode(node);
         }
+        // only now, so that operator edges drawn by hand have their final ends
+        expandElems();
         addErrors(errors);
         getErrors().apply(this.normalToOriginMap);
     }
@@ -580,10 +622,10 @@ public class NormalAspectGraph extends AspectGraph {
      */
     private AspectNode addCall(@Nullable AspectNode level, AspectElement holder,
                                CallExpr call) throws FormatException {
-        //        if (getRole() != RULE) {
-        //            throw new FormatException("Call expression '%s' only allowed in rules",
-        //                call.toParseString(), holder);
-        //        }
+        if (getRole() != RULE) {
+            throw new FormatException("Call expression '%s' only allowed in rules",
+                call.toParseString(), holder);
+        }
         var levelErrors = new FormatErrorSet();
         AspectNode argLevel;
         Operator operator = call.getOperator();
@@ -631,6 +673,191 @@ public class NormalAspectGraph extends AspectGraph {
         // add the arguments
         return result;
     }
+
+    /**
+     * Replaces every call of the enumerator {@code elems} in this graph by the indexed
+     * form that defines it (gh #942): {@code elems(s)} becomes {@code at(s, i)} for a
+     * fresh node {@code i} with the value {@code range(size(s))}.
+     * The elements of a sequence are thereby matched once per position, so that an
+     * element that occurs more than once is found as often as it occurs; the position
+     * is a node of the rule that nothing else refers to.
+     * This is done on the operator edges, after the expressions have been turned into
+     * those, so that it covers the calls in expressions and the operator edges that
+     * were drawn by hand alike.
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private void expandElems() {
+        if (getRole() != RULE) {
+            // enumerators are confined to rules
+            return;
+        }
+        // collected first, since the expansion changes the edge set
+        var elemsEdges = new ArrayList<AspectEdge>();
+        for (var edge : edgeSet()) {
+            var operator = edge.getOperator();
+            if (operator != null && isElems(operator)) {
+                elemsEdges.add(edge);
+            }
+        }
+        elemsEdges.forEach(this::expandElems);
+    }
+
+    /**
+     * Replaces one operator edge of the enumerator {@code elems} by the indexed form.
+     * The edge is left as it is if its product node does not have a sequence of the
+     * right sort as its only argument: that is an error of the product node, which is
+     * reported in terms of what was drawn.
+     * @param elemsEdge an operator edge of this graph, with an operator that satisfies
+     * {@link #isElems(Operator)}
+     * @see #expandElems()
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private void expandElems(AspectEdge elemsEdge) {
+        var elems = elemsEdge.getOperator();
+        assert elems != null;
+        Sort seqSort = elems.getDeclaringSort();
+        AspectNode product = elemsEdge.source();
+        AspectNode seq = null;
+        int argCount = 0;
+        // a product node drawn by hand may have further operators
+        boolean shared = false;
+        for (var outEdge : outEdgeSet(product)) {
+            if (outEdge.isArgument()) {
+                argCount++;
+                if (outEdge.getArgument() == 0) {
+                    seq = outEdge.target();
+                }
+            } else if (outEdge.isOperator() && outEdge != elemsEdge) {
+                shared = true;
+            }
+        }
+        if (seq == null || argCount != 1 || seq.getSort() != seqSort) {
+            return;
+        }
+        AspectNode level = product.getLevelNode();
+        boolean embargo = product.has(EMBARGO);
+        AspectEdge sizeEdge
+            = addOperation(level, elemsEdge, embargo, getOperator(seqSort, "size"), seq);
+        Operator range = IntSignature.Op.RANGE.getOperator();
+        AspectEdge rangeEdge = addOperation(level, elemsEdge, embargo, range, sizeEdge.target());
+        AspectNode position = rangeEdge.target();
+        this.elemsRanges.put(rangeEdge, elems);
+        // the product node of the call becomes that of the indexed form, unless
+        // it also serves other operators
+        AspectNode atProduct = product;
+        if (shared) {
+            atProduct = addProduct(level, elemsEdge, embargo, seq);
+        }
+        addArgument(elemsEdge, atProduct, 1, position);
+        var atLabel = parser.parse(getOperator(seqSort, "at").getFullName(), getRole());
+        var atEdge = addNormalisedEdge(elemsEdge, atProduct, atLabel, elemsEdge.target());
+        atEdge.setParsed();
+        removeEdge(elemsEdge);
+        // the edge of the origin from which the call stems, if that is an operator edge
+        // drawn by hand; an expression is on an element that has an image of its own
+        var origin = this.normalToOriginMap.remove(elemsEdge);
+        if (origin instanceof AspectEdge originEdge
+            && this.originToNormalMap.getEdge(originEdge) == elemsEdge) {
+            this.originToNormalMap.putEdge(originEdge, atEdge);
+        }
+    }
+
+    /**
+     * Indicates if a given operator is the enumerator of the elements of a sequence,
+     * of any of the sequence sorts. A graph with an operator edge for it is not
+     * normal, also if it has no expressions.
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    static boolean isElems(Operator operator) {
+        return operator.isEnumerator() && operator.getDeclaringSort().isSequence();
+    }
+
+    /** Returns the operator of a given sort with a given name, which is known to exist. */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private Operator getOperator(Sort sort, String name) {
+        var result = sort.getOperator(name);
+        assert result != null;
+        return result;
+    }
+
+    /**
+     * Adds the structure for the application of an operator to nodes of this graph:
+     * a product node with its argument edges, and a node for the outcome with the
+     * operator edge to it.
+     * @param level the nesting level node on which the operator should be applied
+     * @param orig the element of this graph from which the new ones are derived
+     * @param embargo if {@code true}, the new nodes are embargoes
+     * @param operator the operator to be applied
+     * @param args the nodes that hold the arguments
+     * @return the operator edge, of which the target holds the outcome
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private AspectEdge addOperation(@Nullable AspectNode level, AspectElement orig,
+                                    boolean embargo, Operator operator, AspectNode... args) {
+        AspectNode product = addProduct(level, orig, embargo, args);
+        AspectNode result = addNestedNode(level, orig, embargo);
+        result.set(AspectKind.toAspectKind(operator.getResultSort()).getAspect());
+        AspectLabel operatorLabel = parser.parse(operator.getFullName(), getRole());
+        AspectEdge operatorEdge = addNormalisedEdge(orig, product, operatorLabel, result);
+        operatorEdge.setParsed();
+        return operatorEdge;
+    }
+
+    /**
+     * Adds a product node with argument edges to given nodes of this graph.
+     * @param level the nesting level node of the product node
+     * @param orig the element of this graph from which the new ones are derived
+     * @param embargo if {@code true}, the product node is an embargo
+     * @param args the nodes that hold the arguments
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private AspectNode addProduct(@Nullable AspectNode level, AspectElement orig, boolean embargo,
+                                  AspectNode... args) {
+        AspectNode result = addNestedNode(level, orig, embargo);
+        result.set(AspectKind.PRODUCT.getAspect());
+        for (int i = 0; i < args.length; i++) {
+            addArgument(orig, result, i, args[i]);
+        }
+        return result;
+    }
+
+    /** Adds an argument edge from a product node of this graph.
+     * @param orig the element of this graph from which the new edge is derived
+     * @param product the product node
+     * @param index the position of the argument
+     * @param arg the node that holds the argument
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private void addArgument(AspectElement orig, AspectNode product, int index, AspectNode arg) {
+        AspectLabel argLabel = parser.parse(AspectKind.ARGUMENT.getPrefix() + index, getRole());
+        addNormalisedEdge(orig, product, argLabel, arg).setParsed();
+    }
+
+    /**
+     * Returns the enumerator that an operator edge of this graph stands for in the
+     * origin, if any. This is the operator of the edge if that is an enumerator,
+     * except for the range over the positions of a sequence by which a call of
+     * {@code elems} was replaced (see {@link #expandElems()}): that stands for
+     * the enumerator {@code elems} of the call.
+     * Should only be called after the normalised graph has been fixed.
+     * @return the enumerator, or {@code null} if the edge has no enumerator as its operator
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public @Nullable Operator getEnumerator(AspectEdge edge) {
+        assert isFixed();
+        var result = this.elemsRanges.get(edge);
+        if (result == null) {
+            var operator = edge.getOperator();
+            if (operator != null && operator.isEnumerator()) {
+                result = operator;
+            }
+        }
+        return result;
+    }
+
+    /** The operator edges of this graph that range over the positions of a sequence
+     * in place of a call of {@code elems}, with the enumerator of that call. */
+    private final Map<AspectEdge,@Nullable Operator> elemsRanges = new HashMap<>();
 
     /**
      * Adds the structure for a variable expression.

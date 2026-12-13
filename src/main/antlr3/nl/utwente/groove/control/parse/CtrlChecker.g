@@ -194,6 +194,13 @@ type
   | STRING -> STRING
   | INT -> INT
   | REAL -> REAL
+  | INTSEQ -> INTSEQ
+  | REALSEQ -> REALSEQ
+  | STRINGSEQ -> STRINGSEQ
+  | BOOLSEQ -> BOOLSEQ
+  | ^(USERSEQ ID) -> ^(USERSEQ ID)
+  | USERSEQ -> USERSEQ
+  | ^(USER ID) -> ^(USER ID)
   | USER -> USER
   ;
 
@@ -208,10 +215,16 @@ arg
   | ^( ARG_LIT literal { helper.checkInArg($ARG_LIT); } )
   | ^( ARG_OP operator arg arg? { helper.checkInArg($ARG_OP); } )
   | ^( ARG_CALL ID arg_list { helper.checkInArg($ARG_CALL); } )
+  | ^( ARG_SORT sort_prefix arg { helper.checkInArg($ARG_SORT); } )
+  ;
+
+sort_prefix
+  : BOOL | INT | REAL | STRING | INTSEQ | REALSEQ | STRINGSEQ | BOOLSEQ | USERSEQ | USER
   ;
 
 literal
   : TRUE | FALSE | STRING_LIT | INT_LIT | REAL_LIT
+  | ^(LSQUARE arg* RSQUARE)
   ;
 
 
