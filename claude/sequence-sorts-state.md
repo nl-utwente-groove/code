@@ -1,12 +1,14 @@
-# Sequence sorts (gh #942): state after slice C4
+# Sequence sorts (gh #942): state after slice C4 and the merge of master
 
 State of 2026-12-13. The plan is
 [sequence-sorts-user-typing-plan.md](sequence-sorts-user-typing-plan.md); this file says
 where the work stands and what the slices settled. Phases A and B and the
 slices C1 to C3 of phase C are built and merged into `sequence-sorts` (4430eb87e);
-slice C4, documentation, is written on branch `sequence-sorts-documentation` off it
-and on the website branch `prepare-release-8_1_0`, both awaiting review. With it
-the plan is carried out. "Next" at the end says what is left for the release.
+slice C4, documentation, is merged into it as well (b610408de) and has its manual
+text on the website branch `prepare-release-8_1_0`. With it the plan is carried out.
+Master (51b975168) is merged into the branch on `sequence-sorts-merge-master`, see
+"Merge of master" below; once `sequence-sorts` is forwarded to that, it can go into
+master. "Next" at the end says what is left for the release.
 
 This is the compacted note. The record per slice (what was built in which order, the
 gates of every slice, the history of the family restriction on user operations) is in
@@ -714,6 +716,37 @@ correct this note are the second point.
   from the maps, not from the panel. The sample `user-types.gps` has no entry in the
   README of the samples repository.
 
+## Merge of master (2026-12-13)
+
+Branch `sequence-sorts-merge-master` (off `sequence-sorts` b610408de): the merge
+501e6a43c of master 51b975168, and one commit after it, ff9fcf29a. To take it,
+`sequence-sorts` is forwarded to the branch; merging that into master is then a
+fast-forward.
+
+- **Two conflicts**, both where master handled the sort `user` in a place where this
+  branch handles the sequence sorts. `GraphsToEcore` keeps both refusals (sequence
+  sorts first, then `user`, gh #963). `Predicate_convert_valuenode` keeps the method
+  `toTerm` of this branch with the switch without default of master (gh #962), which
+  forced the case `userseq` to be written: a list of the object terms of the records.
+- **One conflict that git did not see** (ff9fcf29a). Master converts a user value to a
+  Java object term, which gnu-prolog unifies by reference; this branch gave the user
+  values an algebra in the term family, in which the start graph is held, and there
+  every conversion evaluates the term to a new record. The term of a node of the
+  start graph no longer unified with itself (`PrologUserValueTest.testUserValueTerm`
+  of master failed). `convert_valuenode` now takes a representative per user value,
+  by equality, from a weak map: equal user values unify, whichever node or graph they
+  come from. Rejected: a representative per value node, a cache in the term algebra.
+  The tooltip of the predicate and the change log name the list form of a sequence;
+  test `PrologSequenceValueTest`.
+- **Gates** on ff9fcf29a: suite with slow tests, without GUI tests, against the
+  corpus, 1239 run, no failures, no skips; whole-project null check no errors, 13
+  warnings; the yFiles unit 76 run, 6 skips, all of them the Robot tests. The GUI
+  tests are not run on the merged tree (both sides touch `gui/`; each side was
+  run by itself).
+- Test merges of `gh952-assisted-install` (4c6ec9c9e) and
+  `gh960-expression-arguments` (97574da61) into the merged tip show no textual
+  conflict; neither was built or tested together with it.
+
 ## Found on the way, not touched
 
 - An expression over a parameter of a function that is called with a constant fails
@@ -762,15 +795,15 @@ grammar needs phase A.
 
 ## Next
 
-1. **Review and merge** of slice C4: `sequence-sorts-documentation` into
-   `sequence-sorts`; the website branch `prepare-release-8_1_0` into `main` of the
-   website repository at the release.
+1. **Merge**: forward `sequence-sorts` to `sequence-sorts-merge-master`, then merge
+   it into master; gh #942 can be closed with that. The website branch
+   `prepare-release-8_1_0` goes into `main` of the website repository at the release.
 2. **At the release 8.1.0**: the pom `revision` (both poms) and the heading of the
    change log change together; the reference pages of the web manual are regenerated
    from the release build (`make-refs.sh`), and the figures if wanted
    (`make-figures.sh`, which needs a build of 8.1.0 for `user-seq.gps`).
 3. Put to Arend and not answered, not to be asked again: that `let:xs = []` in a
    host graph needs its prefix. The manual says that it does.
-4. Open from the slices, none of them blocking: gh #963 and the items under "Found
-   on the way, not touched"; the later options of the design note (guarded uses as
+4. Open from the slices, none of them blocking: the last item under "Found on the
+   way, not touched" (the others are fixed on master); the later options of the design note (guarded uses as
    knowledge, overloading of user operations).
