@@ -33,6 +33,7 @@ import javax.swing.JFrame;
 import javax.swing.JOptionPane;
 import javax.swing.ProgressMonitor;
 import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
@@ -57,8 +58,8 @@ import nl.utwente.groove.util.Version;
  * <p>
  * An installation made by one of GROOVE's installers downloads the
  * installer of the newer release and verifies its SHA-256. On Windows, the
- * Simulator then quits and starts the installer's wizard, whose last page
- * offers to start the new version; on macOS it opens the disk image and
+ * Simulator then asks once more, quits and starts the installer's wizard,
+ * whose last page offers to start the new version; on macOS it opens the disk image and
  * offers to quit, for the user to drag the application into place; on Linux
  * it opens the package with the desktop's software installer, and names the
  * command that installs it. A zip installation is pointed to the release
@@ -190,22 +191,56 @@ public final class UpdateChecker {
         int answer = JOptionPane
             .showOptionDialog(frame, message, TITLE, JOptionPane.DEFAULT_OPTION,
                               JOptionPane.INFORMATION_MESSAGE, null, answers, answers[0]);
-        if (installer != null) {
-            assert type != null;
-            // align the answers with those without Install Now
-            if (answer == 0) {
-                download(simulator, manifest, installer, type);
-                return;
-            }
-            answer--;
+        switch (answer(answer, installer != null)) {
+        case DOWNLOAD -> {
+            assert installer != null && type != null;
+            download(simulator, manifest, installer, type);
         }
-        switch (answer) {
-        case 0 -> browse(frame, manifest.page());
-        case 2 -> Options.userPrefs.put(SKIPPED_VERSION_KEY, manifest.version());
+        case PAGE -> browse(frame, manifest.page());
+        case SKIP -> Options.userPrefs.put(SKIPPED_VERSION_KEY, manifest.version());
         default -> {
-            // later, or the dialog was closed: ask again after the next interval
+            // later: ask again after the next interval
         }
         }
+    }
+
+    /**
+     * Returns the answer that an option of the offer dialog stands for.
+     * A pure function, for testing.
+     * @param option the index of the chosen option, or a negative number if
+     * the dialog was closed
+     * @param installable whether the dialog offered to download an
+     * installer, as its first option
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public static Answer answer(int option, boolean installable) {
+        if (option < 0) {
+            return Answer.LATER;
+        }
+        // align the options with those without the download
+        int index = installable
+            ? option
+            : option + 1;
+        return switch (index) {
+        case 0 -> Answer.DOWNLOAD;
+        case 1 -> Answer.PAGE;
+        case 3 -> Answer.SKIP;
+        // later, or the dialog was closed
+        default -> Answer.LATER;
+        };
+    }
+
+    /** The answers to the offer of a newer release. */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public enum Answer {
+        /** Download the installer, and install or open it. */
+        DOWNLOAD,
+        /** Open the release page. */
+        PAGE,
+        /** Ask again after the next interval. */
+        LATER,
+        /** Never offer this version again. */
+        SKIP
     }
 
     /**
@@ -226,22 +261,39 @@ public final class UpdateChecker {
     /**
      * Downloads the installer of a newer release on a background thread,
      * showing the progress, and hands it over once it is verified: an msi
-     * is installed, a disk image or package is opened.
+     * is installed, a disk image or package is opened. Only one download
+     * runs at a time.
      * Called on the event dispatch thread.
      * @param type the file type of the installer
      */
-    @AIGenerated("Claude Opus 5.5, 2026-12")
+    @AIGenerated("Claude Fable 5.2, 2026-12")
     private static void download(Simulator simulator, Manifest manifest, Installer installer,
                                  String type) {
         JFrame frame = simulator.getFrame();
-        Path dir = Path.of(System.getProperty("java.io.tmpdir", "."), DOWNLOAD_DIR);
+        // the check stays available during a download, which another one
+        // into the same file would spoil
+        if (!DOWNLOADING.compareAndSet(false, true)) {
+            JOptionPane
+                .showMessageDialog(frame, "The installer is already being downloaded.", TITLE,
+                                   JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        Path dir = UpdateCheck.downloadDir();
         Path target = dir.resolve(installer.name());
         ProgressMonitor monitor = new ProgressMonitor(frame,
             String.format("Downloading the installer of GROOVE %s", manifest.version()), null, 0,
             PROGRESS_MAX);
         monitor.setMillisToDecideToPopup(100);
         monitor.setMillisToPopup(300);
+        // the monitor does not tell when it is cancelled, so it is asked,
+        // independently of the progress, which a stalled download has none of
         AtomicBoolean cancelled = new AtomicBoolean();
+        Timer cancelPoll = new Timer(CANCEL_POLL_MILLIS, evt -> {
+            if (monitor.isCanceled()) {
+                cancelled.set(true);
+            }
+        });
+        cancelPoll.start();
         AtomicInteger shown = new AtomicInteger(-1);
         UpdateCheck.Progress progress = (done, total) -> {
             int value = total > 0
@@ -256,9 +308,7 @@ public final class UpdateChecker {
                     ? String.format("%.1f of %.1f MB", done / 1e6, total / 1e6)
                     : String.format("%.1f MB", done / 1e6);
                 SwingUtilities.invokeLater(() -> {
-                    if (monitor.isCanceled()) {
-                        cancelled.set(true);
-                    } else {
+                    if (!monitor.isCanceled()) {
                         monitor.setNote(note);
                         monitor.setProgress(value);
                     }
@@ -267,42 +317,63 @@ public final class UpdateChecker {
             return !cancelled.get();
         };
         Thread thread = new Thread(() -> {
+            Exception failure = null;
             try {
                 Files.createDirectories(dir);
                 removeOtherFiles(dir, target);
                 UpdateCheck.download(installer, target, progress);
-                SwingUtilities.invokeLater(() -> {
-                    monitor.close();
-                    switch (type) {
-                    case MSI_TYPE -> install(simulator, target);
-                    case DMG_TYPE -> openDiskImage(simulator, target);
-                    default -> openPackage(simulator, target, type);
-                    }
-                });
-            } catch (InterruptedIOException exc) {
-                // cancelled by the user
-                SwingUtilities.invokeLater(monitor::close);
-            } catch (IOException exc) {
-                LOG.log(Level.WARNING, "Downloading the installer failed", exc);
-                SwingUtilities.invokeLater(() -> {
-                    monitor.close();
-                    int answer = JOptionPane
-                        .showOptionDialog(frame,
-                                          "Could not download the installer: " + exc.getMessage(),
-                                          TITLE, JOptionPane.DEFAULT_OPTION,
-                                          JOptionPane.WARNING_MESSAGE, null, FAILURE_ANSWERS,
-                                          FAILURE_ANSWERS[0]);
-                    if (answer == 0) {
-                        browse(frame, manifest.page());
-                    }
-                });
             } catch (InterruptedException exc) {
                 Thread.currentThread().interrupt();
-                SwingUtilities.invokeLater(monitor::close);
+                failure = exc;
+            } catch (IOException | RuntimeException exc) {
+                failure = exc;
             }
+            Exception outcome = failure;
+            SwingUtilities.invokeLater(() -> {
+                try {
+                    cancelPoll.stop();
+                    // a download may complete although it was just cancelled
+                    boolean stopped = cancelled.get() || monitor.isCanceled()
+                        || outcome instanceof InterruptedIOException
+                        || outcome instanceof InterruptedException;
+                    monitor.close();
+                    if (stopped) {
+                        // nothing to tell; the next download clears the directory
+                    } else if (outcome != null) {
+                        reportFailure(frame, manifest, outcome);
+                    } else {
+                        switch (type) {
+                        case MSI_TYPE -> install(simulator, manifest, target);
+                        case DMG_TYPE -> openDiskImage(simulator, target);
+                        default -> openPackage(simulator, target, type);
+                        }
+                    }
+                } finally {
+                    DOWNLOADING.set(false);
+                }
+            });
         }, "GROOVE update download");
         thread.setDaemon(true);
         thread.start();
+    }
+
+    /**
+     * Tells the user that the installer could not be downloaded, and offers
+     * the release page instead.
+     * Called on the event dispatch thread.
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private static void reportFailure(JFrame frame, Manifest manifest, Exception exc) {
+        LOG.log(Level.WARNING, "Downloading the installer failed", exc);
+        String reason = exc.getMessage();
+        int answer = JOptionPane
+            .showOptionDialog(frame, "Could not download the installer: " + (reason == null
+                ? exc.getClass().getSimpleName()
+                : reason), TITLE, JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE, null,
+                              FAILURE_ANSWERS, FAILURE_ANSWERS[0]);
+        if (answer == 0) {
+            browse(frame, manifest.page());
+        }
     }
 
     /**
@@ -326,22 +397,31 @@ public final class UpdateChecker {
     }
 
     /**
-     * Quits the Simulator, giving the user the chance to save unsaved
-     * changes, and starts the wizard of a downloaded installer. The
+     * Asks whether to install now, since the user may have gone on working
+     * during the download, and if so quits the Simulator, giving the user
+     * the chance to save unsaved changes, and starts the wizard of a
+     * downloaded installer. Once the wizard has started, GROOVE is closed
+     * whatever becomes of the installation. The
      * installation is per user, so it needs no elevation; the installer
      * replaces the running version on account of its upgrade code. The
      * wizard writes a log next to the installer.
      * Called on the event dispatch thread.
      */
     @AIGenerated("Claude Opus 5.5, 2026-12")
-    private static void install(Simulator simulator, Path msi) {
+    private static void install(Simulator simulator, Manifest manifest, Path msi) {
         String systemRoot = System.getenv("SystemRoot");
         String msiexec = systemRoot == null
             ? "msiexec"
             : systemRoot + File.separator + "System32" + File.separator + "msiexec.exe";
         Path log = msi.resolveSibling(INSTALL_LOG);
         List<String> command = List.of(msiexec, "/i", msi.toString(), "/l*v", log.toString());
-        if (!simulator.getActions().getQuitAction().tryInstall(command)) {
+        int answer = JOptionPane
+            .showOptionDialog(simulator.getFrame(), String
+                .format("<html>The installer of GROOVE %s is downloaded and verified.<br>"
+                    + "Close GROOVE and start the installation?", manifest.version()), TITLE,
+                              JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null,
+                              READY_ANSWERS, READY_ANSWERS[0]);
+        if (answer != 0 || !simulator.getActions().getQuitAction().tryInstall(command)) {
             JOptionPane
                 .showMessageDialog(simulator.getFrame(),
                                    "GROOVE was not updated. The downloaded installer is at\n" + msi,
@@ -363,7 +443,7 @@ public final class UpdateChecker {
         JFrame frame = simulator.getFrame();
         if (!open(dmg)) {
             JOptionPane
-                .showMessageDialog(frame, "<html>Could not open the disk image; it is at<br>" + dmg
+                .showMessageDialog(frame, "<html>Could not open the disk image; it is at<br>" + escape(dmg.toString())
                     + "<br>Open it, then close GROOVE and drag it into Applications.", TITLE,
                                    JOptionPane.WARNING_MESSAGE);
             return;
@@ -386,17 +466,22 @@ public final class UpdateChecker {
      * type, normally a software installer that asks for the password
      * needed to install as root. GROOVE keeps running: the package manager
      * replaces files by renaming new ones into place, so the running JVM
-     * keeps the jars it has open, and File &gt; Restart then starts the new
-     * version. Since not every desktop installs local packages, the
-     * message also gives the command that does.
+     * keeps the jars it has open, and File &gt; Restart starts the new
+     * version. That only holds for files that are open already, though: a
+     * class from a jar that the JVM has not opened yet is no longer found.
+     * The message therefore asks to restart at once. Since not every
+     * desktop installs local packages, it also gives the command that does.
      * Called on the event dispatch thread.
      * @param type {@code deb} or {@code rpm}
      */
     @AIGenerated("Claude Opus 5.5, 2026-12")
     private static void openPackage(Simulator simulator, Path pkg, String type) {
+        String file = escape(shellQuote(pkg.toString()));
+        // the packages are not signed, which zypper refuses by default
         String command = DEB_TYPE.equals(type)
-            ? "sudo apt install " + pkg
-            : "sudo dnf install " + pkg + "<br>or: sudo zypper install " + pkg;
+            ? "sudo apt install " + file
+            : "sudo dnf install " + file + "<br>or: sudo zypper install --allow-unsigned-rpm "
+                + file;
         String opened = open(pkg)
             ? "The package of the new version is opened with the software installer."
             : "Could not open the package with a software installer.";
@@ -404,9 +489,27 @@ public final class UpdateChecker {
             .showMessageDialog(simulator.getFrame(),
                                "<html>" + opened + "<br>If it does not install it, install it "
                                    + "from a terminal:<br><tt>" + command + "</tt><br><br>"
-                                   + "Once it is installed, File &gt; Restart starts the new "
-                                   + "version.",
+                                   + "Once it is installed, restart GROOVE at once "
+                                   + "(File &gt; Restart):<br>this starts the new version, and the "
+                                   + "running one may fail now that its files are replaced.",
                                TITLE, JOptionPane.INFORMATION_MESSAGE);
+    }
+
+    /**
+     * Quotes a string for use as a single word of a shell command, if it
+     * has any character that a shell might treat specially.
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public static String shellQuote(String word) {
+        return word.matches("[A-Za-z0-9_@%+=:,./-]+")
+            ? word
+            : "'" + word.replace("'", "'\\''") + "'";
+    }
+
+    /** Escapes a string for use in the HTML text of a dialog. */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private static String escape(String text) {
+        return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
 
     /**
@@ -461,6 +564,8 @@ public final class UpdateChecker {
         = {"Download Now", "Go to Release Page", "Later", "Skip This Version"};
     /** Answers to the request to close GROOVE for a replacement by hand. */
     private static final String[] CLOSE_ANSWERS = {"Close GROOVE", "Keep Running"};
+    /** Answers to the request to install a downloaded installer. */
+    private static final String[] READY_ANSWERS = {"Install Now", "Not Now"};
     /** Answers to the report of a failed download. */
     private static final String[] FAILURE_ANSWERS = {"Go to Release Page", "Close"};
     /** File type of the Windows installer. */
@@ -469,8 +574,10 @@ public final class UpdateChecker {
     private static final String DMG_TYPE = "dmg";
     /** File type of the Debian package. */
     private static final String DEB_TYPE = "deb";
-    /** Directory under the temporary directory to which installers are downloaded. */
-    private static final String DOWNLOAD_DIR = "groove-update";
+    /** Set while an installer is being downloaded. */
+    private static final AtomicBoolean DOWNLOADING = new AtomicBoolean();
+    /** Time between two looks at whether the download is cancelled, in milliseconds. */
+    private static final int CANCEL_POLL_MILLIS = 200;
     /** File name of the installation log, next to the installer. */
     private static final String INSTALL_LOG = "install.log";
     /** Maximum of the download progress. */

@@ -25,9 +25,12 @@ import java.net.URISyntaxException;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
@@ -37,6 +40,12 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Pattern;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
@@ -270,10 +279,53 @@ public final class UpdateCheck {
     }
 
     /**
+     * Returns the directory to which installers are downloaded: a
+     * directory of the user's own, so that nobody else can replace an
+     * installer between its verification and its use.
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public static Path downloadDir() {
+        return downloadDir(System.getProperty("os.name", ""),
+                           System.getProperty("java.io.tmpdir", "."),
+                           System.getProperty("user.home", "."), System.getenv("XDG_CACHE_HOME"));
+    }
+
+    /**
+     * Returns the directory to which installers are downloaded on a given
+     * operating system. On Windows and macOS that is a subdirectory of the
+     * temporary directory, which there is the user's own. On Linux the
+     * temporary directory is shared by all users, any of whom could create
+     * the subdirectory first and so own what is downloaded into it; the
+     * directory is therefore one in the user's cache directory. A pure
+     * function, for testing.
+     * @param osName the operating system, as {@code os.name} names it
+     * @param tmpDir the temporary directory
+     * @param home the user's home directory
+     * @param xdgCache the value of {@code XDG_CACHE_HOME}, if it is set
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public static Path downloadDir(String osName, String tmpDir, String home,
+                                   @Nullable String xdgCache) {
+        Path parent;
+        if (!osName.toLowerCase(Locale.ROOT).startsWith("linux")) {
+            parent = Path.of(tmpDir);
+        } else if (xdgCache != null && xdgCache.startsWith("/")) {
+            // the specification has a relative value ignored
+            parent = Path.of(xdgCache);
+        } else {
+            parent = Path.of(home, ".cache");
+        }
+        return parent.resolve(DOWNLOAD_DIR);
+    }
+
+    /**
      * Downloads an installer to a given file, verifying its SHA-256. The
      * download goes to a temporary file next to the target, which is renamed
      * to the target only once its hash is verified, and deleted otherwise; a
-     * failed download thus never leaves a file at the target.
+     * failed download thus never leaves a file at the target. The download
+     * fails if the response does not start within {@link #TIMEOUT}, or if
+     * no data arrives for {@link #STALL_TIMEOUT}; its total duration is not
+     * bounded.
      * @param installer the installer to download
      * @param target the file to download to; replaced if it exists
      * @param progress told of the progress of the download, and asked whether
@@ -291,14 +343,15 @@ public final class UpdateCheck {
             .connectTimeout(TIMEOUT)
             .followRedirects(HttpClient.Redirect.NORMAL)
             .build()) {
+            // no request timeout: from JDK 26 on it covers the response body
+            // as well, and would end every download that takes longer
             HttpRequest request = HttpRequest
                 .newBuilder(installer.uri())
-                .timeout(TIMEOUT)
                 .header("User-Agent", "GROOVE/" + Version.NUMBER)
                 .GET()
                 .build();
-            HttpResponse<InputStream> response
-                = client.send(request, HttpResponse.BodyHandlers.ofInputStream());
+            HttpResponse<InputStream> response = awaitResponse(client
+                .sendAsync(request, HttpResponse.BodyHandlers.ofInputStream()), progress);
             try (InputStream in = response.body()) {
                 int status = response.statusCode();
                 if (status != 200) {
@@ -312,38 +365,112 @@ public final class UpdateCheck {
     }
 
     /**
+     * Waits for the start of a response, for at most {@link #TIMEOUT},
+     * asking meanwhile whether to go on.
+     * @throws IOException if the request fails, is cancelled (an
+     * {@link InterruptedIOException}) or gets no response in time
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private static <T> HttpResponse<T> awaitResponse(CompletableFuture<HttpResponse<T>> future,
+                                                     Progress progress) throws IOException,
+                                                                        InterruptedException {
+        long start = System.nanoTime();
+        boolean done = false;
+        try {
+            while (true) {
+                try {
+                    HttpResponse<T> result = future.get(POLL.toMillis(), TimeUnit.MILLISECONDS);
+                    done = true;
+                    return result;
+                } catch (TimeoutException exc) {
+                    if (!progress.update(0, -1)) {
+                        throw new InterruptedIOException("Download cancelled");
+                    }
+                    if (System.nanoTime() - start >= TIMEOUT.toNanos()) {
+                        throw new HttpTimeoutException(String
+                            .format("No response within %d seconds", TIMEOUT.toSeconds()));
+                    }
+                }
+            }
+        } catch (ExecutionException exc) {
+            throw exc.getCause() instanceof IOException cause
+                ? cause
+                : new IOException(exc.getCause());
+        } finally {
+            if (!done) {
+                future.cancel(true);
+            }
+        }
+    }
+
+    /**
+     * Copies a stream to a given file, verifying its SHA-256, and failing
+     * if no data arrives for {@link #STALL_TIMEOUT}.
+     * @see #save(InputStream, long, Path, String, Progress, Duration)
+     */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    public static void save(InputStream in, long length, Path target, String sha256,
+                            Progress progress) throws IOException {
+        save(in, length, target, sha256, progress, STALL_TIMEOUT);
+    }
+
+    /**
      * Copies a stream to a given file, verifying its SHA-256. The copy goes
      * to a temporary file next to the target, which is renamed to the target
-     * only once its hash is verified, and deleted otherwise.
-     * @param in the stream to copy
+     * only once its hash is verified, and deleted otherwise. A watchdog
+     * thread closes the stream if the copy is cancelled or no data arrives
+     * for a given time, since a read that blocks can do neither by itself.
+     * @param in the stream to copy; closing it has to end a blocked read
      * @param length the expected length of the stream, or {@code -1} if unknown
      * @param target the file to copy to; replaced if it exists
      * @param sha256 the expected SHA-256 of the stream, in hexadecimal
      * @param progress told of the progress of the copy, and asked whether to
      * go on
-     * @throws IOException if the copy fails, is cancelled (an
+     * @param stall the time without data after which the copy fails
+     * @throws IOException if the copy fails, stalls, is cancelled (an
      * {@link InterruptedIOException}), or has the wrong hash
      */
-    @AIGenerated("Claude Opus 5.5, 2026-12")
+    @AIGenerated("Claude Fable 5.2, 2026-12")
     public static void save(InputStream in, long length, Path target, String sha256,
-                            Progress progress) throws IOException {
+                            Progress progress, Duration stall) throws IOException {
         Path part = target.resolveSibling(target.getFileName() + ".part");
         boolean done = false;
+        AtomicLong count = new AtomicLong();
+        AtomicReference<@Nullable IOException> abort = new AtomicReference<>();
+        Thread watchdog = new Thread(() -> watch(in, length, count, progress, stall, abort),
+            "GROOVE update watchdog");
+        watchdog.setDaemon(true);
         try {
             MessageDigest digest = newDigest();
-            try (OutputStream out = Files.newOutputStream(part)) {
+            // a link at the place of the temporary file is not followed: it
+            // would have the download overwrite whatever it points to
+            try (OutputStream out = Files
+                .newOutputStream(part, StandardOpenOption.CREATE, StandardOpenOption.WRITE,
+                                 StandardOpenOption.TRUNCATE_EXISTING, LinkOption.NOFOLLOW_LINKS)) {
                 byte[] buffer = new byte[64 * 1024];
-                long count = 0;
-                if (!progress.update(count, length)) {
+                if (!progress.update(0, length)) {
                     throw new InterruptedIOException("Download cancelled");
                 }
-                for (int read = in.read(buffer); read >= 0; read = in.read(buffer)) {
-                    out.write(buffer, 0, read);
-                    digest.update(buffer, 0, read);
-                    count += read;
-                    if (!progress.update(count, length)) {
-                        throw new InterruptedIOException("Download cancelled");
+                watchdog.start();
+                try {
+                    for (int read = in.read(buffer); read >= 0; read = in.read(buffer)) {
+                        out.write(buffer, 0, read);
+                        digest.update(buffer, 0, read);
+                        if (!progress.update(count.addAndGet(read), length)) {
+                            throw new InterruptedIOException("Download cancelled");
+                        }
                     }
+                } catch (IOException exc) {
+                    // a read ended by the watchdog fails for the watchdog's reason
+                    IOException reason = abort.get();
+                    throw reason == null
+                        ? exc
+                        : reason;
+                }
+                // a stream closed by the watchdog may also just end
+                IOException reason = abort.get();
+                if (reason != null) {
+                    throw reason;
                 }
             }
             String actual = HexFormat.of().formatHex(digest.digest());
@@ -354,9 +481,52 @@ public final class UpdateCheck {
             Files.move(part, target, StandardCopyOption.REPLACE_EXISTING);
             done = true;
         } finally {
+            watchdog.interrupt();
             if (!done) {
                 Files.deleteIfExists(part);
             }
+        }
+    }
+
+    /**
+     * Watches over a copy until interrupted: closes the stream that is
+     * copied, recording the reason, as soon as the copy is cancelled or no
+     * data has arrived for a given time.
+     * @param count the number of bytes copied so far
+     * @param abort set to the reason for closing the stream
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private static void watch(InputStream in, long length, AtomicLong count, Progress progress,
+                              Duration stall, AtomicReference<@Nullable IOException> abort) {
+        long seen = count.get();
+        long since = System.nanoTime();
+        try {
+            while (true) {
+                Thread.sleep(POLL.toMillis());
+                long now = count.get();
+                IOException reason = null;
+                if (!progress.update(now, length)) {
+                    reason = new InterruptedIOException("Download cancelled");
+                } else if (now != seen) {
+                    seen = now;
+                    since = System.nanoTime();
+                } else if (System.nanoTime() - since >= stall.toNanos()) {
+                    reason = new IOException(String
+                        .format("The download stalled: no data for %d seconds",
+                                stall.toSeconds()));
+                }
+                if (reason != null) {
+                    abort.set(reason);
+                    try {
+                        in.close();
+                    } catch (IOException exc) {
+                        // the read then fails or ends by itself
+                    }
+                    return;
+                }
+            }
+        } catch (InterruptedException exc) {
+            // the copy is over
         }
     }
 
@@ -384,6 +554,12 @@ public final class UpdateCheck {
         = URI.create("https://github.com/nl-utwente-groove/code/releases/latest");
     /** Time allowed for connecting, and for the response. */
     static private final Duration TIMEOUT = Duration.ofSeconds(15);
+    /** Time without data after which a download counts as stalled. */
+    static private final Duration STALL_TIMEOUT = Duration.ofSeconds(30);
+    /** Time between two looks at whether a download is cancelled or stalled. */
+    static private final Duration POLL = Duration.ofMillis(200);
+    /** Name of the directory to which installers are downloaded. */
+    static private final String DOWNLOAD_DIR = "groove-update";
     /** Manifest key of the release version. */
     static private final String VERSION_KEY = "version";
     /** Manifest key of the release page address. */
@@ -466,7 +642,9 @@ public final class UpdateCheck {
     public interface Progress {
         /**
          * Reports the progress of a download, and asks whether to go on.
-         * Called on the downloading thread.
+         * Called on the downloading thread, and at regular intervals on a
+         * watchdog thread as well, so that a download without progress can
+         * still be cancelled; implementations have to be thread-safe.
          * @param done the number of bytes downloaded so far
          * @param total the expected number of bytes, or {@code -1} if unknown
          * @return {@code false} if the download is to be cancelled
