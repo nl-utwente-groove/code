@@ -1,11 +1,12 @@
-# Sequence sorts (gh #942): state after slice C3, before C4
+# Sequence sorts (gh #942): state after slice C4
 
-Handoff state of 2026-12-12. The plan is
+State of 2026-12-13. The plan is
 [sequence-sorts-user-typing-plan.md](sequence-sorts-user-typing-plan.md); this file says
-where the work stands and what the slices so far settled. Phases A and B and the
+where the work stands and what the slices settled. Phases A and B and the
 slices C1 to C3 of phase C are built and merged into `sequence-sorts` (4430eb87e);
-what is left is slice C4, documentation, on branch `sequence-sorts-documentation`
-off it. Continue from "Next" at the end.
+slice C4, documentation, is written on branch `sequence-sorts-documentation` off it
+and on the website branch `prepare-release-8_1_0`, both awaiting review. With it
+the plan is carried out. "Next" at the end says what is left for the release.
 
 This is the compacted note. The record per slice (what was built in which order, the
 gates of every slice, the history of the family restriction on user operations) is in
@@ -658,6 +659,61 @@ Section 5.5 of the plan, on branch `userseq-element-types` (2990214f4).
   `UserTypeDisplayTest.testSequenceLabelTree` tests for the label tree (added after
   the suite run, run by itself, null check of the file clean).
 
+## Documentation (C4)
+
+Written on 2026-12-13, for gh #944 and all of gh #942. Every claim of the change log
+and of the manual was checked against the code by a second reader (a sub-agent that
+read the tests and ran probes); its corrections are in the texts, and the ones that
+correct this note are the second point.
+
+- **Change log.** `release/include/CHANGES.md`, under "Release 8.0.1, unreleased",
+  which becomes 8.1.0 together with the pom. Seventeen entries, the incompatible ones
+  marked: the removal of `cAt` and `cSize`, and the restriction on the names of user
+  types.
+- **What the check corrected in this note.** A user operation hides the sequence
+  operator of its name wherever it can type the call, also on arguments of known
+  sort (`size([1, 2])` is the user operation if that takes an `IntSeq`); the built-in
+  one is used where the user operation does not fit the arguments, where the context
+  asks for a sort it does not yield, and under a prefix. The names that can be hidden
+  include `eq` and `neq`. The grammar version 3.13 is stamped on every grammar that
+  this version saves, not only on those that use the new syntax. A node label
+  `int:size(a.xs)` still needs its prefix in a grammar without type graph.
+- **Syntax help.** The Expr tab had one entry for the constants of the five sequence
+  sorts, that of `userseq`: the help map has one item per syntax line, and the five
+  shared `[elems]`. There is one item for all of them now (`Algebras.getSeqLiteralHelp`;
+  the annotations on the constants of `Sort` are gone) and one for `AnyU`. The Ops tab
+  showed the result of an enumerator as `java.util.Set<sort>` and the parameter of a
+  collective operator as `java.util.List<sort>`, both of which a tool tip renders
+  with the part in angle brackets dropped; they name the sort now. That is a change
+  for `range` and `sum` of the releases as well. The node help of a constant in a host
+  graph says how a sequence is written. The control help of a sequence literal names
+  user values. `OperatorLister` marks a variable argument tail (`int*`), which the
+  bracket operator has. Test: `AlgebrasTest.testSequenceDocs`.
+- **`Version`.** The comment of grammar version 3.13 names the sequence sorts and the
+  removal of the accessors next to the declared user types.
+- **Web manual**, website branch `prepare-release-8_1_0` (off `main`, in the worktree
+  `.claude/worktrees/prepare-release-8_1_0` of the website repository, not pushed):
+  a section "Sequences" in the data chapter; the section on sequence components
+  rewritten as "Sequences in user code"; "Declared user types" and "User values in
+  the four algebras" new; the limitations brought up to date; the control chapter.
+  Both chapters say 8.1.0, so the branch is for the release, not before. The sample
+  grammar `user-seq.gps` uses `at` and `size` in place of the accessors, and its two
+  figures are rendered anew; the method `append` of `Poly` is renamed to `extend`,
+  since it would hide the sequence operator. `MakeRefs` marks a tail as
+  `OperatorLister` does; it runs against this build (tried, the pages not committed:
+  the reference pages are generated from the release build). The site builds, and
+  the links inside the data chapter resolve.
+- **Gates** (2026-12-13, on the working tree of the three commits): suite with slow
+  tests, without GUI tests, against the corpus, 1217 run, no failures, no skips;
+  whole-project null check no errors, 13 warnings, the baseline. The same suite on
+  the commit before the slice (12a30f1f8) runs 1216, so the 1217 that the section of
+  C3 gives for it was one too many; the one test added here is
+  `AlgebrasTest.testSequenceDocs`. No GUI tests and no build of the yFiles backend:
+  nothing under `gui/` is touched.
+- **Not done.** Nothing was looked at in the Simulator: the help entries were read
+  from the maps, not from the panel. The sample `user-types.gps` has no entry in the
+  README of the samples repository.
+
 ## Found on the way, not touched
 
 - An expression over a parameter of a function that is called with a constant fails
@@ -706,50 +762,15 @@ grammar needs phase A.
 
 ## Next
 
-1. **Slice C4, documentation**, on branch `sequence-sorts-documentation` off
-   `sequence-sorts` (4430eb87e); Arend, 2026-12-12: "Go ahead with C4". Nothing of it
-   is written. It covers phase A (gh #944) and all of gh #942, which go out together
-   in release 8.1.0 (decision 2). Its parts, from section 6 of the plan:
-   - **`release/include/CHANGES.md`.** The entries go under the unreleased heading,
-     which reads 8.0.1 as long as the pom does; the heading and the pom change
-     together at the release, not in this slice. There is one entry of this work so
-     far (the removal of `cAt` and `cSize`). To write: declared user types (gh #944:
-     `user=Stack:` on rule nodes and attributes, `user<Stack>` in control, shown as
-     `user<Stack>`, grammar version 3.13, names of user types restricted); the
-     sequence sorts `intseq`, `realseq`, `stringseq`, `boolseq`, `userseq` with their
-     operators, constants `[1, 2, 3]`, bracket expressions, the enumerator `elems`,
-     the sort prefix on control arguments; sequence types (`IntSeq` ..., `UserSeq<X>`)
-     in any position of a user operation and of a user type (no `UserSeq`
-     component); declared element types `userseq=Stack:` and `userseq<Stack>`; user
-     operations under all four algebra families, with the constant `AnyU` under
-     point; results of user operations checked (an improper one is the error
-     value); a user operation that has the name of a built-in sequence operator
-     hides it in a call with arguments of unknown sort, with a warning (the one way
-     in which a grammar of 7.7.0 to 8.0.0 can change meaning); node labels typed by
-     the sorts of the type graph. The sections of this note have the facts per
-     item; check each claim against the code or a test before writing it down.
-   - **Syntax help.** `AspectKind.computeHelp` and the node and edge doc maps: the
-     four system sequence prefixes have no entry of their own (the constant syntax
-     is on the sorts); `userseq` got its declared forms in C3. The Ops tab
-     (`Algebras.get*DocMap`) and `OperatorLister`: check that every sequence sort and
-     the bracket operator, `elems` and the user operations appear as intended. The
-     help of the control language (`Ctrl.g` help comments) for `userseq<Name>`, the
-     sequence types and the sort prefix on arguments.
-   - **Web manual**, on a branch of the website repository (see the memory notes
-     on website updates and on the worktree command guard for where it is and how to
-     commit there), not pushed. Item 3 below lists what the manual says today that
-     is no longer true. The memory note lists what else is batched for the next
-     release (gh #948 among others); whether that goes into the same branch is
-     Arend's call, ask once. The reference pages are regenerated from a release
-     build, so they wait for the release.
-   - Gates: the slice changes help texts and possibly `gui/` (the syntax help
-     panels): default suite with slow tests, null check, and the GUI tests if
-     anything under `gui/` is touched (ask Arend before running them).
-2. Put to Arend and not answered, not to be asked again: that `let:xs = []` in a
-   host graph needs its prefix.
-3. `CHANGES` and the web manual, together with those of phase A. The manual says that
-   user operations need the default family, that a sequence is allowed in last
-   position only, that the name of a sequence-valued field is reserved and that it
-   has the accessors `cAt` and `cSize`; all four go when the batch of this work is written (the website-updates list), and the
-   bracket expressions come in with the sequence sorts. The syntax help has no entry
-   for the sequence prefixes (the constant syntax is on the sorts).
+1. **Review and merge** of slice C4: `sequence-sorts-documentation` into
+   `sequence-sorts`; the website branch `prepare-release-8_1_0` into `main` of the
+   website repository at the release.
+2. **At the release 8.1.0**: the pom `revision` (both poms) and the heading of the
+   change log change together; the reference pages of the web manual are regenerated
+   from the release build (`make-refs.sh`), and the figures if wanted
+   (`make-figures.sh`, which needs a build of 8.1.0 for `user-seq.gps`).
+3. Put to Arend and not answered, not to be asked again: that `let:xs = []` in a
+   host graph needs its prefix. The manual says that it does.
+4. Open from the slices, none of them blocking: gh #963 and the items under "Found
+   on the way, not touched"; the later options of the design note (guarded uses as
+   knowledge, overloading of user operations).
