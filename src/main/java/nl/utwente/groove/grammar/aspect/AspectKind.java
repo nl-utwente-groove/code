@@ -612,7 +612,10 @@ public enum AspectKind {
                     s = "sort.COLON.constant";
                     h = "Constant value node";
                     b.add("Represents value %2$s of sort %1$s");
-                    p.and(sortPar).and("literal value of sort %1$s");
+                    p
+                        .and(sortPar)
+                        .and("literal value of sort %1$s; for a sequence sort,<br>"
+                            + "the literals of its elements in square brackets, separated by commas");
                 } else {
                     s = "sort.COLON.[expr]";
                     h = "Variable or value node";

@@ -493,7 +493,7 @@ literal
     REAL_LIT
   | //@S arg: LSQUARE [in_arg (COMMA in_arg)*] RSQUARE
     //@B Sequence, consisting of a possibly empty, comma-separated list
-    //@B of input arguments of one type: integer, real, string or boolean.
+    //@B of input arguments of one type: integer, real, string, boolean or user-defined.
     //@B The elements may be constants, variables and operator invocations.
     LSQUARE^ (in_arg (COMMA! in_arg)*)? RSQUARE
   ;

@@ -215,12 +215,6 @@ public enum Sort {
         }
     },
     /** Sort of the sequences of integers. */
-    @Syntax("LSQUARE.elems.RSQUARE")
-    @ToolTipHeader("Integer sequence literal")
-    @ToolTipBody({"Representation of an INTSEQ constant.",
-        "In a rule or a control program the elements may be other INT-typed expressions",
-        "as well; the sequence then consists of their values."})
-    @ToolTipPars("comma-separated list of INT literals, which may be empty")
     INTSEQ(Keywords.INTSEQ, IntSeqSignature.class, EnumSet.allOf(IntSeqSignature.Op.class),
         Keywords.NAIS, INT) {
         @Override
@@ -239,12 +233,6 @@ public enum Sort {
         }
     },
     /** Sort of the sequences of reals. */
-    @Syntax("LSQUARE.elems.RSQUARE")
-    @ToolTipHeader("Real sequence literal")
-    @ToolTipBody({"Representation of a REALSEQ constant.",
-        "In a rule or a control program the elements may be other REAL-typed expressions",
-        "as well; the sequence then consists of their values."})
-    @ToolTipPars("comma-separated list of REAL literals, which may be empty")
     REALSEQ(Keywords.REALSEQ, RealSeqSignature.class, EnumSet.allOf(RealSeqSignature.Op.class),
         Keywords.NARS, REAL) {
         @Override
@@ -263,12 +251,6 @@ public enum Sort {
         }
     },
     /** Sort of the sequences of strings. */
-    @Syntax("LSQUARE.elems.RSQUARE")
-    @ToolTipHeader("String sequence literal")
-    @ToolTipBody({"Representation of a STRINGSEQ constant.",
-        "In a rule or a control program the elements may be other STRING-typed expressions",
-        "as well; the sequence then consists of their values."})
-    @ToolTipPars("comma-separated list of STRING literals, which may be empty")
     STRINGSEQ(Keywords.STRINGSEQ, StringSeqSignature.class,
         EnumSet.allOf(StringSeqSignature.Op.class), Keywords.NASS, STRING) {
         @Override
@@ -287,12 +269,6 @@ public enum Sort {
         }
     },
     /** Sort of the sequences of booleans. */
-    @Syntax("LSQUARE.elems.RSQUARE")
-    @ToolTipHeader("Boolean sequence literal")
-    @ToolTipBody({"Representation of a BOOLSEQ constant.",
-        "In a rule or a control program the elements may be other BOOL-typed expressions",
-        "as well; the sequence then consists of their values."})
-    @ToolTipPars("comma-separated list of BOOL literals, which may be empty")
     BOOLSEQ(Keywords.BOOLSEQ, BoolSeqSignature.class, EnumSet.allOf(BoolSeqSignature.Op.class),
         Keywords.NABS, BOOL) {
         @Override
@@ -311,12 +287,6 @@ public enum Sort {
         }
     },
     /** Sort of the sequences of user-defined values (gh #942). */
-    @Syntax("LSQUARE.elems.RSQUARE")
-    @ToolTipHeader("User sequence literal")
-    @ToolTipBody({"Representation of a USERSEQ constant.",
-        "In a rule or a control program the elements may be other USER-typed expressions",
-        "as well; the sequence then consists of their values."})
-    @ToolTipPars("comma-separated list of USER constants, which may be empty")
     USERSEQ(Keywords.USERSEQ, UserSeqSignature.class, EnumSet.allOf(UserSeqSignature.Op.class),
         Keywords.NAUS, USER) {
         @Override

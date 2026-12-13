@@ -67,6 +67,10 @@ public class OperatorLister extends GrooveCmdLineTool<List<String[]>> {
                     }
                     argTypes.append(argType.getName());
                 }
+                if (op.hasTail()) {
+                    // the last parameter stands for any number of arguments
+                    argTypes.append("*");
+                }
                 String[] line = {sig.getName(), op.getName(), op.getSymbol(), op.getDescription(),
                     op.getResultSort()
                         .getName(),

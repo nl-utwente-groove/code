@@ -42,9 +42,11 @@ import nl.utwente.groove.annotation.ToolTipHeader;
 import nl.utwente.groove.annotation.ToolTipPars;
 import nl.utwente.groove.annotation.UserOperation;
 import nl.utwente.groove.annotation.UserType;
+import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.Exceptions;
 import nl.utwente.groove.util.Factory;
 import nl.utwente.groove.util.HTMLConverter;
+import nl.utwente.groove.util.Keywords;
 import nl.utwente.groove.util.Strings;
 import nl.utwente.groove.util.parse.OpKind.Placement;
 
@@ -93,6 +95,11 @@ public class Algebras {
             sigMap.put("Q" + method.getName(), method.getName());
             Help help = Help.createHelp(method, sigMap);
             if (help != null) {
+                if (method.getGenericReturnType() instanceof ParameterizedType set
+                    && set.getRawType() == Set.class) {
+                    // an enumerator yields each of the values in the set
+                    help.setResultsort(set.getActualTypeArguments()[0].getTypeName());
+                }
                 // add a message about the signatures that implement this method
                 var forSorts = getSorts(method);
                 var plural = forSorts.size() > 1
@@ -129,7 +136,8 @@ public class Algebras {
                         continue;
                     }
                     var sortName = param.getTypeName();
-                    if (sortName.endsWith("List")) {
+                    if (param instanceof ParameterizedType list && list.getRawType() == List.class) {
+                        // the quantified values of a collection operator
                         sortName = "%1$s";
                     }
                     help
@@ -300,6 +308,8 @@ public class Algebras {
         for (var sort : Sort.values()) {
             result.add(getLiteralHelp(sort));
         }
+        result.add(getSeqLiteralHelp());
+        result.add(getUserPointHelp());
         result.add(getParenthesisHelp());
         result.add(getOperatorHelp());
         return result;
@@ -311,6 +321,53 @@ public class Algebras {
         } catch (NoSuchFieldException exc) {
             throw Exceptions.unreachable();
         }
+    }
+
+    /**
+     * Returns the help item for the constants of the sequence sorts.
+     * There is one item for all of them, since they share their syntax
+     * (and a syntax help map has one item per syntax line).
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    static private Help getSeqLiteralHelp() {
+        var seqSorts = Arrays.stream(Sort.values()).filter(Sort::isSequence).toList();
+        var elemSorts = seqSorts.stream().map(Sort::getElementSort).toList();
+        var result = new Help(tokenMap);
+        result.setSyntax("LSQUARE.elems.RSQUARE");
+        result.setHeader("Sequence literal");
+        result
+            .addBody("Representation of a constant of a sequence sort ("
+                + Strings.toString(seqSorts.toArray(), "", "", ", ", " or ")
+                + "), determined by the sort of its elements.");
+        result
+            .addBody("In a rule or a control program the elements may be other expressions "
+                + "of the element sort as well; the sequence then consists of their values.");
+        result
+            .addBody("The empty sequence [] has no sort of its own: where its context "
+                + "does not determine one, prefix it by its sort, as in INTSEQ:[]");
+        result
+            .addPar("comma-separated list of literals of one sort ("
+                + Strings.toString(elemSorts.toArray(), "", "", ", ", " or ")
+                + "), which may be empty");
+        return result;
+    }
+
+    /**
+     * Returns the help item for the constant that stands for the
+     * one value of sort {@link Sort#USER} in the point algebra family.
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    static private Help getUserPointHelp() {
+        var result = new Help(tokenMap);
+        result.setSyntax("ANYU");
+        result.setHeader("User point value");
+        result
+            .addBody("Representation of the single USER value of the point algebra family, "
+                + "as shown in a state that is explored under that family.");
+        result
+            .addBody("Only allowed in a host graph of a grammar that has the point algebra family: "
+                + "not in a rule or a control program, and not as an element of a sequence.");
+        return result;
     }
 
     static private Help getParenthesisHelp() {
@@ -432,6 +489,7 @@ public class Algebras {
         tokenMap.put("DOT", ".");
         tokenMap.put("TRUE", "true");
         tokenMap.put("FALSE", "false");
+        tokenMap.put("ANYU", Keywords.ANYU);
         tokenMap.put("MAIN", "%1$s");
         tokenMap.put(ELEM_NAME, "element");
         for (var sort : Sort.values()) {
