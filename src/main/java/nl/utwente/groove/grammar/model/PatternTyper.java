@@ -26,6 +26,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.SortedMap;
 import java.util.TreeMap;
+import java.util.stream.Collectors;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
@@ -45,7 +46,6 @@ import nl.utwente.groove.grammar.type.TypeElement;
 import nl.utwente.groove.grammar.type.TypeGraph;
 import nl.utwente.groove.grammar.type.TypeNode;
 import nl.utwente.groove.util.Exceptions;
-import nl.utwente.groove.util.Strings;
 import nl.utwente.groove.util.parse.FormatErrorSet;
 import nl.utwente.groove.util.parse.FormatException;
 
@@ -139,12 +139,19 @@ class PatternTyper {
                 Set<? extends TypeElement> lhsTypes = entry.getValue();
                 lhsTypes.removeAll(this.typeMap.getVarTypes(var));
                 if (!lhsTypes.isEmpty()) {
+                    // listed in the order of their text: the order of the set depends
+                    // on the numbers of the type nodes, which change with every new sort
+                    String typeList = lhsTypes
+                        .stream()
+                        .map(Object::toString)
+                        .sorted()
+                        .collect(Collectors.joining(", "));
                     this.errors
                         .add("Invalid %s type%s %s for creator variable %s",
                              var.getKind().getDescription(false), lhsTypes.size() == 1
                                  ? ""
                                  : "s",
-                             Strings.toString(lhsTypes.toArray(), "", "", ", "), var);
+                             typeList, var);
                 }
             }
             this.errors.throwException();

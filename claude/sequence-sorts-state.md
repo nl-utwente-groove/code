@@ -772,9 +772,11 @@ fast-forward.
   null itself, which c33b01bae's `assert field != null` in `JavaUserAlgebra.toValidTerm`
   did not allow for. Found in the review of `userseq-sort`; repaired on
   `user-value-check` (2c761e5d7), merged into `userseq-user-ops`.
-- The error message of `RuleGraphMorphism.varTyping` lists two edge types out of a
-  hash set; sorting them would stop the golden of `rules/varTypes` from shifting
-  with every new sort.
+- The error message "Invalid edge types ... for creator variable" (`PatternTyper`)
+  listed the types out of a hash set, so the golden of `rules/varTypes` shifted with
+  every new sort. Repaired after the merge, on branch
+  `creator-variable-message-order` off master: the types are listed in the order of
+  their text.
 
 ## Sample grammar for phase A
 
@@ -795,15 +797,15 @@ grammar needs phase A.
 
 ## Next
 
-1. **Merge**: forward `sequence-sorts` to `sequence-sorts-merge-master`, then merge
-   it into master; gh #942 can be closed with that. The website branch
-   `prepare-release-8_1_0` goes into `main` of the website repository at the release.
+1. **Merged**: all of it is on master since 2026-12-13 (44163de2a), and gh #942 is
+   closed. The website branch `prepare-release-8_1_0` goes into `main` of the
+   website repository at the release.
 2. **At the release 8.1.0**: the pom `revision` (both poms) and the heading of the
    change log change together; the reference pages of the web manual are regenerated
    from the release build (`make-refs.sh`), and the figures if wanted
    (`make-figures.sh`, which needs a build of 8.1.0 for `user-seq.gps`).
 3. Put to Arend and not answered, not to be asked again: that `let:xs = []` in a
    host graph needs its prefix. The manual says that it does.
-4. Open from the slices, none of them blocking: the last item under "Found on the
-   way, not touched" (the others are fixed on master); the later options of the design note (guarded uses as
+4. Open from the slices: nothing under "Found on the way, not touched" (all of it
+   is fixed); the later options of the design note (guarded uses as
    knowledge, overloading of user operations).
