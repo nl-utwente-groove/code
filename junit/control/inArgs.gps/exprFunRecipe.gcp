@@ -1,0 +1,6 @@
+recipe r(int z) { inIntOutInt(z * 10, _); }
+function g(int y) { r(y + 1); }
+int a := outInt();
+int b := inIntOutInt(a + 10);
+g(b);
+inIntOutInt(a, _);

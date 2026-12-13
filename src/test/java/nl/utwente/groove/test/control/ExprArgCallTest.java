@@ -101,6 +101,25 @@ public class ExprArgCallTest {
         test("exprFunRunning", "4,5", "105,106");
     }
 
+    /** A function calling a recipe with an expression argument, in a step that enters both:
+     * the arguments of the recipe transition itself are composed across the function call,
+     * apart from those of the rule call inside the recipe. */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    @Test
+    public void testFunctionRecipe() {
+        test("exprFunRecipe", "11,12", "130,131", "1,2");
+        Set<String> actual = explore("exprFunRecipe")
+            .edgeSet()
+            .stream()
+            .filter(RecipeTransition.class::isInstance)
+            .map(t -> Arrays
+                .stream(t.getArguments())
+                .map(n -> ((ValueNode) n).getValue().toString())
+                .collect(Collectors.joining(",")))
+            .collect(Collectors.toCollection(TreeSet::new));
+        assertEquals(Set.of("13"), actual);
+    }
+
     /** Explores the fixture grammar under a given control program and compares
      * the argument pairs of all {@code inIntOutInt} applications with the expected ones. */
     private void test(String control, String... expected) {
