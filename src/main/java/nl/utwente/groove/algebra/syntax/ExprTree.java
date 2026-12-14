@@ -726,9 +726,9 @@ public class ExprTree extends AExprTree<ExprTree.ExprOp,ExprTree> {
             }
             var op = Operator.getOp(Sort.USER, name);
             if (op == null || !UserSignature.isField(op)) {
-                var hint = op != null && UserSignature.hasReceiver(op)
-                    ? String.format("; write '%s()' for the operation of that name", name)
-                    : "";
+                var hint = op == null
+                    ? ""
+                    : UserSignature.getNoFieldHint(op);
                 throw new FormatException("'%s' in '%s' is not a field of a user type%s", name, id,
                     hint);
             }

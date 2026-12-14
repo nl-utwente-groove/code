@@ -317,9 +317,15 @@ public class ExprTreeParser extends ATermTreeParser<ExprTree.ExprOp,ExprTree> {
             result.setFieldAccess();
         }
         if (result == null || result.getCandidates().isEmpty()) {
-            var hint = op != null && op.getOperators().stream().anyMatch(UserSignature::hasReceiver)
-                ? String.format("; write '%s()' for the operation of that name", name)
-                : "";
+            var hint = op == null
+                ? ""
+                : op
+                    .getOperators()
+                    .stream()
+                    .map(UserSignature::getNoFieldHint)
+                    .filter(h -> !h.isEmpty())
+                    .findFirst()
+                    .orElse("");
             throw new ParseException("'%s' is not a field of a user type%s", name, hint);
         }
         result.addArg(receiver);

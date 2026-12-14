@@ -37,7 +37,7 @@ import nl.utwente.groove.util.AIGenerated;
 @NonNullByDefault
 public interface UserContainer<T extends UserContainer<T>> extends UserNamed {
     /** Returns the elements of this container: a sequence-valued field. */
-    @UserOperation
+    @UserOperation(field = true)
     IntSeq items();
 
     /** Returns the element that is next in line. */

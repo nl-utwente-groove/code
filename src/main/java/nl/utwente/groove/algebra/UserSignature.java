@@ -332,6 +332,11 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
             result
                 .addError("User operation '%s' differs from operation '%s', which it implements, in being indeterminate",
                           memberName, opName);
+        } else if (annotation != null && annotation.field() && !opAnnotation.field()) {
+            // the other way around there is nothing wrong: the user interface decides
+            result
+                .addError("User operation '%s' is declared a field, which operation '%s', which it implements, is not",
+                          memberName, opName);
         }
         return true;
     }
@@ -1588,17 +1593,23 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
         return impl != null && impl.receiver() != null;
     }
 
-    /** Tests if a given operator is a field of a user type: a user operation that
-     * yields the value of a component of the record. Such an operation can be written
-     * without parentheses, as in {@code p.x} (gh #951).
-     * A field that implements an operation of a user interface is none in this sense:
-     * the operator is that of the user interface, in which it is a method.
+    /** Tests if a given operator is a field of a user value: a user operation that
+     * yields the value of a component of a user type, or one that is declared a
+     * {@linkplain UserOperation#field() field} of a user type or user interface.
+     * Such an operation is written without parentheses, as in {@code p.x} (gh #951).
+     * A component that implements an operation of a user interface is a field
+     * if the user interface declares the operation to be one: the operator is
+     * that of the user interface.
      */
     @AIGenerated("Claude Fable 5.2, 2026-12")
     public static boolean isField(Operator op) {
         var impl = implementations.get(op);
         if (impl == null || !(impl.executable() instanceof Method method)) {
             return false;
+        }
+        var annotation = method.getAnnotation(UserOperation.class);
+        if (annotation != null && annotation.field()) {
+            return true;
         }
         var components = method.getDeclaringClass().getRecordComponents();
         if (components == null) {
@@ -1611,6 +1622,22 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
             }
         }
         return false;
+    }
+
+    /** Returns the hint that goes with the error that a given operator is no field,
+     * on how to write the operation that it is: empty if the operator has no
+     * receiving object.
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public static String getNoFieldHint(Operator op) {
+        if (!hasReceiver(op)) {
+            return "";
+        }
+        var result = String.format("; write '%s()' for the operation of that name", op.getName());
+        if (op.getArity() == 1) {
+            result += ", or declare it a field (@UserOperation(field = true))";
+        }
+        return result;
     }
 
     /** Tests if a given name is the simple name of a currently loaded user class:
@@ -1819,6 +1846,22 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
         try {
             var op = new Operator(m);
             boolean isObjectMethod = !Modifier.isStatic(m.getModifiers());
+            var annotation = m.getAnnotation(UserOperation.class);
+            if (annotation != null && annotation.field()) {
+                // a field is read off a value, without further arguments (gh #951)
+                var problem = !isObjectMethod
+                    ? "is static"
+                    : m.getParameterCount() > 0
+                        ? "has parameters"
+                        : annotation.indeterminate()
+                            ? "is indeterminate"
+                            : null;
+                if (problem != null) {
+                    errors
+                        .add("User operation '%s.%s' is declared a field but %s", className,
+                             m.getName(), problem);
+                }
+            }
             var tailType = Operator.getTailType(m);
             var elemTypes = Operator.getSeqElementTypes(m);
             for (int i = 0; i < op.getArity(); i++) {

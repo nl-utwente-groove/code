@@ -240,6 +240,37 @@ public class UserSignatureTest {
         assertTrue(fieldTip, fieldTip.contains("Can also be written intField(self)."));
     }
 
+    /** Tests the operations that are declared a field (gh #951): an operation of a
+     * user interface or a method of a user type, without parameters, is a field by
+     * that declaration, as a component of a user type is without it; a component
+     * that implements an operation of a user interface is a field if the user
+     * interface says so.
+     */
+    @Test
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public void testDeclaredField() {
+        load("UserTypeBox", "UserTypeCrate");
+        for (var name : List.of("weight", "halfLoad", "label", "load")) {
+            assertTrue(name, UserSignature.isField(getOp(name)));
+        }
+        assertFalse(UserSignature.isField(getOp("volume")));
+        var docMap = Algebras.getOpDocMap();
+        assertEquals("[int:]self.weight", toText(getItem(docMap, "weight")));
+        assertEquals("[user:]self.volume()", toText(getItem(docMap, "volume")));
+        checkErrors("UserTypeFieldErrors", "UserTypeFieldErrors.scaled' is declared a field but has parameters",
+                    "UserTypeFieldErrors.guessed' is declared a field but is indeterminate",
+                    "UserTypeFieldErrors.fixed' is declared a field but is static",
+                    "UserTypeFieldErrors.volume' is declared a field, which operation");
+    }
+
+    /** Returns the loaded user operator of a given name. */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private Operator getOp(String name) {
+        var result = UserSignature.getOperators().get(name);
+        assertNotNull(name, result);
+        return result;
+    }
+
     /** Tests that the operator documentation is computed anew when user classes
      * are loaded: it then is another object, which documents the operations of
      * the new classes. The syntax help of the graph editor relies on the change

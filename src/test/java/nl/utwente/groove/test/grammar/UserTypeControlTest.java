@@ -119,6 +119,8 @@ public class UserTypeControlTest {
         assertErrors(List.of(), "inInt(UserTypeCounter(\"c\",5).count);");
         assertErrors(List.of(), "user k := outU(); inInt(k.count); inInt(k.count + 1);");
         assertErrors(List.of(), "user k := outU(); inInt(int:k.count); inInt(k.count());");
+        // a field that the user interface of the stack declares
+        assertErrors(List.of(), decl + "inInt(size(s.items)); inInt(at(s.push(1).items, 0));");
         // the receiver is checked as a variable, and against its declared type
         assertTrue(errors("inInt(t.next());").contains("Local variable t not declared"));
         assertErrorText("UserTypeCounter", decl + "inInt(s.count);");
