@@ -1015,6 +1015,34 @@ better as a cast that yields the error value. Where that leaves it:
 - Under overloading (section 8.2, kind A) the implementation is selected by dispatch
   anyway; the prefix is not needed to select, only to make the type known.
 
+**Third round, same day: Arend's preferences on the predicate.**
+
+- *Strict, so `NaB` for `NaU`*, if strictness has been kept so far. It has: every
+  operation, built-in or user, is applied through `Operation.apply`, which yields
+  the error value of the result sort for any argument that is an error value, before
+  the operation is invoked; matching (`OperatorNodeSearchItem`, by `applyStrict`) and
+  the evaluation of expressions (`AlgebraFamily`) both go through it, and no operator
+  can look at an error value. Not checked: an error value as an element of a
+  collection argument. Consequence, and a correction of what I first wrote in the
+  issue (that `false` and `NaB` do not differ under `test:`): they differ under a
+  negated test. With `NaB` neither the rule for stacks nor the rule for what is not a
+  stack matches an error value, which is right, an error value being of no type.
+- *A test should narrow what is known*, though that may be fragile, since it makes
+  what is known of a value depend on an edge elsewhere. My view: the dependency is of
+  the kind a declaration has (take it away and the uses stop typing), and most of what
+  makes section 10 delicate does not arise if the narrowing is kept to this one case:
+  - only the type predicate itself under `test:`, on a node of the rule, not an
+    arbitrary guarded operation; it is recognised by its form, and the message for a
+    value that is not known can name it as the remedy next to a declaration;
+  - one direction, from the test to the node, so no fixed point;
+  - on the level of the test and further in, never further out (as in section 10);
+  - only positively. "Not a stack" would narrow to the other user types that are
+    loaded, which is the accident of loading that the field contract was made to
+    avoid; a negated test, or one under a disjunction, tells nothing.
+- If a test narrows, the cast has little left to do: narrowing without blocking,
+  which a rule seldom wants and a one-line user operation gives. The predicate would
+  then be the part to build first.
+
 **Open.**
 
 - What the prefix binds to. A sort prefix covers the whole chain that follows it
