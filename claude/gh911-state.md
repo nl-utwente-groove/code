@@ -127,19 +127,22 @@ On `57db66706`, 2026-12-14:
 - `grammar-smoke`: `ExplorationTest` 26, all counts as expected.
 - With the debug flag of `RuleApplication` on, which runs the reconstruction for
   every application: `RuleApplicationTest`, `EventProofTest`, `DeterminismTest` pass.
-- **The GUI tests (`*GuiTest`) have not tested anything yet.** Arend gave the
-  go-ahead and they were run in his Terminal panel, but all eight classes skipped
-  for want of a display: his Windows session was a disconnected Remote Desktop
-  session, in which Java is headless everywhere on the machine (`query session`
-  shows the state). They need a connected session.
 - Afterwards, at Arend's request, `@NonNullByDefault` on the event classes
   (`RuleEvent`, `AbstractRuleEvent`, `CompositeEvent`, `BasicEvent`), with the null
   check, the fast suite (1242, 5 skips) and the determinism classes run again on the
   result. Still without it: `PlanSearchStrategy` and `ConditionSearchItem`, whose web
   is the whole of `match.plan` (`SearchItem`, its records, every search item class).
+- The GUI tests (`*GuiTest`), on the annotated tree (b87b13678), in Arend's Terminal
+  panel: 23 tests in eight classes, no failures, no skips (`EditorCancelGuiTest` 2,
+  `DisplaySwitchGuiTest` 5, `LTSBackgroundGuiTest` 1, `LabelCountGuiTest` 2,
+  `SaveGrammarAsGuiTest` 3, `SimulatorGuiTest` 6, `UserDisplayGuiTest` 2,
+  `WarningDisplayGuiTest` 2). A first run skipped every class: Arend's Windows
+  session was then a disconnected Remote Desktop session, in which Java is headless
+  everywhere on the machine, the Terminal panel included (`query session` shows the
+  state). A session's own shell is headless in any case, so the run goes through the
+  Terminal panel.
 
 ## Open with Arend
 
-Nothing on the design. The GUI tests for step 2 are still to be run with a display
-(see the gate): a session can do that once Arend's Windows session is connected.
-Then the review of step 2, and whether it goes to master before step 3 or with it.
+Nothing on the design, and nothing left of the gate. The review of step 2, and
+whether it goes to master before step 3 or with it.
