@@ -21,8 +21,8 @@ import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.Map;
 
+import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.Exceptions;
-import nl.utwente.groove.util.Pair;
 import nl.utwente.groove.util.Unicode;
 import nl.utwente.groove.util.line.Line.ColorType;
 import nl.utwente.groove.util.line.Line.Style;
@@ -56,11 +56,11 @@ public class TeXLineFormat extends LineFormat<TeXLineFormat.TeXBuilder> {
     public TeXBuilder applyAtomic(String text) {
         TeXBuilder result = createResult();
         for (char c : text.toCharArray()) {
-            Pair<String,Mode> spec = getCharSpec(c);
+            CharSpec spec = getCharSpec(c);
             if (spec == null) {
                 result.append("" + c, Mode.TEXT);
             } else {
-                result.append(spec.one(), spec.two());
+                result.append(spec.text(), spec.mode());
             }
         }
         return result;
@@ -172,16 +172,26 @@ public class TeXLineFormat extends LineFormat<TeXLineFormat.TeXBuilder> {
      * returns a LaTeX string and a flag indicating whether the string should
      * set in math mode.
      */
-    private static Pair<String,Mode> getCharSpec(char c) {
+    private static CharSpec getCharSpec(char c) {
         return charMap.get(c);
     }
 
     /** Adds an entry to the {@link #charMap}. */
     private static void addChar(char c, String s, Mode mode) {
-        charMap.put(c, Pair.newPair(s, mode));
+        charMap.put(c, new CharSpec(s, mode));
     }
 
-    private static Map<Character,Pair<String,Mode>> charMap = new HashMap<>();
+    private static Map<Character,CharSpec> charMap = new HashMap<>();
+
+    /**
+     * LaTeX rendering of a special character.
+     * @param text the LaTeX string for the character
+     * @param mode the mode in which the string should be set
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private record CharSpec(String text, Mode mode) {
+        // no members beyond the components
+    }
 
     static {
         addChar(Unicode.EXISTS, "\\exists", Mode.MATH);

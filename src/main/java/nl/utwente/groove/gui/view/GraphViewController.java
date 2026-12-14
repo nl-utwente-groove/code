@@ -47,8 +47,8 @@ import nl.utwente.groove.gui.menu.MyJMenu;
 import nl.utwente.groove.gui.menu.SetLayoutMenu;
 import nl.utwente.groove.gui.menu.ShowHideMenu;
 import nl.utwente.groove.gui.menu.ZoomMenu;
+import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.Exceptions;
-import nl.utwente.groove.util.Pair;
 
 /**
  * Display controller associated with a single {@link GraphCanvas}.
@@ -196,12 +196,22 @@ public abstract class GraphViewController<G extends Graph> {
         OptionRefreshListener listener = getCanvas().getRefreshListener(option);
         if (listener != null) {
             getOptions().addOptionListener(option, listener);
-            this.optionListeners.add(Pair.newPair(option, listener));
+            this.optionListeners.add(new OptionListener(option, listener));
         }
     }
 
     /** The option listeners registered by this controller. */
-    private final List<Pair<String,OptionRefreshListener>> optionListeners = new LinkedList<>();
+    private final List<OptionListener> optionListeners = new LinkedList<>();
+
+    /**
+     * Refresh listener registered by this controller, with the option it listens to.
+     * @param option the name of the option
+     * @param listener the listener registered for the option
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private record OptionListener(String option, OptionRefreshListener listener) {
+        // no members beyond the components
+    }
 
     /**
      * Removes the listeners registered by this controller,
@@ -212,8 +222,8 @@ public abstract class GraphViewController<G extends Graph> {
         if (context != null) {
             context.canvasDetached(getCanvas());
         }
-        for (Pair<String,OptionRefreshListener> record : this.optionListeners) {
-            getOptions().removeOptionListener(record.one(), record.two());
+        for (OptionListener record : this.optionListeners) {
+            getOptions().removeOptionListener(record.option(), record.listener());
         }
         this.optionListeners.clear();
     }

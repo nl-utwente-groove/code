@@ -65,7 +65,6 @@ import nl.utwente.groove.graph.plain.PlainNode;
 import nl.utwente.groove.util.DebugFlag;
 import nl.utwente.groove.util.Factory;
 import nl.utwente.groove.util.Keywords;
-import nl.utwente.groove.util.Pair;
 import nl.utwente.groove.util.QualName;
 import nl.utwente.groove.util.parse.FormatError;
 import nl.utwente.groove.util.parse.FormatErrorSet;
@@ -413,11 +412,15 @@ public class AspectGraph extends NodeSetEdgeSetGraph<@NonNull AspectNode,@NonNul
      * edge containment and display machinery.
      */
     private void mergeRemarkEdges() {
-        Map<Pair<AspectNode,AspectNode>,List<AspectEdge>> remarks = new LinkedHashMap<>();
+        /* Source and target node of a remark edge. */
+        record Ends(AspectNode source, AspectNode target) {
+            // no members beyond the components
+        }
+        Map<Ends,List<AspectEdge>> remarks = new LinkedHashMap<>();
         for (AspectEdge edge : edgeSet()) {
             if (edge.label().has(REMARK)) {
                 remarks
-                    .computeIfAbsent(Pair.newPair(edge.source(), edge.target()),
+                    .computeIfAbsent(new Ends(edge.source(), edge.target()),
                                      k -> new ArrayList<>())
                     .add(edge);
             }

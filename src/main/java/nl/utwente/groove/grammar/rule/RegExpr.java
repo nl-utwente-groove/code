@@ -47,8 +47,8 @@ import nl.utwente.groove.grammar.type.TypeGuard;
 import nl.utwente.groove.grammar.type.TypeLabel;
 import nl.utwente.groove.graph.EdgeRole;
 import nl.utwente.groove.graph.Label;
+import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.Exceptions;
-import nl.utwente.groove.util.Pair;
 import nl.utwente.groove.util.Strings;
 import nl.utwente.groove.util.line.Line;
 import nl.utwente.groove.util.line.Line.Style;
@@ -1668,8 +1668,8 @@ abstract sealed public class RegExpr { // implements VarSetSupport {
                 : new LabelVar(identifier, kind);
             TypeGuard guard = new TypeGuard(var);
             if (parameter != null) {
-                Pair<List<String>,Boolean> constraint = getConstraint(parameter);
-                guard.setLabels(constraint.one(), constraint.two());
+                Constraint constraint = getConstraint(parameter);
+                guard.setLabels(constraint.labels(), constraint.negated());
             }
             return newInstance(guard);
         }
@@ -1680,7 +1680,7 @@ abstract sealed public class RegExpr { // implements VarSetSupport {
          * @throws FormatException if <code>parameter</code> is not correctly
          *         formed as a constraint.
          */
-        private Pair<List<String>,Boolean> getConstraint(String parameter) throws FormatException {
+        private Constraint getConstraint(String parameter) throws FormatException {
             String constraintList
                 = StringHandler.toTrimmed(parameter, TypeGuard.OPEN, TypeGuard.CLOSE);
             boolean negated = constraintList.indexOf(TypeGuard.NEGATOR) == 0;
@@ -1714,7 +1714,18 @@ abstract sealed public class RegExpr { // implements VarSetSupport {
                         part, parameter);
                 }
             }
-            return Pair.newPair(constrainedLabels, negated);
+            return new Constraint(constrainedLabels, negated);
+        }
+
+        /**
+         * Label constraint of a wildcard.
+         * @param labels the labels in the constraint
+         * @param negated flag indicating that the constraint excludes the labels
+         * rather than allowing them
+         */
+        @AIGenerated("Claude Fable 5.2, 2026-12")
+        private record Constraint(List<String> labels, boolean negated) {
+            // no members beyond the components
         }
 
         /** Returns a {@link Wildcard} with a given identifier. */

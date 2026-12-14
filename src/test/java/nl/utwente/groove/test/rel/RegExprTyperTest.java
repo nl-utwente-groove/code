@@ -47,7 +47,6 @@ import nl.utwente.groove.grammar.type.TypeNode;
 import nl.utwente.groove.graph.EdgeRole;
 import nl.utwente.groove.io.Groove;
 import nl.utwente.groove.util.Exceptions;
-import nl.utwente.groove.util.Pair;
 import nl.utwente.groove.util.QualName;
 import nl.utwente.groove.util.parse.FormatException;
 
@@ -283,14 +282,13 @@ public class RegExprTyperTest {
         equals("(aToB.b1ToA2)+", x2);
     }
 
-    private Pair<RegExpr,TypeNode[][]> equals(String expr, TypeNode[][] matrix) {
+    private void equals(String expr, TypeNode[][] matrix) {
         RegExpr e = parse(expr);
         Result r = e
             .apply(this.implicit
                 ? implicitTyper
                 : explicitTyper);
         assertEquals(r(matrix), r.getMap());
-        return Pair.newPair(e, matrix);
     }
 
     private RegExpr parse(String s) {
