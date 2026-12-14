@@ -16,9 +16,11 @@
  */
 package nl.utwente.groove.match.plan;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -27,17 +29,23 @@ import nl.utwente.groove.algebra.Algebra;
 import nl.utwente.groove.algebra.Sort;
 import nl.utwente.groove.grammar.Condition;
 import nl.utwente.groove.grammar.Condition.Op;
+import nl.utwente.groove.grammar.Rule;
+import nl.utwente.groove.grammar.host.AnchorValue;
 import nl.utwente.groove.grammar.host.HostNode;
 import nl.utwente.groove.grammar.host.ValueNode;
+import nl.utwente.groove.grammar.rule.Anchor;
+import nl.utwente.groove.grammar.rule.AnchorKey;
 import nl.utwente.groove.grammar.rule.LabelVar;
 import nl.utwente.groove.grammar.rule.RuleEdge;
 import nl.utwente.groove.grammar.rule.RuleGraph;
 import nl.utwente.groove.grammar.rule.RuleNode;
 import nl.utwente.groove.grammar.rule.RuleToHostMap;
+import nl.utwente.groove.match.MatchGuide;
 import nl.utwente.groove.match.Matcher;
 import nl.utwente.groove.match.MatcherFactory;
 import nl.utwente.groove.match.TreeMatch;
 import nl.utwente.groove.match.plan.PlanSearchStrategy.Search;
+import nl.utwente.groove.util.AIGenerated;
 
 /**
  * Search item to test for the satisfaction of a graph condition.
@@ -51,6 +59,7 @@ class ConditionSearchItem extends AbstractSearchItem {
      */
     public ConditionSearchItem(Condition condition, boolean simple) {
         this.condition = condition;
+        this.simple = simple;
         this.matcher = MatcherFactory.instance(simple).createMatcher(condition);
         if (condition.hasPattern()) {
             var properties = condition.getGrammarProperties();
@@ -140,6 +149,7 @@ class ConditionSearchItem extends AbstractSearchItem {
         if (this.condition.getOp() != Condition.Op.NOT) {
             this.condIx = strategy.getCondIx(this.condition);
         }
+        this.parentUniversal = strategy.getPlan().getCondition().getOp() == Op.FORALL;
         if (this.condition.hasPattern()) {
             this.nodeIxMap = new HashMap<>();
             for (RuleNode node : this.rootGraph.nodeSet()) {
@@ -221,10 +231,41 @@ class ConditionSearchItem extends AbstractSearchItem {
         return result;
     }
 
+    /**
+     * Returns the matcher that finds the matches of the condition for a given record:
+     * it is seeded with the anchor of the rule of the condition, on top of
+     * the root of the condition. Only used in a search with a guide, so created lazily.
+     * @param rule the rule of the condition
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    Matcher getRecordMatcher(Rule rule) {
+        Matcher result = this.recordMatcher;
+        if (result == null) {
+            assert rule == this.condition.getRule();
+            // the root part is the seed of the ordinary matcher
+            Set<AnchorKey> seed = new LinkedHashSet<>();
+            seed.addAll(this.condition.getInputNodes());
+            seed.addAll(this.rootGraph.edgeSet());
+            seed.addAll(this.rootGraph.varSet());
+            seed.addAll(rule.getAnchor());
+            this.recordMatcher = result = MatcherFactory
+                .instance(this.simple)
+                .createMatcher(this.condition, new Anchor(seed));
+        }
+        return result;
+    }
+
     /** The graph condition that should be matched by this search item. */
     final Condition condition;
+    /** Flag indicating that the host graphs are simple graphs. */
+    private final boolean simple;
+    /** Flag indicating that the condition of the search plan that this item is part of
+     * is universal, so that every match of it is part of every proof. */
+    private boolean parentUniversal;
     /** The matcher for the condition. */
     final Matcher matcher;
+    /** The matcher for the condition and a record of its rule; see {@link #getRecordMatcher}. */
+    private Matcher recordMatcher;
     /** The algebra used for integers. */
     final Algebra<?> intAlgebra;
     /** The count node of the universal condition, if any. */
@@ -329,10 +370,37 @@ class ConditionSearchItem extends AbstractSearchItem {
                 this.preCount = (Integer) ((ValueNode) countImage).toJavaValue();
             }
             RuleToHostMap contextMap = createContextMap();
-            List<TreeMatch> matches
-                = ConditionSearchItem.this.matcher.findAll(this.host, contextMap);
-            if (ConditionSearchItem.this.condition.getOp() == Op.FORALL
-                && ConditionSearchItem.this.positive && matches.isEmpty()) {
+            // In a search with a guide, a level whose instances are recorded
+            // (see RuleEvent#collectEvents) is tested against its records.
+            // The guide may only take away alternatives: the matches of an existential
+            // level, and through a failure of this record the match of the level above,
+            // if that is not universal itself. The instances of a universal level are
+            // all part of every proof, so none of them may get lost.
+            MatchGuide guide = this.search.getGuide();
+            Rule rule = guide == null
+                ? null
+                : ConditionSearchItem.this.condition.getRule();
+            boolean recorded = rule != null && rule.isLocallyModifying();
+            boolean universal = ConditionSearchItem.this.condition.getOp() == Op.FORALL;
+            boolean excluded = false;
+            List<TreeMatch> matches;
+            if (recorded && !universal) {
+                // the alternatives are the matches that have a record
+                matches = findRecorded(guide, rule, contextMap);
+            } else {
+                matches = ConditionSearchItem.this.matcher.findAll(this.host, contextMap, guide);
+            }
+            if (guide != null && !universal && matches.isEmpty()
+                && !ConditionSearchItem.this.positive) {
+                // an optional level holds vacuously only if it has no match at all,
+                // not if the guide leaves none
+                excluded = ConditionSearchItem.this.matcher.find(this.host, contextMap) != null;
+            }
+            if (recorded && universal && !ConditionSearchItem.this.parentUniversal
+                && !allRecorded(guide, rule, matches)) {
+                // an instance without a record: this is not the match that is looked for
+                result = false;
+            } else if (universal && ConditionSearchItem.this.positive && matches.isEmpty()) {
                 result = false;
             } else if (ConditionSearchItem.this.preCounted) {
                 result = matches.size() == this.preCount;
@@ -343,7 +411,7 @@ class ConditionSearchItem extends AbstractSearchItem {
                     .createNode(intAlgebra, intAlgebra.toValueFromJava(matches.size()));
             }
             if (result) {
-                this.match = createMatch(matches);
+                this.match = createMatch(matches, excluded);
                 result = write();
             } else {
                 this.match = null;
@@ -351,10 +419,68 @@ class ConditionSearchItem extends AbstractSearchItem {
             return result;
         }
 
-        /** Creates a match object for a given set of pattern matches. */
-        private TreeMatch createMatch(List<TreeMatch> matches) {
+        /**
+         * Finds the matches of the (existential) condition that have a record:
+         * for every record of the rule of the condition that agrees with the context
+         * map, all matches that extend both. The others cannot be part of
+         * the match that is looked for, since any alternative that
+         * is chosen has a record; and there may be more than one match for a
+         * record, which then differ in the levels below.
+         * @param guide the records of the match that is looked for
+         * @param rule the rule of the condition
+         * @param contextMap the images of the root of the condition
+         */
+        @AIGenerated("Claude Fable 5.2, 2026-12")
+        private List<TreeMatch> findRecorded(MatchGuide guide, Rule rule,
+                                             RuleToHostMap contextMap) {
+            List<TreeMatch> result = new ArrayList<>();
+            Anchor anchor = rule.getAnchor();
+            for (List<AnchorValue> images : guide.getRecords(rule)) {
+                // the seed map consists of the context map and the record
+                RuleToHostMap seedMap = this.host.getFactory().createRuleToHostMap();
+                seedMap.putAll(contextMap);
+                boolean agrees = true;
+                for (int i = 0; agrees && i < images.size(); i++) {
+                    AnchorValue image = images.get(i);
+                    AnchorValue contextImage = seedMap.put(anchor.get(i), image);
+                    agrees = contextImage == null || contextImage.equals(image);
+                }
+                if (agrees) {
+                    // the record may come from another instance of the level
+                    // above: the search tests whether the seed map can be part of a match
+                    result
+                        .addAll(getRecordMatcher(rule).findAll(this.host, seedMap, guide));
+                }
+            }
+            return result;
+        }
+
+        /**
+         * Tests if all of a given list of matches of the (universal) condition have a record.
+         * Every match of a universal level is part of every proof, so
+         * if one of them has no record, the match that is looked for is another one.
+         * @param guide the records of the match that is looked for
+         * @param rule the rule of the condition
+         */
+        @AIGenerated("Claude Fable 5.2, 2026-12")
+        private boolean allRecorded(MatchGuide guide, Rule rule, List<TreeMatch> matches) {
+            for (TreeMatch match : matches) {
+                if (!guide.hasRecord(rule, match.getPatternMap())) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        /**
+         * Creates a match object for a given set of pattern matches.
+         * @param excluded if {@code true}, the set is empty because a guide
+         * left none of the matches that there are; this counts as the absence
+         * of a match where a match is required
+         */
+        private TreeMatch createMatch(List<TreeMatch> matches, boolean excluded) {
             boolean noMatches = matches.isEmpty();
-            boolean positive = ConditionSearchItem.this.positive;
+            boolean positive = ConditionSearchItem.this.positive || excluded;
             Condition.Op op;
             switch (ConditionSearchItem.this.condition.getOp()) {
             case AND:

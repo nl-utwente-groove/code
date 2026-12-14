@@ -29,8 +29,10 @@ import java.util.TreeSet;
 import nl.utwente.groove.grammar.Rule;
 import nl.utwente.groove.grammar.host.AnchorValue;
 import nl.utwente.groove.grammar.rule.RuleToHostMap;
+import nl.utwente.groove.match.MatchGuide;
 import nl.utwente.groove.match.Proof;
 import nl.utwente.groove.match.TreeMatch;
+import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.cache.CacheReference;
 
 /**
@@ -92,7 +94,18 @@ public class CompositeEvent extends AbstractRuleEvent<CompositeEvent.CompositeEv
         return Arrays.toString(eventLabels.toArray());
     }
 
-    /** Extracts a proof corresponding to this event from a given match. */
+    /** The guide consists of the anchor images of the constituent events. */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    @Override
+    MatchGuide getMatchGuide() {
+        return getCache().getMatchGuide();
+    }
+
+    /**
+     * Extracts a proof corresponding to this event from a given match.
+     * The match was found under the guide of this event, which leaves few proofs
+     * to go through; but the guide does not make a proof correct, this test does.
+     */
     @Override
     protected Proof extractProof(TreeMatch match) {
         Proof result = null;
@@ -250,5 +263,22 @@ public class CompositeEvent extends AbstractRuleEvent<CompositeEvent.CompositeEv
         }
 
         private SortedSet<BasicEvent> eventSet;
+
+        /**
+         * Returns the constituent events as a guide for the search for a proof.
+         */
+        @AIGenerated("Claude Fable 5.2, 2026-12")
+        MatchGuide getMatchGuide() {
+            var result = this.matchGuide;
+            if (result == null) {
+                this.matchGuide = result = new MatchGuide();
+                for (BasicEvent event : CompositeEvent.this.eventArray) {
+                    result.addRecord(event.getAction(), event.getAnchorImages());
+                }
+            }
+            return result;
+        }
+
+        private MatchGuide matchGuide;
     }
 }

@@ -20,6 +20,8 @@ import static nl.utwente.groove.transform.RuleEvent.Reuse.EVENT;
 
 import java.util.Iterator;
 
+import org.eclipse.jdt.annotation.Nullable;
+
 import nl.utwente.groove.grammar.Rule;
 import nl.utwente.groove.grammar.host.HostEdge;
 import nl.utwente.groove.grammar.host.HostEdgeSet;
@@ -28,8 +30,10 @@ import nl.utwente.groove.grammar.host.HostNode;
 import nl.utwente.groove.grammar.host.HostNodeSet;
 import nl.utwente.groove.grammar.host.ValueNode;
 import nl.utwente.groove.grammar.rule.RuleToHostMap;
+import nl.utwente.groove.match.MatchGuide;
 import nl.utwente.groove.match.Proof;
 import nl.utwente.groove.match.TreeMatch;
+import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.Visitor;
 import nl.utwente.groove.util.cache.AbstractCacheHolder;
 import nl.utwente.groove.util.cache.Cache;
@@ -159,10 +163,10 @@ public abstract class AbstractRuleEvent<C extends AbstractRuleEvent.AbstractEven
 
     @Override
     final public Proof getMatch(final HostGraph source) {
-        // This implementation does a linear search through the matches until one is found for
-        // which a proof can be extracted based on this event. For composite events, this may be
-        // super inefficient, and if there are indeterminate operations on lower levels, the
-        // "right" match may never be found
+        // This implementation does a linear search through the matches that extend the anchor
+        // map until one is found for which a proof can be extracted based on this event.
+        // For a composite event the search is guided by the constituent events, which leaves
+        // out the matches of sub-levels that the event excludes
         assert isCorrectFor(source);
         var prover = getAction().getProver();
         // visitor that selects a proof that corresponds to this event
@@ -177,8 +181,19 @@ public abstract class AbstractRuleEvent<C extends AbstractRuleEvent.AbstractEven
         };
         Proof result = prover
             .getEventMatcher(source.isSimple())
-            .traverse(source, getAnchorMap(), matchVisitor);
+            .traverse(source, getAnchorMap(), getMatchGuide(), matchVisitor);
         return result;
+    }
+
+    /**
+     * Returns the guide for the search for a proof of this event, consisting
+     * of what the event knows of the sub-levels of that proof.
+     * @return the guide, or {@code null} if the event knows nothing of the sub-levels
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    @Nullable
+    MatchGuide getMatchGuide() {
+        return null;
     }
 
     /**
