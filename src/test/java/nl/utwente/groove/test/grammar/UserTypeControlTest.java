@@ -113,10 +113,10 @@ public class UserTypeControlTest {
         var error = Constant.USER_POINT_ERROR;
         assertErrors(List.of(undeclared), "inU(AnyU);");
         assertErrors(List.of(undeclared, error.formatted("AnyU")), "inU(user:AnyU);");
-        assertErrors(List.of(undeclared, error.formatted("push(AnyU, 1)")),
+        assertErrors(List.of(undeclared, error.formatted("AnyU.push(1)")),
                      "inU(push(AnyU, 1));");
         // a variable of the name is not read as one inside an expression
-        assertErrors(List.of(error.formatted("push(AnyU, 1)")),
+        assertErrors(List.of(error.formatted("AnyU.push(1)")),
                      "user AnyU := outU(); inU(push(AnyU, 1));");
     }
 

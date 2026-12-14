@@ -34,6 +34,7 @@ import org.junit.jupiter.api.Test;
 import nl.utwente.groove.algebra.AlgebraFamily;
 import nl.utwente.groove.algebra.Sort;
 import nl.utwente.groove.algebra.UserSignature;
+import nl.utwente.groove.algebra.syntax.CallExpr;
 import nl.utwente.groove.algebra.syntax.Expression;
 import nl.utwente.groove.algebra.syntax.FieldExpr;
 import nl.utwente.groove.algebra.syntax.SortMap;
@@ -282,6 +283,63 @@ public class MethodCallTest {
         assertEquals("m.b", Expression.parse("m.count").relabel(count, b, sortMap).getParseString());
         assertEquals("b.count+1",
                      Expression.parse("a.count+1").relabel(a, b, sortMap).getParseString());
+    }
+
+    /** A call of an operation with a receiver is displayed in method form and a field
+     * without parentheses, whichever way it was written.
+     */
+    @Test
+    public void testDisplay() throws FormatException {
+        assertEquals("x.push(1)", parse("push(x,1)").toDisplayString());
+        assertEquals("x.push(1)", parse("x.push(1)").toDisplayString());
+        assertEquals("x.push(1).push(2).next()",
+                     parse("next(push(push(x,1),2))").toDisplayString());
+        assertEquals("x.sameItems(y.push(1 + 2))",
+                     parse("sameItems(x,push(y,1+2))").toDisplayString());
+        assertEquals("x.count", parse("count(x)").toDisplayString());
+        assertEquals("x.count", parse("x.count()").toDisplayString());
+        assertEquals("m.a.count + 1", parse("count(m.a)+1").toDisplayString());
+        assertEquals("size(x.append(1).coeffs)",
+                     parse("size(coeffs(append(x,1)))").toDisplayString());
+        // a field that implements an operation of a user interface is that operation
+        assertEquals("x.name()", parse("name(x)").toDisplayString());
+        // operations without a receiver are displayed as they were
+        assertEquals("countCoeffs(x, y)", parse("countCoeffs(x,y)").toDisplayString());
+        assertEquals("UserTypeCounter(n, x.count)",
+                     parse("UserTypeCounter(n,count(x))").toDisplayString());
+    }
+
+    /** The text that is generated for an expression is in method form as well,
+     * and is parsed back to that expression.
+     */
+    @Test
+    public void testGeneratedText() throws FormatException {
+        assertEquals("x.push(1)", generate("push(x,1)"));
+        assertEquals("x.push(x.next())", generate("push(x,next(x))"));
+        assertEquals("x.count", generate("count(x)"));
+        assertEquals("m.a.count", generate("count(m.a)"));
+        assertEquals("self.a.count", generate("count(self.a)"));
+        assertEquals("countCoeffs(x)", generate("countCoeffs(x)"));
+        // a sort prefix of a call is not one of a field
+        assertEquals("user:x.count()", generate("user:count(x)"));
+        assertEquals("user:x.push(1)", generate("user:push(x,1)"));
+        // a sort prefix of the receiver is not one of the call
+        assertEquals("(user:x).count", generate("count(user:x)"));
+        assertEquals("(user:x.push(1)).next()", generate("next(user:push(x,1))"));
+        // a field of the node itself would be taken for a node
+        assertEquals("a.count()", generate("count(a)"));
+        assertEquals("a.next()", generate("next(a)"));
+    }
+
+    /** Returns the text that is generated for the expression parsed from a given text,
+     * after testing that it is parsed back to the same expression.
+     */
+    private String generate(String text) throws FormatException {
+        // the element of a sequence has no text of its own yet
+        var expr = ((CallExpr) parse("[" + text + "]")).getArgs().get(0);
+        var result = expr.toParseString();
+        assertEquals(expr, parse(result));
+        return result;
     }
 
     /** Asserts that a given text is no expression, with an error that contains a given text. */
