@@ -94,6 +94,43 @@ public class ExprTree extends AExprTree<ExprTree.ExprOp,ExprTree> {
 
     private @Nullable Sort declaredSort;
 
+    /** Makes this tree a call in method form (gh #951): its first argument is
+     * the receiver, which is written in front of the operator, as in {@code s.pop()}.
+     * Only a user operation with a receiver can be called in that form
+     * (see {@link #getCandidates()}).
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public void setMethodCall() {
+        assert !isFixed();
+        assert getOp().getKind() == OpKind.CALL;
+        this.methodCall = true;
+    }
+
+    /** Indicates if this tree is a call in method form (gh #951). */
+    @Override
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public boolean isMethodCall() {
+        return this.methodCall;
+    }
+
+    /** Flag indicating that this tree is a call in method form. */
+    private boolean methodCall;
+
+    /** Returns the operators that the operator of this tree can stand for:
+     * all operators of its name or symbol, and for a call in method form
+     * those among them that are user operations with a receiver (gh #951).
+     * In that form, a user operation is therefore never confused with
+     * a built-in operator of its name.
+     * @see UserSignature#hasReceiver(Operator)
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    Collection<Operator> getCandidates() {
+        var result = getOp().getOperators();
+        return isMethodCall()
+            ? result.stream().filter(UserSignature::hasReceiver).toList()
+            : result;
+    }
+
     /** Returns the sort of this {@link ExprTree}, if it can be uniquely determined. */
     public @Nullable Sort getDerivedSort() {
         if (getOp().getKind() == OpKind.ATOM) {
@@ -629,7 +666,7 @@ public class ExprTree extends AExprTree<ExprTree.ExprOp,ExprTree> {
         @Nullable FormatException userError = null;
         // flag indicating that the call has a typing as a user operator
         boolean userTyped = false;
-        for (Operator op : getOp().getOperators()) {
+        for (Operator op : getCandidates()) {
             if (hasDeclaredSort() && getDeclaredSort() != op.getDeclaringSort()) {
                 // the type of op does not correspond to the known operator type
                 continue;
@@ -791,6 +828,9 @@ public class ExprTree extends AExprTree<ExprTree.ExprOp,ExprTree> {
             }
             if (changed) {
                 result = new ExprTree(getOp());
+                if (isMethodCall()) {
+                    result.setMethodCall();
+                }
                 newArgs.forEach(result::addArg);
                 getErrors().forEach(result::addError);
                 result.setFixed();
@@ -810,6 +850,9 @@ public class ExprTree extends AExprTree<ExprTree.ExprOp,ExprTree> {
             ? 1
             : 0);
         result = prime * result + Objects.hashCode(this.seqElems);
+        result = prime * result + (this.methodCall
+            ? 1
+            : 0);
         return result;
     }
 
@@ -829,7 +872,7 @@ public class ExprTree extends AExprTree<ExprTree.ExprOp,ExprTree> {
         if (!Objects.equals(this.seqElems, other.seqElems)) {
             return false;
         }
-        return this.emptySeq == other.emptySeq;
+        return this.emptySeq == other.emptySeq && this.methodCall == other.methodCall;
     }
 
     @Override

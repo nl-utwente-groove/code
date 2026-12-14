@@ -334,10 +334,8 @@ abstract public class ATermTreeParser<O extends Op,X extends ATermTree<O,X>>
             result = parseBracketed();
         } else if (nextToken.has(NAME)) {
             result = parseName();
-            // error handling for calling an unknown operator
-            // (leaving this to the general case below gives difficult-to-understand messages)
             if (has(LPAR)) {
-                throw unexpectedCall(nextToken, result);
+                result = parseNameCall(result, nextToken);
             }
         } else if (nextToken.has(CONST)) {
             result = parseConst();
@@ -346,6 +344,7 @@ abstract public class ATermTreeParser<O extends Op,X extends ATermTree<O,X>>
         } else {
             throw unexpectedToken(nextToken);
         }
+        result = parseSuffixes(result, nextToken);
         while (!has(EOT)) {
             if (!has(LATE_OP)) {
                 break;
@@ -423,6 +422,9 @@ abstract public class ATermTreeParser<O extends Op,X extends ATermTree<O,X>>
         if (hasQualIds() && opToken.has(NAME) && has(TokenClaz.QUAL_SEP)) {
             rollBack();
             result = parseName();
+            if (has(LPAR)) {
+                result = parseNameCall(result, opToken);
+            }
         } else {
             result = parsePrefixed(opToken);
             setParseString(result, opToken);
@@ -487,6 +489,54 @@ abstract public class ATermTreeParser<O extends Op,X extends ATermTree<O,X>>
      * and does not have to be investigated as operator.
      */
     abstract protected @NonNull X parseName() throws FormatException;
+
+    /**
+     * Parses the call of a name that was parsed by {@link #parseName()}.
+     * The next token is known to be a left parenthesis.
+     * This implementation throws an exception, as such a name is not a known operator
+     * (leaving this to the general case gives difficult-to-understand messages);
+     * to be overridden by a parser of terms in which a name can end on an operator.
+     * @param name the tree of the name
+     * @param token the first token of the name
+     * @return the tree of the call
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    protected @NonNull X parseNameCall(X name, Token token) throws FormatException {
+        throw unexpectedCall(token, name);
+    }
+
+    /**
+     * Parses the suffixes of a term that has just been parsed, if there are any,
+     * and returns the term that includes them.
+     * This implementation returns the term as it is, as there are no suffixes
+     * in terms in general; to be overridden by a parser of terms that have them.
+     * @param tree the term that has been parsed
+     * @param start the first token of that term
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    protected @NonNull X parseSuffixes(@NonNull X tree, Token start) throws FormatException {
+        return tree;
+    }
+
+    /**
+     * Returns the operator that is called by a given name, if there is one.
+     * @return the operator of kind {@link OpKind#CALL} with the given name as symbol,
+     * or {@code null} if this parser has no such operator
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    protected @Nullable O getCallOp(String name) {
+        var family = getTokenFamily(name);
+        var type = family == null
+            ? null
+            : family.get(PRE_OP);
+        @SuppressWarnings("unchecked")
+        var result = type == null
+            ? null
+            : (O) type.op();
+        return result != null && result.getKind() == OpKind.CALL
+            ? result
+            : null;
+    }
 
     /**
      * Parses the input as an identifier.

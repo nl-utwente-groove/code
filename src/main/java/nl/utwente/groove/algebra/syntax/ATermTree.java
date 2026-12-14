@@ -23,6 +23,7 @@ import java.util.Stack;
 
 import org.eclipse.jdt.annotation.NonNull;
 
+import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.DefaultFixable;
 import nl.utwente.groove.util.Exceptions;
 import nl.utwente.groove.util.line.Line;
@@ -236,10 +237,18 @@ abstract public class ATermTree<O extends Op,T extends ATermTree<O,T>> extends D
     private Line toCallLine(boolean spaces) {
         assert getOp().getKind() == OpKind.CALL;
         List<Line> result = new ArrayList<>();
+        List<? extends ATermTree<O,T>> args = getArgs();
+        if (isMethodCall()) {
+            // the first argument is the receiver, which stands in front of the operator;
+            // the context puts it in parentheses if it is an operator expression
+            result.add(getUpArg(0).toLine(OpKind.CALL, spaces));
+            result.add(Line.atom("."));
+            args = args.subList(1, args.size());
+        }
         result.add(Line.atom(getOp().getSymbol()));
         result.add(Line.atom("("));
         boolean firstArg = true;
-        for (ATermTree<O,T> arg : getArgs()) {
+        for (ATermTree<O,T> arg : args) {
             if (!firstArg) {
                 result
                     .add(Line
@@ -254,6 +263,16 @@ abstract public class ATermTree<O extends Op,T extends ATermTree<O,T>> extends D
         }
         result.add(Line.atom(")"));
         return Line.composed(result);
+    }
+
+    /** Indicates if this tree is a call in method form, in which the first argument
+     * is written in front of the operator, as in {@code s.pop()} for {@code pop(s)}.
+     * This implementation returns {@code false}; to be overridden by a tree type
+     * that has such calls.
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    protected boolean isMethodCall() {
+        return false;
     }
 
     /** Builds a display string for an operator with an infix or prefix symbol.

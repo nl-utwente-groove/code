@@ -121,6 +121,7 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
         implementations.clear();
         userTypes.clear();
         typeNames.clear();
+        userClassNames.clear();
         operators.reset();
         var classes = toClasses(classNames);
         var result = new FallibleObject<>(new LinkedHashMap<Operator,Impl>());
@@ -140,6 +141,7 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
             all.add(claz);
         }
         for (var claz : all) {
+            userClassNames.add(claz.getSimpleName());
             if (claz.getAnnotation(UserInterface.class) != null) {
                 typeNames.putIfAbsent(claz.getSimpleName(), claz);
             }
@@ -1574,6 +1576,30 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
     public static boolean isUserOperator(Operator op) {
         return implementations.containsKey(op);
     }
+
+    /** Tests if a given operator is a user operation with a receiver: one that is
+     * implemented by a field or an instance method of a user type or user interface,
+     * so that its first argument is the value on which it is invoked.
+     * Such an operation can be called in method form, as in {@code s.pop()} (gh #951).
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public static boolean hasReceiver(Operator op) {
+        var impl = implementations.get(op);
+        return impl != null && impl.receiver() != null;
+    }
+
+    /** Tests if a given name is the simple name of a currently loaded user class:
+     * a user type, a user interface or a class that holds static user operations.
+     * Such a name is not the receiver of a call in method form (gh #951),
+     * so that it can serve to qualify the name of an operation (gh #940).
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public static boolean isUserClassName(String name) {
+        return userClassNames.contains(name);
+    }
+
+    /** The simple names of the currently loaded user classes. */
+    static private final Set<String> userClassNames = new LinkedHashSet<>();
 
     /** Returns the user types that the values of a given expression without
      * declared variables can have (see {@link #getTypeSet(Expression, SortMap)}).
