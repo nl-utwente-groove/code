@@ -35,9 +35,11 @@ import nl.utwente.groove.grammar.rule.RuleNode;
 import nl.utwente.groove.grammar.rule.RuleToHostMap;
 import nl.utwente.groove.grammar.rule.VariableNode;
 import nl.utwente.groove.grammar.type.TypeElement;
+import nl.utwente.groove.match.MatchGuide;
 import nl.utwente.groove.match.SearchEngine;
 import nl.utwente.groove.match.SearchStrategy;
 import nl.utwente.groove.match.TreeMatch;
+import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.DebugFlag;
 import nl.utwente.groove.util.Exceptions;
 import nl.utwente.groove.util.Fixable;
@@ -76,8 +78,9 @@ public class PlanSearchStrategy implements SearchStrategy, Fixable {
     }
 
     @Override
-    public <T> T traverse(HostGraph host, RuleToHostMap seedMap, Visitor<TreeMatch,T> visitor) {
-        Search search = getSearch(host, seedMap);
+    public <T> T traverse(HostGraph host, RuleToHostMap seedMap, MatchGuide guide,
+                          Visitor<TreeMatch,T> visitor) {
+        Search search = getSearch(host, seedMap, guide);
         while (search.find() && visitor.visit(search.getMatch())) {
             // do nothing
         }
@@ -148,9 +151,9 @@ public class PlanSearchStrategy implements SearchStrategy, Fixable {
     /**
      * Callback factory method for an auxiliary {@link Search} object.
      */
-    private Search getSearch(HostGraph host, RuleToHostMap seedMap) {
+    private Search getSearch(HostGraph host, RuleToHostMap seedMap, MatchGuide guide) {
         this.search = createSearch();
-        this.search.initialise(host, seedMap);
+        this.search.initialise(host, seedMap, guide);
         return this.search;
     }
 
@@ -385,9 +388,15 @@ public class PlanSearchStrategy implements SearchStrategy, Fixable {
             this.subMatches = new TreeMatch[PlanSearchStrategy.this.condIxMap.size()];
         }
 
-        /** Initialises the search for a given host graph and seed map. */
-        public void initialise(HostGraph host, RuleToHostMap seedMap) {
+        /**
+         * Initialises the search for a given host graph and seed map.
+         * @param guide the records of the match that is looked for; may be {@code null}.
+         * With a guide, the seed map is tested and not trusted
+         */
+        public void initialise(HostGraph host, RuleToHostMap seedMap, MatchGuide guide) {
             this.host = host;
+            this.guide = guide;
+            this.seedValid = guide == null || seedMap == null || isValidSeed(host, seedMap);
             if (isInjective()) {
                 getUsedNodes().clear();
             }
@@ -428,6 +437,81 @@ public class PlanSearchStrategy implements SearchStrategy, Fixable {
             this.lastSingular = -1;
         }
 
+        /**
+         * Tests if the images of a seed map are in a given host graph and
+         * can be part of one match.
+         * The search takes the seeded elements as found: none of them is
+         * tested against the host graph or against another seeded element.
+         * That is sound for a seed map that is a restriction of a match
+         * in that graph, but in a search with a guide the seed map of a
+         * sub-level is put together from a match of the level above and a record,
+         * which need not come from the same match of the rule.
+         * So this method tests what the search would have tested for
+         * found elements: that the images are in the graph and that the images
+         * of the ends of an edge are the ends of its image, that distinct keys
+         * have distinct images where the matching is injective, and that an
+         * eraser edge does not share its image.
+         */
+        @AIGenerated("Claude Fable 5.2, 2026-12")
+        private boolean isValidSeed(HostGraph host, RuleToHostMap seedMap) {
+            HostNodeSet nodeImages = isInjective()
+                ? new HostNodeSet()
+                : null;
+            for (HostNode image : seedMap.nodeMap().values()) {
+                // value nodes need not be in the graph, and may be shared
+                if (image == null || image instanceof ValueNode) {
+                    continue;
+                }
+                if (!host.containsNode(image) || nodeImages != null && !nodeImages.add(image)) {
+                    return false;
+                }
+            }
+            HostEdgeSet edgeImages = isEdgeInjective()
+                ? new HostEdgeSet()
+                : null;
+            int[][] conflictIxs = PlanSearchStrategy.this.conflictIxs;
+            for (Map.Entry<RuleEdge,? extends HostEdge> edgeEntry : seedMap.edgeMap().entrySet()) {
+                RuleEdge key = edgeEntry.getKey();
+                HostEdge image = edgeEntry.getValue();
+                if (image == null) {
+                    continue;
+                }
+                if (!host.containsEdge(image) || edgeImages != null && !edgeImages.add(image)) {
+                    return false;
+                }
+                HostNode sourceImage = seedMap.getNode(key.source());
+                if (sourceImage != null && !sourceImage.equals(image.source())) {
+                    return false;
+                }
+                HostNode targetImage = seedMap.getNode(key.target());
+                if (targetImage != null && !targetImage.equals(image.target())) {
+                    return false;
+                }
+                int[] conflicts = conflictIxs == null
+                    ? null
+                    : conflictIxs[getEdgeIx(key)];
+                if (conflicts != null) {
+                    for (int conflictIx : conflicts) {
+                        if (image
+                            .equals(seedMap.getEdge(PlanSearchStrategy.this.edgeKeys[conflictIx]))) {
+                            return false;
+                        }
+                    }
+                }
+            }
+            return true;
+        }
+
+        /**
+         * Returns the guide of this search, if any.
+         * @return the records of the match that is looked for, or {@code null}
+         * if all matches are searched for
+         */
+        @AIGenerated("Claude Fable 5.2, 2026-12")
+        final MatchGuide getGuide() {
+            return this.guide;
+        }
+
         @Override
         public String toString() {
             return Arrays.toString(this.records);
@@ -439,6 +523,9 @@ public class PlanSearchStrategy implements SearchStrategy, Fixable {
          * @return <code>true</code> if there is a next result.
          */
         public boolean find() {
+            if (!this.seedValid) {
+                return false;
+            }
             final int planSize = PlanSearchStrategy.this.plan.size();
             boolean found = this.found;
             // if an image was found before, roll back the result
@@ -737,6 +824,11 @@ public class PlanSearchStrategy implements SearchStrategy, Fixable {
         private int lastSingular;
         /** The host graph of the search. */
         private HostGraph host;
+        /** The records of the match that is looked for, if any. */
+        private MatchGuide guide;
+        /** Flag indicating that the seed map can be part of a match;
+         * only tested if there is a guide. */
+        private boolean seedValid;
         /**
          * The set of non-value nodes already used as images, used for the
          * injectivity test.
