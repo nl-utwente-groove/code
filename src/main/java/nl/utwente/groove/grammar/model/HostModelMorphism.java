@@ -253,10 +253,16 @@ class HostModelMorphism {
             Aspect sortAspect = modelNode.get(Category.SORT);
             if (sortAspect != null) {
                 var nodeAlgebra = family.getAlgebra(sortAspect.getContentKind().getSort());
-                Expression term = ((TermContent) sortAspect.getContent()).get();
-                var value = term instanceof Constant constant
-                    ? nodeAlgebra.toValue(constant)
-                    : computeValue(family, evalFamily, term, modelNode, errors);
+                Object value;
+                if (!(sortAspect.getContent() instanceof TermContent content)) {
+                    // a node with an expression, which stands because of an error
+                    // of the graph (gh #950)
+                    value = nodeAlgebra.toValue(Constant.error(nodeAlgebra.getSort()));
+                } else if (content.get() instanceof Constant constant) {
+                    value = nodeAlgebra.toValue(constant);
+                } else {
+                    value = computeValue(family, evalFamily, content.get(), modelNode, errors);
+                }
                 nodeImage = target.getFactory().createNode(nodeAlgebra, value);
                 target.addNode(nodeImage);
             } else {

@@ -98,8 +98,14 @@ Release 8.0.1, unreleased
   and the graph then has the outcome as the value; an outcome that is an error
   value is an error of the graph. Under the term family the expression is the
   value. Not allowed are fields, enumerators (`range`, `elems`), set operators
-  (`sum`, ...) and user operations that are declared indeterminate. The label of a
-  value node, such as `int:3`, is still a constant
+  (`sum`, ...) and user operations that are declared indeterminate
+- A value node of a host graph can have an identifier (`id:v` next to `int:5`),
+  by which the expressions of the graph refer to its value, as in
+  `let:x = v + 1`; the label of a value node can be such an expression as well,
+  as in `int:w * 2`. The identifier has to be unique in the graph, and to stand
+  for the same value in all enabled start graphs. A value node that no edge
+  points to is not part of the graph, as before, so one that only serves
+  expressions is a definition (gh #950)
 - Syntax help: the Ops tab of the label editor names the sort of the values that
   `range` and the collective operators (`sum`, `bigmax`, ...) work on, rather than
   a Java type

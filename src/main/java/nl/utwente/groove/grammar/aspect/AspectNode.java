@@ -212,7 +212,7 @@ public class AspectNode extends ANode implements AspectElement, Fixable {
                     assert hasGraphRole(GraphRole.HOST);
                     setValue(c.get());
                 } else if (content instanceof ExprContent e) {
-                    assert hasGraphRole(GraphRole.RULE);
+                    assert hasGraphRole(GraphRole.RULE) || hasGraphRole(GraphRole.HOST);
                     setExprTree(e.get());
                 } else {
                     assert content instanceof NullContent;
@@ -277,11 +277,6 @@ public class AspectNode extends ANode implements AspectElement, Fixable {
             }
             break;
         case HOST:
-            if (has(Category.SORT) && hasId()) {
-                errors
-                    .add("Node identifier ('%s') not allowed for value node %s", getId(),
-                         getValue());
-            }
             if (getValue() instanceof Constant value && value.isError()) {
                 errors.add("Error value '%s'", value.getSymbol());
             }
@@ -513,6 +508,8 @@ public class AspectNode extends ANode implements AspectElement, Fixable {
      * has. The value is a closed term: a constant, or (gh #950) a call of operators
      * on constants that the host graph has as the value of an attribute, which is
      * evaluated when the host graph is compiled.
+     * A value node of a host graph that is labelled with an expression has no value
+     * but an expression (see {@link #getExpression()}), until the graph is normalised.
      */
     public @Nullable Expression getValue() {
         return this.value;

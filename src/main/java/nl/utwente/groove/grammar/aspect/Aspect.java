@@ -251,8 +251,8 @@ public class Aspect {
             result = switch (role) {
             case TYPE -> !hasContent() && !hasUserType();
             case RULE -> !hasContent() || (getContent() instanceof ExprContent);
-            case HOST -> (getContent() instanceof TermContent c) && c.get().isTerm()
-                && !hasUserType();
+            case HOST -> ((getContent() instanceof TermContent c) && c.get().isTerm()
+                || getContent() instanceof ExprContent) && !hasUserType();
             default -> throw Exceptions.unreachable();
             };
         }

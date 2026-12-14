@@ -658,8 +658,21 @@ public sealed interface AspectContent
                 }
                 result = new IdContent(this, text);
             } else if (role == GraphRole.HOST) {
-                // in a host graph, this is a constant
-                result = new TermContent(this, getSort().createConstant(text));
+                // in a host graph, this is a constant, or an expression over constants
+                // and the identifiers of other value nodes (gh #950)
+                try {
+                    result = new TermContent(this, getSort().createConstant(text));
+                } catch (FormatException exc) {
+                    ExprTree exprTree;
+                    try {
+                        exprTree = Expression.parse(text);
+                        exprTree.checkSort(getSort());
+                    } catch (FormatException exprExc) {
+                        // not an expression of the sort either: report it as a constant
+                        throw exc;
+                    }
+                    result = new ExprContent(this, exprTree);
+                }
             } else {
                 assert role == GraphRole.RULE;
                 // we know we are not inside a role

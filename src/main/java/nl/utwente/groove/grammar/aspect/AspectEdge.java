@@ -34,7 +34,6 @@ import static nl.utwente.groove.grammar.aspect.AspectKind.READER;
 import static nl.utwente.groove.grammar.aspect.AspectKind.REMARK;
 import static nl.utwente.groove.grammar.aspect.AspectKind.SUBTYPE;
 import static nl.utwente.groove.grammar.aspect.AspectKind.TEST;
-import static nl.utwente.groove.graph.GraphRole.HOST;
 import static nl.utwente.groove.graph.GraphRole.RULE;
 import static nl.utwente.groove.graph.GraphRole.TYPE;
 import static nl.utwente.groove.util.Factory.lazy;
@@ -658,7 +657,9 @@ public class AspectEdge extends AEdge<@NonNull AspectNode,@NonNull AspectLabel>
                 case HOST:
                 case RULE:
                     // this is an attribute edge displayed as a node label
-                    var targetValue = hasGraphRole(HOST)
+                    // a value node of a host graph has a value, or an expression
+                    // if it is labelled with one that is not a constant
+                    var targetValue = target().hasValue()
                         ? target().getValue()
                         : target().getExpression();
                     // an edge to an enumeration tests that the value is an element

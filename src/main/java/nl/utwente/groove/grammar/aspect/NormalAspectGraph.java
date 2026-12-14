@@ -502,6 +502,9 @@ public class NormalAspectGraph extends AspectGraph {
      */
     private AspectNode addExpression(@Nullable AspectNode level, AspectElement holder,
                                      Expression expr) throws FormatException {
+        if (getRole() == HOST) {
+            return addHostExpression(holder, expr);
+        }
         return switch (expr.getKind()) {
         case CONST -> addConstant(holder, (Constant) expr);
         case FIELD -> addField(level, holder, (FieldExpr) expr);
@@ -623,9 +626,6 @@ public class NormalAspectGraph extends AspectGraph {
      */
     private AspectNode addCall(@Nullable AspectNode level, AspectElement holder,
                                CallExpr call) throws FormatException {
-        if (getRole() == HOST) {
-            return addHostCall(holder, call);
-        }
         if (getRole() != RULE) {
             throw new FormatException("Call expression '%s' only allowed in rules and host graphs",
                 call.toParseString(), holder);
@@ -675,45 +675,57 @@ public class NormalAspectGraph extends AspectGraph {
     }
 
     /**
-     * Adds a value node to this host graph for a call expression (gh #950). The node
-     * stands for the value of the call, which is computed when the host graph is
-     * compiled; so the call has to be a closed term, of operators that have one
-     * value and have it every time.
-     * Unlike in a rule, the call is not unfolded into product nodes and operator edges:
+     * Adds a value node to this host graph for an expression (gh #950). The node
+     * stands for the value of the expression, which is computed when the host graph
+     * is compiled; so the node gets a closed term, in which every reference to
+     * another value node by its identifier is replaced by the term of that node.
+     * Unlike in a rule, a call is not unfolded into product nodes and operator edges:
      * there is nothing to match in a host graph, which has no such elements.
      * The result node is parsed.
      * @param holder the original element on which the expression occurs
-     * @param call the call expression
+     * @param expr the expression
      * @return the node representing the value of the expression
-     * @throws FormatException if the call is not allowed in a host graph
-     * @see #checkHostCall
+     * @throws FormatException if the expression is not allowed in a host graph
+     * @see #toHostTerm
      */
     @AIGenerated("Claude Fable 5.2, 2026-12")
-    private AspectNode addHostCall(AspectElement holder, CallExpr call) throws FormatException {
+    private AspectNode addHostExpression(AspectElement holder,
+                                         Expression expr) throws FormatException {
         var errors = new FormatErrorSet();
-        checkHostCall(holder, call, errors);
+        var term = toHostTerm(holder, expr, errors);
         errors.throwException();
+        assert term != null; // there is a term if there are no errors
         AspectNode result = addNormalisedNode(holder);
-        result.set(Aspect.newAspect(call, getRole()));
+        result.set(Aspect.newAspect(term, getRole()));
         result.setParsed();
         return result;
     }
 
     /**
-     * Tests that an expression can be evaluated by itself, as it has to be in a host
-     * graph: it has no fields or variables, and at any depth no enumerator, which has
-     * a value per match only, no set operator, which works on a quantified level, and
-     * no operator that is declared to be indeterminate, as a host graph is the same
-     * graph every time it is compiled. That an operator is determinate is the
-     * declaration of its author (see {@link Operator#isIndeterminate()}), which
-     * is not checked.
+     * Turns an expression in a host graph into a term that can be evaluated by itself,
+     * if it is one that a host graph allows.
+     * A variable has to be the identifier of a value node of the graph, and is
+     * replaced by the term of that node, which may in turn refer to other value nodes;
+     * not in a circle, which is an error of the graph that keeps it from being
+     * normalised (see {@link DependencyChecker}). An expression is refused if it has a field, or at any
+     * depth an enumerator, which has a value per match only, a set operator, which
+     * works on a quantified level, or an operator that is declared to be indeterminate,
+     * as a host graph is the same graph every time it is compiled. That an operator is
+     * determinate is the declaration of its author
+     * (see {@link Operator#isIndeterminate()}), which is not checked.
      * @param holder the original element on which the expression occurs
-     * @param expr the expression to be tested, or a part of it
+     * @param expr the expression, or a part of it
      * @param errors the errors found, which this method adds to
+     * @return the closed term for {@code expr}, or {@code null} if there are errors
      */
     @AIGenerated("Claude Fable 5.2, 2026-12")
-    private void checkHostCall(AspectElement holder, Expression expr, FormatErrorSet errors) {
-        if (expr instanceof CallExpr call) {
+    private @Nullable Expression toHostTerm(AspectElement holder, Expression expr,
+                                            FormatErrorSet errors) {
+        if (expr instanceof Constant) {
+            return expr;
+        } else if (expr instanceof Variable var) {
+            return toHostTerm(holder, var.getName(), errors);
+        } else if (expr instanceof CallExpr call) {
             var operator = call.getOperator();
             if (operator.isEnumerator()) {
                 errors.add("Enumerator '%s' only allowed in rules", operator.getName(), holder);
@@ -724,15 +736,56 @@ public class NormalAspectGraph extends AspectGraph {
                     .add("Indeterminate operator '%s' not allowed in host graphs",
                          operator.getName(), holder);
             }
+            var args = new ArrayList<Expression>();
+            boolean changed = false;
             for (var arg : call.getArgs()) {
-                checkHostCall(holder, arg, errors);
+                var argTerm = toHostTerm(holder, arg, errors);
+                if (argTerm != null) {
+                    args.add(argTerm);
+                    changed |= argTerm != arg;
+                }
             }
-        } else if (!(expr instanceof Constant)) {
-            // a field or a variable
+            if (!errors.isEmpty()) {
+                return null;
+            }
+            return changed
+                ? new CallExpr(call.isPrefixed(), operator, args)
+                : call;
+        } else {
             errors
                 .add("Field expression '%s' only allowed in rules", expr.toDisplayString(),
                      holder);
+            return null;
         }
+    }
+
+    /**
+     * Returns the term of the value node of this host graph that has a given identifier.
+     * @param holder the original element on which the identifier occurs
+     * @param id the identifier, which is a variable of an expression on {@code holder}
+     * @param errors the errors found, which this method adds to
+     * @return the closed term of the value node, or {@code null} if there are errors
+     * @see #toHostTerm(AspectElement, Expression, FormatErrorSet)
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private @Nullable Expression toHostTerm(AspectElement holder, String id,
+                                            FormatErrorSet errors) {
+        var node = getNodeForId(id);
+        if (node == null) {
+            errors.add("Unknown node identifier '%s'", id, holder);
+            return null;
+        }
+        var value = node.getValue();
+        if (value != null) {
+            return value;
+        }
+        var nodeExpr = node.getExpression();
+        if (nodeExpr == null) {
+            // the node is not a value node, or its expression has errors of its own
+            errors.add("Node '%s' has no value", id, holder);
+            return null;
+        }
+        return toHostTerm(holder, nodeExpr, errors);
     }
 
     /**

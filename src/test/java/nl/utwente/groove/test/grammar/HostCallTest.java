@@ -23,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
@@ -40,6 +41,7 @@ import nl.utwente.groove.grammar.model.GrammarModel;
 import nl.utwente.groove.grammar.model.HostModel;
 import nl.utwente.groove.graph.GraphRole;
 import nl.utwente.groove.graph.plain.PlainGraph;
+import nl.utwente.groove.graph.plain.PlainNode;
 import nl.utwente.groove.io.Groove;
 import nl.utwente.groove.lts.GTS;
 import nl.utwente.groove.util.AIGenerated;
@@ -156,15 +158,113 @@ public class HostCallTest {
         assertFalse(new HostModel(point, hostGraph("isNeg(AnyU)")).hasErrors());
     }
 
+    /**
+     * A value node can have an identifier, by which the expressions of the graph refer to
+     * its value; the label of such a node can be an expression as well.
+     */
+    @Test
+    public void testIdentifiers() throws Exception {
+        for (var family : List.of(AlgebraFamily.DEFAULT, AlgebraFamily.BIG)) {
+            var grammar = getGrammar(family);
+            // a constant, referred to in a call and by itself
+            assertValue("6", grammar, X_IS + "v + 1", "v", "id:v", "v", "int:5");
+            assertValue("5", grammar, X_IS + "v", "v", "id:v", "v", "int:5");
+            assertValue("\"abc\"", grammar, X_IS + "s + \"c\"", "s", "id:s", "s",
+                        "string:\"ab\"");
+            // an expression as the label of the value node
+            assertValue("4", grammar, X_IS + "v * 2", "v", "id:v", "v", "int:one() + 1");
+            assertValue("1", grammar, X_IS + "getInt(p)", "p", "id:p", "p",
+                        "user:UserTypeIntBool(one(), true)");
+            // a value node that refers to another one, declared after it
+            assertValue("5", grammar, X_IS + "w + v", "w", "id:w", "w", "int:v + 1", "v", "id:v",
+                        "v", "int:2");
+            // the value node as the target of an edge
+            assertValue("2", grammar, "a", "x", "v", "v", "id:v", "v", "int:one() + 1");
+            assertValue("3", grammar, "a", "x", "v", "v", "int:one() + 2");
+        }
+        // under the term family the references are replaced, and nothing is computed
+        var term = getGrammar(AlgebraFamily.TERM);
+        var model = new HostModel(term, graph(X_IS + "v * 2", "v", "id:v", "v", "int:one() + 1"));
+        assertFalse(model.hasErrors(), () -> model.getErrors().toString());
+        assertEquals("(one() + 1)*2", getValue(model.toResource()).getSymbol());
+    }
+
+    /** The errors of value nodes with an identifier and of the references to them. */
+    @Test
+    public void testIdentifierErrors() throws Exception {
+        var grammar = getGrammar(AlgebraFamily.DEFAULT);
+        // no such value node
+        assertGraphError(grammar, "only allowed in rules", X_IS + "u + 1", "v", "id:v", "v", "int:5");
+        // an identifier of a node that is not a value node
+        assertGraphError(grammar, "only allowed in rules", X_IS + "a + 1", "a", "id:a");
+        // circular
+        assertGraphError(grammar, "Variable dependency cycle", "v", "id:v", "v", "int:v + 1");
+        assertGraphError(grammar, "Variable dependency cycle", X_IS + "v", "v", "id:v", "v",
+                         "int:w + 1", "w", "id:w", "w", "int:v + 1");
+        // one value per identifier
+        assertGraphError(grammar, "Duplicate node ID 'v'", X_IS + "v", "v", "id:v", "v", "int:5", "w",
+                    "id:v", "w", "int:6");
+        assertGraphError(grammar, "Duplicate node ID 'a'", "v", "id:a", "v", "int:5", "a", "id:a");
+        // the restrictions hold of the expression of a value node
+        assertGraphError(grammar, "Indeterminate operator 'randomInt' not allowed in host graphs",
+                    X_IS + "v + 1", "v", "id:v", "v", "int:randomInt(3)");
+        assertGraphError(grammar, "has an error value", X_IS + "v + 1", "v", "id:v", "v", "int:1 / 0");
+        // neither a constant nor an expression of the sort
+        assertGraphError(grammar, "", "v", "int:1.5");
+        assertGraphError(grammar, "", "v", "int:\"a\" + \"b\"");
+        assertGraphError(grammar, "", "v", "int:1 +");
+    }
+
+    /**
+     * Start graphs that are merged share the value nodes with the same identifier, which
+     * therefore have to have the same value.
+     */
+    @Test
+    public void testMergedIdentifiers() throws Exception {
+        var one = graph(X_IS + "v + 1", "v", "id:v", "v", "int:5");
+        var same = graph("a", "let:y = v", "v", "id:v", "v", "int:5");
+        var other = graph("a", "let:y = v", "v", "id:v", "v", "int:6");
+        assertFalse(AspectGraph.mergeGraphs(List.of(one, same)).hasErrors());
+        var merged = AspectGraph.mergeGraphs(List.of(one, other));
+        assertTrue(merged.getErrors().toString().contains("Node ID 'v' stands for another value"),
+                   () -> merged.getErrors().toString());
+    }
+
+    /** Asserts that the attribute {@code x} of a host graph has a value with a given symbol.
+     * @param labels the source, label and target of each edge of the graph, in turn; without
+     * a target for the last one if that is a loop
+     */
+    private void assertValue(String expected, GrammarModel grammar,
+                             String... labels) throws FormatException {
+        var model = new HostModel(grammar, graph(labels));
+        assertFalse(model.hasErrors(), () -> List.of(labels) + ": " + model.getErrors());
+        assertEquals(expected, getValue(model.toResource()).getSymbol(), List.of(labels)::toString);
+    }
+
+    /** Asserts that a host graph has an error that contains a given text.
+     * @param labels the edges of the graph, as in {@link #graph(String...)}
+     */
+    private void assertGraphError(GrammarModel grammar, String expected, String... labels) {
+        assertError(grammar, graph(labels), expected);
+    }
+
     /** Asserts that the host graph with a given value has an error that contains a given text. */
     private void assertError(GrammarModel grammar, String value, String expected) {
-        var graph = hostGraph(value);
+        assertError(grammar, hostGraph(value), expected);
+    }
+
+    /** Asserts that a host graph has an error that contains a given text, and that it
+     * is compiled without failure all the same.
+     */
+    private void assertError(GrammarModel grammar, AspectGraph graph, String expected) {
+        var modelErrors = new HostModel(grammar, graph).getErrors();
+        assertFalse(modelErrors.isEmpty());
         var errors = graph.hasErrors()
             ? graph.getErrors()
-            : new HostModel(grammar, graph).getErrors();
+            : modelErrors;
         assertTrue(errors.stream().anyMatch(e -> e.toString().contains(expected)),
-                   () -> value + " under " + grammar.getProperties().getAlgebraFamily().getName()
-                       + ": " + errors);
+                   () -> graph.edgeSet() + " under "
+                       + grammar.getProperties().getAlgebraFamily().getName() + ": " + errors);
     }
 
     /** Returns the value of the attribute {@code x} in the start state of the exploration
@@ -199,13 +299,46 @@ public class HostCallTest {
      * @param value the expression for the value of {@code x}
      */
     private AspectGraph hostGraph(String value) {
+        return graph(X_IS + value);
+    }
+
+    /**
+     * Builds a host graph with a node {@code a} of type {@code A} and given further
+     * edges.
+     * @param labels the source, label and target of each edge, in turn, where the
+     * source and target are names of nodes; without a target for a loop. A label
+     * without source is a loop on {@code a}, if it is the first one.
+     */
+    private AspectGraph graph(String... labels) {
         var plain = new PlainGraph("host", GraphRole.HOST, true);
-        var node = plain.addNode();
-        plain.addEdge(node, "type:A", node);
-        plain.addEdge(node, "let:x = " + value, node);
+        var nodes = new LinkedHashMap<String,PlainNode>();
+        var a = plain.addNode();
+        nodes.put("a", a);
+        plain.addEdge(a, "type:A", a);
+        int i = 0;
+        if (labels[0].startsWith("let:")) {
+            plain.addEdge(a, labels[0], a);
+            i = 1;
+        }
+        while (i < labels.length) {
+            var source = nodes.computeIfAbsent(labels[i], n -> plain.addNode());
+            var label = labels[i + 1];
+            // a loop, unless the label is that of a binary edge
+            boolean loop = label.contains(":");
+            var target = loop
+                ? source
+                : nodes.computeIfAbsent(labels[i + 2], n -> plain.addNode());
+            plain.addEdge(source, label, target);
+            i += loop
+                ? 2
+                : 3;
+        }
         plain.setFixed();
         return AspectGraph.newInstance(plain);
     }
+
+    /** The label that gives the node {@code a} its attribute {@code x}, up to the value. */
+    private static final String X_IS = "let:x = ";
 
     /** Loads the grammar of the user operations fixture, with a given algebra family. */
     private GrammarModel getGrammar(AlgebraFamily family) throws IOException,
