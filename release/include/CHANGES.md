@@ -131,6 +131,24 @@ Release 8.0.1, unreleased
 - Resolved gh #960: an expression argument over a parameter of a control function
   or recipe is evaluated correctly when the call is entered; it formerly failed
   with an exception, or used the value of another variable
+- Resolved gh #951: a user operation that has a receiving object, which is a
+  non-static `@UserOperation` method of a `@UserType` record or a method of a
+  `@UserInterface`, can be called in method form: `s.push(1)` next to
+  `push(s, 1)`, and in a chain `s.push(1).push(2)`. A field of a user type is
+  written without parentheses, as an attribute of a node is: `p.name`, and for an
+  attribute `p` of node `n` holding the user value, `n.p.name`; `p.name()` and
+  `name(p)` mean the same. An operation without arguments keeps its parentheses,
+  `s.pop()`. Both forms can be used in rules, host graphs and the arguments of a
+  control program. The call form is not deprecated, and a label is saved as it
+  was typed; where the tool itself writes a call, as in the label of a
+  transition or an error message, it uses the method form
+- The method form is only for user operations with a receiving object: a built-in
+  operator (`xs.size()`), a static user operation or a constructor called on a
+  value is an error. The name of a loaded user class cannot be a receiver, so that
+  it stays free for a later qualification of operation names (gh #940); a field of
+  a rule node that has such a name is written `self.Name`
+- Syntax help: the Ops tab shows an operation with a receiving object in method
+  form, and lists the fields of the loaded user types
 
 Release 8.0.0, 24 November 2026
 -------------------------------

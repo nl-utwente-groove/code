@@ -417,6 +417,9 @@ public class Version {
      * for a sequence-valued field {@code c} of a user type or user interface are
      * gone. A grammar from before this version that calls them has to be changed
      * by hand: {@code at(c(v), i)} and {@code size(c(v))} take their place.
+     * <li> A user operation with a receiving object can be called in method form,
+     * {@code s.push(1)} for {@code push(s, 1)}, and a field of a user value is
+     * written {@code p.name} (gh #951). Older Groove versions reject both.
      * </ul>
      */
     public static final String GRAMMAR_VERSION_3_13 = "3.13";

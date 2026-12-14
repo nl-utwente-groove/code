@@ -153,7 +153,7 @@ public class Algebras {
             sigMap.put("Q" + name, name);
             var impl = e.getValue();
             var exec = impl.executable();
-            Help help = createUserHelp(exec, sigMap);
+            Help help = createUserHelp(exec, UserSignature.isField(e.getKey()), sigMap);
             if (help != null) {
                 var sources = new StringBuilder("Declared in ");
                 sources.append(Help.source(exec.getDeclaringClass().getCanonicalName()));
@@ -206,9 +206,17 @@ public class Algebras {
      * a {@link UserType}-annotated record constructor or a
      * {@link UserOperation}-annotated method. The syntax line is derived from
      * the signature, with the {@link Sort#USER} sort as optional prefix.
+     * An operation that has a receiving object is shown in method form, which is
+     * how a call of it is displayed (gh #951); the call form, with the receiving
+     * object as first argument, is named in the body. A field of a user type is
+     * an operation of that kind without arguments, shown without parentheses and
+     * with its own sort as optional prefix.
      * Returns {@code null} if the executable is neither of the above.
+     * @param exec the constructor or method that implements the operation
+     * @param isField flag indicating that the operation is a field of a user type
      */
-    private static Help createUserHelp(Executable exec, Map<String,String> tokenMap) {
+    private static Help createUserHelp(Executable exec, boolean isField,
+                                       Map<String,String> tokenMap) {
         String opName = null;
         String resultSort = null;
         var parNames = new LinkedList<String>();
@@ -221,7 +229,7 @@ public class Algebras {
             }
             break;
         case Method m:
-            if (m.getAnnotation(UserOperation.class) != null) {
+            if (isField || m.getAnnotation(UserOperation.class) != null) {
                 opName = m.getName();
                 if (!Modifier.isStatic(m.getModifiers())) {
                     parNames.add(SELF_NAME);
@@ -239,9 +247,29 @@ public class Algebras {
                 // a star, as the syntax text of the help cannot hold dots
                 parNames.add(parNames.removeLast() + "*");
             }
-            String syntaxText = "[" + Sort.USER.name() + ":]Q" + opName;
-            syntaxText += Strings.toString(parNames.toArray(), "(", ")", ",");
+            String syntaxText = "[" + (isField
+                ? resultSort
+                : Sort.USER.name()) + ":]";
+            // the syntax line of the call form; the dots are for the concatenation
+            String callText = "Q" + opName + Strings.toString(parNames.toArray(), "(", ")", ",");
+            boolean hasReceiver = SELF_NAME.equals(parNames.peekFirst())
+                && exec instanceof Method m && !Modifier.isStatic(m.getModifiers());
+            if (hasReceiver) {
+                var argNames = parNames.subList(1, parNames.size());
+                syntaxText += SELF_NAME + ".DOT.Q" + opName;
+                if (!isField) {
+                    syntaxText += Strings.toString(argNames.toArray(), "(", ")", ",");
+                }
+            } else {
+                syntaxText += callText;
+            }
             result = Help.createOpHelp(exec, opName, syntaxText, resultSort, tokenMap);
+            if (isField && exec.getAnnotation(ToolTipHeader.class) == null) {
+                result.setHeader("Field " + Help.source(opName));
+            }
+            if (hasReceiver) {
+                result.addBody("Can also be written " + Help.source(callText) + ".");
+            }
         }
         return result;
     }
