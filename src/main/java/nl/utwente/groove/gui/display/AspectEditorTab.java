@@ -442,6 +442,11 @@ final public class AspectEditorTab extends AspectTab
             tabbedPane
                 .addTab("Ops", null, createSyntaxList(Algebras.getOpDocMap().keySet()),
                         "Available attribute operators");
+        } else if (this.role == GraphRole.HOST) {
+            // the value of an attribute can be a call of operators (gh #950)
+            tabbedPane
+                .addTab("Ops", null, createSyntaxList(Algebras.getOpDocMap().keySet()),
+                        "Available attribute operators");
         }
         JPanel result = new TitledPanel("Label syntax help", tabbedPane, null, false);
         // add a listener that switches the syntax help between nodes and edges

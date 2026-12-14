@@ -912,10 +912,14 @@ public enum AspectKind {
                     .and("The previous value of %1$s is lost");
                 p.and("field name").and(exprPar);
             } else if (role == GraphRole.HOST) {
-                s = "%s.COLON.field.EQUALS.constant";
+                s = "%s.COLON.field.EQUALS.expr";
                 h = "Initialisation";
                 b.and("Sets the attribute field %1$s to the initial value %2$s");
-                p.and("field name").and("literal value of a primitive sort<br>(" + sortPar + ")");
+                p
+                    .and("field name")
+                    .and("literal value of a primitive sort<br>(" + sortPar + "), or an expression "
+                        + "over literal values,<br>which is evaluated when the graph is loaded "
+                        + "(no fields, enumerators,<br>set operators or indeterminate operators)");
             }
             break;
 

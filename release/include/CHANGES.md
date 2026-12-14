@@ -18,7 +18,8 @@ Release 8.0.1, unreleased
   one value
 - In a rule or a control program the elements of a sequence in square brackets can
   be expressions, as in `[x, y + 1]`; such a bracket expression is the sequence of
-  the values of its elements. A host graph holds constants only
+  the values of its elements. In a host graph the elements cannot refer to fields
+  (see gh #950 below)
 - The empty sequence `[]` and a bracket expression over fields of unknown sort have
   no sort of their own. Where the context does not settle the sort, a prefix does:
   `intseq:[]`. That is needed for `[]` as the value of an attribute in a host
@@ -90,8 +91,15 @@ Release 8.0.1, unreleased
   `bool:a.x == a.y`, is typed by the sorts that the type graph gives the fields;
   it used to be rejected as ambiguous, as it still is in a grammar without type
   graph
-- A call expression in a host graph, such as `let:x = 1 + 1`, is reported as an
-  error of the graph; it used to fail with an internal error
+- Resolved gh #950: the value of an attribute in a host graph can be a call
+  expression over constants, such as `let:x = 1 + 1` or `let:p = create(3)` for a
+  user operation `create`; it used to fail with an internal error. The expression
+  is evaluated when the graph is loaded, under the algebra family of the grammar,
+  and the graph then has the outcome as the value; an outcome that is an error
+  value is an error of the graph. Under the term family the expression is the
+  value. Not allowed are fields, enumerators (`range`, `elems`), set operators
+  (`sum`, ...) and user operations that are declared indeterminate. The label of a
+  value node, such as `int:3`, is still a constant
 - Syntax help: the Ops tab of the label editor names the sort of the values that
   `range` and the collective operators (`sum`, `bigmax`, ...) work on, rather than
   a Java type
