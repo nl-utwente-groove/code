@@ -953,3 +953,47 @@ code, nothing built.
   The check does not depend on the family, and under those families there are no
   records whose class could be wrong; not thought through further.
 
+
+## 11. Later: a test on the user type of a value
+
+An option, not planned. Arend, 2026-12-14, in the discussion of fields under gh #951.
+
+**Where it comes from.** A field is written `v.x` only where that is certain without
+looking at what is loaded: `x` is a component of the one user type that has an `x`, or
+an operation of a user interface that is declared a field, which is a contract
+(`@UserOperation(field = true)`: every implementing user type stores the value). An
+operation of a user interface without the contract is written `v.x()`, also on a
+value that is known to be of a user type that stores it. With the overloading of
+section 8.2 (kind A) the same would hold for an `x` that unrelated user types share:
+a receiver that is not typed narrowly enough gets `v.x()` only. Arend accepts that,
+provided a rule can then say what the type of the value is, at run time.
+
+**The thought.** A way to write, in a rule, that a value is of a given user type,
+with the meaning that the rule does not match if the value is of another. Candidates
+he named: `(MyUserType) x`, in the manner of a cast, or `user<MyUserType>:x`, closer
+to what there is.
+
+**Remarks of mine, nothing decided.**
+
+- On syntax. In a graph the declared type is written `user=Name:`; `user<Name>` is the
+  form of control programs. The consistent prefix in a rule label would therefore be
+  `user=MyUserType:x`. The cast form has a precedent in `(int) x`.
+- That prefix exists, with another meaning. On a node, `user=Name:` is a declaration,
+  and what flows into the node has to be *known* to be of the type when the grammar is
+  loaded (section 4.3): an obligation, not a filter. A test would be the opposite, a
+  condition on the match that makes the type known. If both are written with the same
+  prefix, the position has to tell them apart, which needs care.
+- On meaning. As an operator inside an expression it can only yield its argument or
+  the error value, and an error value does not by itself keep a rule from matching
+  (section 10: with the outcome in a node of its own the rule matches and the outcome
+  is `NaB`). "The rule does not match" needs it to be a condition of the rule: a
+  predicate under `test:`, or a property of the node that binds the value.
+- It is the plainest guard in the sense of section 10: a use that cannot have yielded
+  the error value in a match, and so narrows what is known. Section 10 gets there by
+  way of operations that happen to be guarded; this would say it directly, and would
+  not depend on the assumptions listed there. The care that section 10 asks for the
+  levels applies as it stands.
+- What it would have to mean under the point and term algebra families, in which a
+  user value has no class, is open, as it is in section 10.
+- It widens only: nothing that loads now stops loading. It needs syntax, and with
+  that a grammar version.
