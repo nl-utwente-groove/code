@@ -277,7 +277,8 @@ public class ExprTreeParser extends ATermTreeParser<ExprTree.ExprOp,ExprTree> {
     /**
      * Parses the calls in method form that follow a term (gh #951),
      * each of which has all that precedes it as its receiver:
-     * {@code Stack().push(1).pop()}.
+     * {@code Stack().push(1).pop()}. A name without an argument list is
+     * a field of the value: {@code Point(1,2).x}.
      */
     @Override
     @AIGenerated("Claude Fable 5.2, 2026-12")
@@ -292,11 +293,36 @@ public class ExprTreeParser extends ATermTreeParser<ExprTree.ExprOp,ExprTree> {
             if (nameToken == null) {
                 throw expectedToken(NAME, next());
             }
-            if (!has(TokenClaz.LPAR)) {
-                throw expectedToken(TokenClaz.LPAR, next());
-            }
-            result = parseMethodCall(result, nameToken.substring(), nameToken);
+            result = has(TokenClaz.LPAR)
+                ? parseMethodCall(result, nameToken.substring(), nameToken)
+                : createFieldAccess(result, nameToken.substring());
         }
+        return result;
+    }
+
+    /**
+     * Returns the access of a field of a user value (gh #951): a name that follows
+     * a term without an argument list, as in {@code Point(1,2).x}.
+     * @param receiver the tree of the value that has the field
+     * @param name the name of the field
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private @NonNull ExprTree createFieldAccess(ExprTree receiver,
+                                                String name) throws FormatException {
+        ExprOp op = getCallOp(name);
+        ExprTree result = op == null
+            ? null
+            : createTree(op);
+        if (result != null) {
+            result.setFieldAccess();
+        }
+        if (result == null || result.getCandidates().isEmpty()) {
+            var hint = op != null && op.getOperators().stream().anyMatch(UserSignature::hasReceiver)
+                ? String.format("; write '%s()' for the operation of that name", name)
+                : "";
+            throw new ParseException("'%s' is not a field of a user type%s", name, hint);
+        }
+        result.addArg(receiver);
         return result;
     }
 

@@ -246,6 +246,10 @@ abstract public class ATermTree<O extends Op,T extends ATermTree<O,T>> extends D
             args = args.subList(1, args.size());
         }
         result.add(Line.atom(getOp().getSymbol()));
+        if (isFieldAccess()) {
+            // there is no argument list
+            return Line.composed(result);
+        }
         result.add(Line.atom("("));
         boolean firstArg = true;
         for (ATermTree<O,T> arg : args) {
@@ -272,6 +276,17 @@ abstract public class ATermTree<O extends Op,T extends ATermTree<O,T>> extends D
      */
     @AIGenerated("Claude Fable 5.2, 2026-12")
     protected boolean isMethodCall() {
+        return false;
+    }
+
+    /** Indicates if this tree is a call in method form that is written without
+     * an argument list, as in {@code p.x} for {@code x(p)}.
+     * This implementation returns {@code false}; to be overridden by a tree type
+     * that has such calls.
+     * @see #isMethodCall()
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    protected boolean isFieldAccess() {
         return false;
     }
 

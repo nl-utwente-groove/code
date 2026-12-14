@@ -168,6 +168,8 @@ public class SymbolTable {
     /** Computes the value for {@link #sortMap}. */
     private SortMap computeSortMap() {
         var result = new SortMap();
+        // a control program has no nodes
+        result.addNodeIds(Set.of());
         for (var symbol : getDeclared()) {
             var sort = getType(symbol).getSort();
             if (sort != null) {

@@ -18,10 +18,12 @@ package nl.utwente.groove.test.algebra;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Collections;
+import java.util.List;
 import java.util.stream.Stream;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
@@ -33,7 +35,9 @@ import nl.utwente.groove.algebra.AlgebraFamily;
 import nl.utwente.groove.algebra.Sort;
 import nl.utwente.groove.algebra.UserSignature;
 import nl.utwente.groove.algebra.syntax.Expression;
+import nl.utwente.groove.algebra.syntax.FieldExpr;
 import nl.utwente.groove.algebra.syntax.SortMap;
+import nl.utwente.groove.grammar.type.TypeLabel;
 import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.QualName;
 import nl.utwente.groove.util.parse.FormatException;
@@ -91,7 +95,7 @@ public class MethodCallTest {
     /** The receiver can be the field of a node, also of the node itself. */
     @Test
     public void testFieldReceiver() throws FormatException {
-        assertEquals(parse("push(n.stack,1)"), parse("n.stack.push(1)"));
+        assertEquals(parse("push(m.stack,1)"), parse("m.stack.push(1)"));
         assertEquals(parse("next(self.stack)"), parse("self.stack.next()"));
         assertEquals(parse("next(stack)"), parse("stack.next()"));
     }
@@ -131,7 +135,7 @@ public class MethodCallTest {
         assertEquals("(x).next()", Expression.parse("(x).next()").getParseString());
         // the parse string of a receiver is its own text
         assertEquals("x.push(1)", Expression.parse("x.push(1).next()").getArg(0).getParseString());
-        assertEquals("n.stack", Expression.parse("n.stack.next()").getArg(0).getParseString());
+        assertEquals("m.stack", Expression.parse("m.stack.next()").getArg(0).getParseString());
     }
 
     /** Only a user operation with a receiver can be called in method form. */
@@ -175,12 +179,114 @@ public class MethodCallTest {
         assertError("UserOpsSeq.next()", "name of a user class");
         assertError("UserNamed.name()", "name of a user class");
         assertEquals(parse("next(self.UserTypeStack)"), parse("self.UserTypeStack.next()"));
-        assertEquals(parse("next(n.UserTypeStack)"), parse("n.UserTypeStack.next()"));
+        assertEquals(parse("next(m.UserTypeStack)"), parse("m.UserTypeStack.next()"));
+    }
+
+    /** A field of a user type is written without parentheses, after a variable,
+     * a field of a node or any other term.
+     */
+    @Test
+    public void testField() throws FormatException {
+        assertEquals(parse("count(x)"), parse("x.count"));
+        assertEquals(parse("count(x)+1"), parse("x.count + 1"));
+        assertEquals(parse("size(coeffs(x))"), parse("size(x.coeffs)"));
+        // the parentheses are still allowed
+        assertEquals(parse("x.count()"), parse("x.count"));
+        // after a call or a term in parentheses
+        assertEquals(parse("coeffs(append(x,1))"), parse("x.append(1).coeffs"));
+        assertEquals(parse("count(x)"), parse("(x).count"));
+        assertEquals(5, eval("UserTypeCounter(\"c\",5).count"));
+        assertEquals(2, eval("size(UserTypePoly(\"p\",1).append(2).coeffs)"));
+        // after a field of a node, where the nodes are not known
+        assertEquals(parse("count(m.a)"), parse("m.a.count"));
+        assertEquals(parse("count(self.a)"), parse("self.a.count"));
+        // two names are a field of a node, as they were
+        assertTrue(parse("int:m.count") instanceof FieldExpr);
+        assertTrue(parse("int:self.count") instanceof FieldExpr);
+    }
+
+    /** Where the nodes are known, a name that is neither a node nor a variable
+     * is a field of the node itself, and a node hides a field of its name.
+     */
+    @Test
+    public void testFieldOfSelfField() throws FormatException {
+        // m is a node, a is not
+        assertEquals(parse("count(a)", "m"), parse("a.count", "m"));
+        assertEquals(parse("count(m.a)", "m"), parse("m.a.count", "m"));
+        assertEquals(parse("count(self.m)", "m"), parse("self.m.count", "m"));
+        assertTrue(parse("int:m.count", "m") instanceof FieldExpr);
+        // an unknown node is still reported as a field of a node
+        assertTrue(parse("int:a.b", "m") instanceof FieldExpr);
+        // an operation without parentheses is recognised as such
+        assertError("a.degree", "write 'degree()'", "m");
+    }
+
+    /** A sort prefix of a field declares the sort of its value. */
+    @Test
+    public void testFieldSortPrefix() throws FormatException {
+        assertEquals(parse("count(x)"), parse("int:x.count"));
+        assertEquals(parse("count(m.a)"), parse("int:m.a.count"));
+        assertEquals(parse("count(x)"), parse("int:(x).count"));
+        assertError("string:x.count", "distinct from derived sort");
+        assertError("string:(x).count", "not applicable");
+    }
+
+    /** Only a field of a user type is written without parentheses, on a user value
+     * of a type that has it.
+     */
+    @Test
+    public void testNoField() {
+        // an operation that is not a field
+        assertError("x.degree", "write 'degree()'");
+        assertError("(x).degree", "write 'degree()'");
+        // a field that implements an operation of a user interface is that operation
+        assertError("x.name", "write 'name()'");
+        assertError("x.foo", "'foo' in 'x.foo' is not a field of a user type");
+        assertError("(x).foo", "'foo' is not a field of a user type");
+        assertError("x.max", "not a field of a user type");
+        // not a user value
+        assertError("n.count", "is of sort string");
+        assertError("x.count.count", "which has no fields");
+        assertError("m.a.count.count", "which has no fields");
+        // a user value of another type
+        assertError("UserTypeStack(\"s\",1).count", "UserTypeCounter");
+        assertError("x.", "Unexpected");
+        assertError("(x).", "Expected an identifier");
+    }
+
+    /** The tree of a field is displayed as it was written, and relabelling an edge
+     * changes the name of a field of a node but not that of a field of a user value.
+     */
+    @Test
+    public void testFieldTree() throws FormatException {
+        var tree = Expression.parse("x.append(1).coeffs");
+        assertEquals("x.append(1).coeffs", tree.toLine().toFlatString());
+        assertNotEquals(Expression.parse("x.append(1).coeffs()"), tree);
+        assertEquals("m.a.count", Expression.parse("m.a.count").toLine().toFlatString());
+        var sortMap = sortMap();
+        var a = TypeLabel.createBinaryLabel("a");
+        var b = TypeLabel.createBinaryLabel("b");
+        var count = TypeLabel.createBinaryLabel("count");
+        assertEquals("m.b.count",
+                     Expression.parse("m.a.count").relabel(a, b, sortMap).getParseString());
+        tree = Expression.parse("m.a.count");
+        assertSame(tree, tree.relabel(count, b, sortMap));
+        tree = Expression.parse("x.count");
+        assertSame(tree, tree.relabel(count, b, sortMap));
+        // two names are a field of a node
+        assertEquals("m.b", Expression.parse("m.count").relabel(count, b, sortMap).getParseString());
+        // with the nodes known, the first name can be a field of the node itself
+        sortMap.addNodeIds(List.of("m"));
+        assertEquals("b.count",
+                     Expression.parse("a.count").relabel(a, b, sortMap).getParseString());
+        assertEquals("m.b", Expression.parse("m.count").relabel(count, b, sortMap).getParseString());
+        assertEquals("b.count+1",
+                     Expression.parse("a.count+1").relabel(a, b, sortMap).getParseString());
     }
 
     /** Asserts that a given text is no expression, with an error that contains a given text. */
-    private void assertError(String text, String message) {
-        var exc = assertThrows(FormatException.class, () -> parse(text));
+    private void assertError(String text, String message, String... nodeIds) {
+        var exc = assertThrows(FormatException.class, () -> parse(text, nodeIds));
         assertTrue(exc.getMessage().contains(message), exc.getMessage());
     }
 
@@ -192,11 +298,30 @@ public class MethodCallTest {
      * and {@code n} is a string variable.
      */
     private Expression parse(String text) throws FormatException {
-        var sortMap = SortMap.newInstance();
-        sortMap.add("x", Sort.USER);
-        sortMap.add("y", Sort.USER);
-        sortMap.add("n", Sort.STRING);
+        return Expression.parse(text).toExpression(sortMap());
+    }
+
+    /** Parses an expression as {@link #parse(String)} does, in a context
+     * in which the nodes that have fields are known.
+     * @param nodeIds the identifiers of those nodes
+     */
+    private Expression parse(String text, String... nodeIds) throws FormatException {
+        var sortMap = sortMap();
+        if (nodeIds.length > 0) {
+            sortMap.addNodeIds(List.of(nodeIds));
+        }
         return Expression.parse(text).toExpression(sortMap);
+    }
+
+    /** Returns a sort map in which {@code x} and {@code y} are user-sorted variables
+     * and {@code n} is a string variable, and the nodes are not known.
+     */
+    private SortMap sortMap() {
+        var result = SortMap.newInstance();
+        result.add("x", Sort.USER);
+        result.add("y", Sort.USER);
+        result.add("n", Sort.STRING);
+        return result;
     }
 
     static private final QualName PACKAGE_NAME

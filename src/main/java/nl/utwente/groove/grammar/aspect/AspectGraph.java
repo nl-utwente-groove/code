@@ -628,6 +628,14 @@ public class AspectGraph extends NodeSetEdgeSetGraph<@NonNull AspectNode,@NonNul
             .stream()
             .filter(e -> e.getValue().hasSort())
             .forEach(e -> result.add(e.getKey(), (@NonNull Sort) e.getValue().getSort()));
+        // add the nodes that have fields, so that other names are known not to be such nodes
+        result
+            .addNodeIds(getNodeIdMap()
+                .entrySet()
+                .stream()
+                .filter(e -> !e.getValue().hasSort())
+                .map(Map.Entry::getKey)
+                .toList());
         // add declared user types
         getNodeIdMap().entrySet().forEach(e -> {
             var userType = e.getValue().getUserType();

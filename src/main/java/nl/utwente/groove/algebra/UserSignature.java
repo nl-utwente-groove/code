@@ -1588,6 +1588,31 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
         return impl != null && impl.receiver() != null;
     }
 
+    /** Tests if a given operator is a field of a user type: a user operation that
+     * yields the value of a component of the record. Such an operation can be written
+     * without parentheses, as in {@code p.x} (gh #951).
+     * A field that implements an operation of a user interface is none in this sense:
+     * the operator is that of the user interface, in which it is a method.
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public static boolean isField(Operator op) {
+        var impl = implementations.get(op);
+        if (impl == null || !(impl.executable() instanceof Method method)) {
+            return false;
+        }
+        var components = method.getDeclaringClass().getRecordComponents();
+        if (components == null) {
+            // not a record
+            return false;
+        }
+        for (var component : components) {
+            if (method.equals(component.getAccessor())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Tests if a given name is the simple name of a currently loaded user class:
      * a user type, a user interface or a class that holds static user operations.
      * Such a name is not the receiver of a call in method form (gh #951),

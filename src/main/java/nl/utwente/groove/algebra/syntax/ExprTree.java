@@ -116,16 +116,43 @@ public class ExprTree extends AExprTree<ExprTree.ExprOp,ExprTree> {
     /** Flag indicating that this tree is a call in method form. */
     private boolean methodCall;
 
+    /** Makes this tree the access of a field of a user value (gh #951): a call in
+     * method form without an argument list, as in {@code Point(1,2).x}.
+     * Only a field of a user type can be written like that (see {@link #getCandidates()}).
+     * This is the tree for a field of a term that is no identifier; the fields in a qualified
+     * identifier such as {@code n.p.x} are found when the identifier is typed.
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public void setFieldAccess() {
+        setMethodCall();
+        this.fieldAccess = true;
+    }
+
+    /** Indicates if this tree is the access of a field of a user value (gh #951). */
+    @Override
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public boolean isFieldAccess() {
+        return this.fieldAccess;
+    }
+
+    /** Flag indicating that this tree is the access of a field of a user value. */
+    private boolean fieldAccess;
+
     /** Returns the operators that the operator of this tree can stand for:
      * all operators of its name or symbol, and for a call in method form
      * those among them that are user operations with a receiver (gh #951).
      * In that form, a user operation is therefore never confused with
-     * a built-in operator of its name.
+     * a built-in operator of its name. For the access of a field, they are
+     * the fields of user types.
      * @see UserSignature#hasReceiver(Operator)
+     * @see UserSignature#isField(Operator)
      */
     @AIGenerated("Claude Fable 5.2, 2026-12")
     Collection<Operator> getCandidates() {
         var result = getOp().getOperators();
+        if (isFieldAccess()) {
+            return result.stream().filter(UserSignature::isField).toList();
+        }
         return isMethodCall()
             ? result.stream().filter(UserSignature::hasReceiver).toList()
             : result;
@@ -561,6 +588,10 @@ public class ExprTree extends AExprTree<ExprTree.ExprOp,ExprTree> {
      */
     private MultiExpression toAtomExprs(SortMap sortMap) throws FormatException {
         assert getOp().getKind() == OpKind.ATOM;
+        int baseSize = getBaseSize(sortMap);
+        if (baseSize < getId().size()) {
+            return toFieldExprs(sortMap, baseSize);
+        }
         MultiExpression result = new MultiExpression();
         // flag determining if this is a variable
         // if not, it must be a (possibly qualified) field
@@ -610,6 +641,107 @@ public class ExprTree extends AExprTree<ExprTree.ExprOp,ExprTree> {
             result = new FieldExpr(hasDeclaredSort(), null, id.get(0), sort);
         }
         return result;
+    }
+
+    /**
+     * Returns the number of names at the start of the identifier of this tree that
+     * stand for a variable or for a field of a node; the names after those are
+     * fields of the user value that this is (gh #951).
+     * <ul>
+     * <li> {@code x.f}, for a variable {@code x}: one name, so {@code f} is a field of
+     * the value of {@code x}.
+     * <li> {@code n.a.f}, for a node {@code n} (or {@code self}): two names,
+     * so {@code f} is a field of the value of field {@code a} of the node.
+     * <li> {@code a.f}, where {@code a} is neither: one name, for the field {@code a}
+     * of the node on which the expression stands, if the nodes are known
+     * (see {@link SortMap#hasNodeIds()}) and {@code f} is a user operation that
+     * can be called on a value. Otherwise two names, as it always was, so that an
+     * unknown node is reported as such.
+     * </ul>
+     * A node therefore hides a field of its name; that field is written with
+     * {@code self} in front.
+     * @return the number of names, which is at least 1 and at most 2
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private int getBaseSize(SortMap sortMap) {
+        var names = getId().tokens();
+        if (names.size() == 1) {
+            return 1;
+        }
+        var first = names.get(0);
+        if (first.equals(Keywords.SELF) || sortMap.isNodeId(first)) {
+            return 2;
+        }
+        if (sortMap.contains(first)) {
+            return 1;
+        }
+        if (!sortMap.hasNodeIds()) {
+            return 2;
+        }
+        var op = Operator.getOp(Sort.USER, names.get(1));
+        return op != null && UserSignature.hasReceiver(op)
+            ? 1
+            : 2;
+    }
+
+    /**
+     * Converts this tree to the access of a field of a user value (gh #951):
+     * the tree is an identifier in which a variable or a field of a node is
+     * followed by the names of fields of its value, as in {@code x.f} or {@code n.a.f}.
+     * The result is the call of the field as an operator, as for {@code f(n.a)}.
+     * A sort prefix declares the sort of the field, as it does for a field of a node.
+     * @param sortMap variable typing
+     * @param baseSize the number of names that stand for the variable or the field
+     * of a node (see {@link #getBaseSize(SortMap)}), which is smaller than the number
+     * of names in the identifier
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private MultiExpression toFieldExprs(SortMap sortMap, int baseSize) throws FormatException {
+        var id = getId();
+        var names = id.tokens();
+        // the variable or field of a node, which has to be a user value
+        var first = names.get(0);
+        boolean isVar = baseSize == 1 && sortMap.contains(first);
+        var baseId = new QualName(names.subList(0, baseSize));
+        var baseSort = sortMap.getSort(baseId);
+        if (baseSort.isEmpty() && baseSize == 1) {
+            baseSort = sortMap.getSort(baseId.nest(Keywords.SELF));
+        }
+        if (baseSort.isPresent() && baseSort.get() != Sort.USER) {
+            throw new FormatException(
+                "'%s' in '%s' is of sort %s, which has no fields: only a user value has",
+                baseId, id, baseSort.get());
+        }
+        Expression result = isVar
+            ? new Variable(false, first, Sort.USER)
+            : baseSize == 1
+                ? new FieldExpr(false, null, first, Sort.USER)
+                : new FieldExpr(false, first, names.get(1), Sort.USER);
+        for (int i = baseSize; i < names.size(); i++) {
+            var name = names.get(i);
+            if (result.getSort() != Sort.USER) {
+                throw new FormatException(
+                    "'%s' in '%s' is a field of a %s value, which has no fields: only a user value has",
+                    name, id, result.getSort());
+            }
+            var op = Operator.getOp(Sort.USER, name);
+            if (op == null || !UserSignature.isField(op)) {
+                var hint = op != null && UserSignature.hasReceiver(op)
+                    ? String.format("; write '%s()' for the operation of that name", name)
+                    : "";
+                throw new FormatException("'%s' in '%s' is not a field of a user type%s", name, id,
+                    hint);
+            }
+            var call = new CallExpr(false, op, List.of(result));
+            UserSignature.checkCall(call, sortMap);
+            result = call;
+        }
+        var sort = getDeclaredSort();
+        if (sort != null && sort != result.getSort()) {
+            throw new FormatException("Declared sort '%s' of '%s' distinct from derived sort '%s'",
+                sort, id, result.getSort());
+        }
+        return new MultiExpression(result.getSort(), result);
     }
 
     /** Checks if this expression is a qualified name present in the given sort map. */
@@ -667,8 +799,11 @@ public class ExprTree extends AExprTree<ExprTree.ExprOp,ExprTree> {
         // flag indicating that the call has a typing as a user operator
         boolean userTyped = false;
         for (Operator op : getCandidates()) {
-            if (hasDeclaredSort() && getDeclaredSort() != op.getDeclaringSort()) {
-                // the type of op does not correspond to the known operator type
+            if (hasDeclaredSort() && getDeclaredSort() != (isFieldAccess()
+                ? op.getResultSort()
+                : op.getDeclaringSort())) {
+                // the type of op does not correspond to the known operator type;
+                // for a field, that is the sort of its value, as for a field of a node
                 continue;
             }
             if (userTyped && op.getDeclaringSort().isSequence()) {
@@ -762,7 +897,8 @@ public class ExprTree extends AExprTree<ExprTree.ExprOp,ExprTree> {
                 .getResultSort()
                 .createConstant(op.getSymbol() + selectedArgs.get(0).toDisplayString());
         } else {
-            return new CallExpr(hasDeclaredSort(), op, selectedArgs);
+            // the sort prefix of a field is not that of the operator
+            return new CallExpr(hasDeclaredSort() && !isFieldAccess(), op, selectedArgs);
         }
     }
 
@@ -804,9 +940,11 @@ public class ExprTree extends AExprTree<ExprTree.ExprOp,ExprTree> {
             && id != null) {
             var tokens = id.tokens();
             boolean changed = false;
-            int i = tokens.size() - 1;
+            // the name of the field of a node, if there is one: the names
+            // after it are fields of a user value, which are no labels (gh #951)
+            int i = getBaseSize(sortMap) - 1;
             // change if it is a self-field or qualified field
-            if (!(id.size() == 1 && sortMap.contains(id))
+            if (!(i == 0 && sortMap.contains(tokens.get(0)))
                 && tokens.get(i).equals(oldLabel.text())) {
                 tokens = new ArrayList<>(tokens);
                 tokens.set(i, newLabel.text());
@@ -828,7 +966,9 @@ public class ExprTree extends AExprTree<ExprTree.ExprOp,ExprTree> {
             }
             if (changed) {
                 result = new ExprTree(getOp());
-                if (isMethodCall()) {
+                if (isFieldAccess()) {
+                    result.setFieldAccess();
+                } else if (isMethodCall()) {
                     result.setMethodCall();
                 }
                 newArgs.forEach(result::addArg);
@@ -852,7 +992,9 @@ public class ExprTree extends AExprTree<ExprTree.ExprOp,ExprTree> {
         result = prime * result + Objects.hashCode(this.seqElems);
         result = prime * result + (this.methodCall
             ? 1
-            : 0);
+            : 0) + (this.fieldAccess
+                ? 2
+                : 0);
         return result;
     }
 
@@ -872,7 +1014,8 @@ public class ExprTree extends AExprTree<ExprTree.ExprOp,ExprTree> {
         if (!Objects.equals(this.seqElems, other.seqElems)) {
             return false;
         }
-        return this.emptySeq == other.emptySeq && this.methodCall == other.methodCall;
+        return this.emptySeq == other.emptySeq && this.methodCall == other.methodCall
+            && this.fieldAccess == other.fieldAccess;
     }
 
     @Override
