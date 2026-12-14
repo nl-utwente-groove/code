@@ -20,6 +20,7 @@ import static nl.utwente.groove.transform.RuleEvent.Reuse.EVENT;
 
 import java.util.Iterator;
 
+import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
 
 import nl.utwente.groove.grammar.Rule;
@@ -44,6 +45,7 @@ import nl.utwente.groove.util.cache.CacheReference;
  * @author Arend Rensink
  * @version $Revision$
  */
+@NonNullByDefault
 public abstract class AbstractRuleEvent<C extends AbstractRuleEvent.AbstractEventCache>
     extends AbstractCacheHolder<C> implements RuleEvent {
     /** Constructs an event for a given rule. */
@@ -88,7 +90,7 @@ public abstract class AbstractRuleEvent<C extends AbstractRuleEvent.AbstractEven
      * content.
      */
     @Override
-    public boolean equals(Object obj) {
+    public boolean equals(@Nullable Object obj) {
         if (obj == this) {
             return true;
         }
@@ -162,7 +164,7 @@ public abstract class AbstractRuleEvent<C extends AbstractRuleEvent.AbstractEven
     }
 
     @Override
-    final public Proof getMatch(final HostGraph source) {
+    final public @Nullable Proof getMatch(final HostGraph source) {
         // This implementation does a linear search through the matches that extend the anchor
         // map until one is found for which a proof can be extracted based on this event.
         // For a composite event the search is guided by the constituent events, which leaves
@@ -170,7 +172,7 @@ public abstract class AbstractRuleEvent<C extends AbstractRuleEvent.AbstractEven
         assert isCorrectFor(source);
         var prover = getAction().getProver();
         // visitor that selects a proof that corresponds to this event
-        Visitor<TreeMatch,Proof> matchVisitor = new Visitor<>() {
+        Visitor<TreeMatch,@Nullable Proof> matchVisitor = new Visitor<>() {
             @Override
             protected boolean process(TreeMatch match) {
                 if (prover.isValidPatternMap(source, match.getPatternMap())) {
@@ -224,7 +226,7 @@ public abstract class AbstractRuleEvent<C extends AbstractRuleEvent.AbstractEven
      * @return a proof constructed from {@code match} whose events equals this one,
      * or {@code null} if there is no such proof
      */
-    abstract protected Proof extractProof(TreeMatch match);
+    abstract protected @Nullable Proof extractProof(TreeMatch match);
 
     /**
      * The precomputed hash code.

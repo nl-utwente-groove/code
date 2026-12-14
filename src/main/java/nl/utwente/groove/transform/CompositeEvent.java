@@ -26,6 +26,10 @@ import java.util.Set;
 import java.util.SortedSet;
 import java.util.TreeSet;
 
+import org.eclipse.jdt.annotation.NonNull;
+import org.eclipse.jdt.annotation.NonNullByDefault;
+import org.eclipse.jdt.annotation.Nullable;
+
 import nl.utwente.groove.grammar.Rule;
 import nl.utwente.groove.grammar.host.AnchorValue;
 import nl.utwente.groove.grammar.rule.RuleToHostMap;
@@ -40,6 +44,7 @@ import nl.utwente.groove.util.cache.CacheReference;
  * @author Arend Rensink
  * @version $Revision$
  */
+@NonNullByDefault
 public class CompositeEvent extends AbstractRuleEvent<CompositeEvent.CompositeEventCache> {
     /**
      * Creates a composite event on the basis of a given (nonempty) constituent event set.
@@ -51,7 +56,7 @@ public class CompositeEvent extends AbstractRuleEvent<CompositeEvent.CompositeEv
      *        dependency tree of the events, meaning the the first element is
      *        the event corresponding to the top level of <code>rule</code>.
      */
-    public CompositeEvent(Record record, Rule rule, Collection<BasicEvent> eventSet, Reuse reuse) {
+    public CompositeEvent(@Nullable Record record, Rule rule, Collection<BasicEvent> eventSet, Reuse reuse) {
         super(reference, rule);
         assert !eventSet.isEmpty();
         this.record = record;
@@ -97,6 +102,7 @@ public class CompositeEvent extends AbstractRuleEvent<CompositeEvent.CompositeEv
     /** The guide consists of the anchor images of the constituent events. */
     @AIGenerated("Claude Fable 5.2, 2026-12")
     @Override
+    @NonNull
     MatchGuide getMatchGuide() {
         return getCache().getMatchGuide();
     }
@@ -107,7 +113,7 @@ public class CompositeEvent extends AbstractRuleEvent<CompositeEvent.CompositeEv
      * to go through; but the guide does not make a proof correct, this test does.
      */
     @Override
-    protected Proof extractProof(TreeMatch match) {
+    protected @Nullable Proof extractProof(TreeMatch match) {
         Proof result = null;
         for (Proof proof : match.toProofSet()) {
             RuleEvent proofEvent = createEvent(proof);
@@ -240,7 +246,7 @@ public class CompositeEvent extends AbstractRuleEvent<CompositeEvent.CompositeEv
     }
 
     /** Record from which to create new events. May be {@code null}. */
-    private final Record record;
+    private final @Nullable Record record;
     /** Indicator of the reuse quality of this event. */
     private final Reuse reuse;
     /** The (non-empty) array of sub-events constituting this event. */
@@ -256,13 +262,15 @@ public class CompositeEvent extends AbstractRuleEvent<CompositeEvent.CompositeEv
          * event.
          */
         SortedSet<BasicEvent> getEventSet() {
-            if (this.eventSet == null) {
-                this.eventSet = new TreeSet<>(Arrays.asList(CompositeEvent.this.eventArray));
+            var result = this.eventSet;
+            if (result == null) {
+                this.eventSet = result
+                    = new TreeSet<>(Arrays.asList(CompositeEvent.this.eventArray));
             }
-            return this.eventSet;
+            return result;
         }
 
-        private SortedSet<BasicEvent> eventSet;
+        private @Nullable SortedSet<BasicEvent> eventSet;
 
         /**
          * Returns the constituent events as a guide for the search for a proof.
@@ -279,6 +287,6 @@ public class CompositeEvent extends AbstractRuleEvent<CompositeEvent.CompositeEv
             return result;
         }
 
-        private MatchGuide matchGuide;
+        private @Nullable MatchGuide matchGuide;
     }
 }

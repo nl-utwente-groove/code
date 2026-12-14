@@ -290,7 +290,9 @@ public class RuleApplication implements DeltaApplier {
      * @see #getMatch()
      */
     private Proof computeMatch() {
-        return getEvent().getMatch(this.source);
+        var result = getEvent().getMatch(this.source);
+        assert result != null; // the event of an application matches its source
+        return result;
     }
 
     /**

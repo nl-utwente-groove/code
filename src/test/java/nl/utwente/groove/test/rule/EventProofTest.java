@@ -84,6 +84,7 @@ public class EventProofTest {
             assertFalse(proof.getSubProofs().isEmpty());
             RuleEvent event = RuleEvent.createEvent(proof, null);
             Proof recovered = event.getMatch(host);
+            assertNotNull(recovered);
             assertEquals(proof.getNodeValues(), recovered.getNodeValues());
             assertEquals(proof.getEdgeValues(), recovered.getEdgeValues());
             // each match covers the whole host graph
