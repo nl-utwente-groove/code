@@ -127,15 +127,19 @@ On `57db66706`, 2026-12-14:
 - `grammar-smoke`: `ExplorationTest` 26, all counts as expected.
 - With the debug flag of `RuleApplication` on, which runs the reconstruction for
   every application: `RuleApplicationTest`, `EventProofTest`, `DeterminismTest` pass.
-- **Not run: the GUI tests** (`*GuiTest`). They need Arend's go-ahead, and a display,
-  which that session did not have.
-- Not done: `@NonNullByDefault` on the touched classes that lack it
-  (`PlanSearchStrategy`, `ConditionSearchItem`, `AbstractRuleEvent`,
-  `CompositeEvent`). Each drags in an inheritance web (`SearchItem` and its records,
-  `RuleEvent`) that has nothing to do with the issue.
+- **The GUI tests (`*GuiTest`) have not tested anything yet.** Arend gave the
+  go-ahead and they were run in his Terminal panel, but all eight classes skipped
+  for want of a display: his Windows session was a disconnected Remote Desktop
+  session, in which Java is headless everywhere on the machine (`query session`
+  shows the state). They need a connected session.
+- Afterwards, at Arend's request, `@NonNullByDefault` on the event classes
+  (`RuleEvent`, `AbstractRuleEvent`, `CompositeEvent`, `BasicEvent`), with the null
+  check, the fast suite (1242, 5 skips) and the determinism classes run again on the
+  result. Still without it: `PlanSearchStrategy` and `ConditionSearchItem`, whose web
+  is the whole of `match.plan` (`SearchItem`, its records, every search item class).
 
 ## Open with Arend
 
-Nothing on the design. The GUI tests for step 2 are still to be run (see the gate):
-by Arend, or from a session with a display once he says so. Then the review of step
-2, and whether it goes to master before step 3 or with it.
+Nothing on the design. The GUI tests for step 2 are still to be run with a display
+(see the gate): a session can do that once Arend's Windows session is connected.
+Then the review of step 2, and whether it goes to master before step 3 or with it.
