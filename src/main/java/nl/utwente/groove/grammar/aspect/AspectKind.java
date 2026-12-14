@@ -36,10 +36,10 @@ import nl.utwente.groove.grammar.aspect.AspectParser.Status;
 import nl.utwente.groove.graph.GraphRole;
 import nl.utwente.groove.util.Factory;
 import nl.utwente.groove.util.Keywords;
-import nl.utwente.groove.util.Pair;
 import nl.utwente.groove.util.Strings;
 import nl.utwente.groove.util.parse.FormatException;
 import nl.utwente.groove.util.parse.IdValidator;
+import nl.utwente.groove.util.parse.ParseResult;
 
 /**
  * Distinguishes the aspects that can be found in a plain graph representation
@@ -250,7 +250,7 @@ public enum AspectKind {
      * @throws FormatException if the string does not have content of the
      * correct kind
      */
-    Pair<Aspect,String> parseAspect(String input, GraphRole role,
+    ParseResult<Aspect> parseAspect(String input, GraphRole role,
                                     AspectParser.Status status) throws FormatException {
         assert input.startsWith(getName()) && input.indexOf(SEPARATOR) >= 0;
         int pos = getName().length();
@@ -267,7 +267,7 @@ public enum AspectKind {
         }
         // give the text to the content kind to parse
         var result = getContentKind().parse(input, pos, role, status);
-        return new Pair<>(new Aspect(this, result.one(), userType), result.two());
+        return new ParseResult<>(new Aspect(this, result.content(), userType), result.rest());
     }
 
     /**

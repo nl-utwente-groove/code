@@ -96,8 +96,8 @@ public class EdgeMapParser {
     private static TypeLabel parseLabel(TypeGraph typeGraph,
                                         String text) throws FormatException {
         var prefixedText = EdgeRole.parseLabel(text);
-        EdgeRole role = prefixedText.one();
-        String name = prefixedText.two();
+        EdgeRole role = prefixedText.content();
+        String name = prefixedText.rest();
         @Nullable
         TypeLabel binary = null, nodeType = null, flag = null;
         for (TypeLabel label : typeGraph.getLabels()) {

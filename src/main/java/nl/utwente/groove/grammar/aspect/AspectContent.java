@@ -52,9 +52,9 @@ import nl.utwente.groove.graph.GraphRole;
 import nl.utwente.groove.util.Colors;
 import nl.utwente.groove.util.Exceptions;
 import nl.utwente.groove.util.Keywords;
-import nl.utwente.groove.util.Pair;
 import nl.utwente.groove.util.parse.FormatException;
 import nl.utwente.groove.util.parse.IdValidator;
+import nl.utwente.groove.util.parse.ParseResult;
 
 /**
  * Content of an {@link Aspect}
@@ -120,13 +120,13 @@ public sealed interface AspectContent
         /** No content. The label text is not checked. */
         NONE {
             @Override
-            Pair<NullContent,String> parse(String text, int pos, GraphRole role,
+            ParseResult<NullContent> parse(String text, int pos, GraphRole role,
                                            Status status) throws FormatException {
                 if (text.charAt(pos) != SEPARATOR) {
                     throw new FormatException("Suffix '%s' not allowed",
                         text.substring(pos, text.indexOf(SEPARATOR)));
                 }
-                return new Pair<>(parseContent("", role, status), text.substring(pos + 1));
+                return new ParseResult<>(parseContent("", role, status), text.substring(pos + 1));
             }
 
             @Override
@@ -150,7 +150,7 @@ public sealed interface AspectContent
         /** Empty content: no text may precede or follow the separator. */
         EMPTY {
             @Override
-            Pair<NullContent,String> parse(String text, int pos, GraphRole role,
+            ParseResult<NullContent> parse(String text, int pos, GraphRole role,
                                            Status status) throws FormatException {
                 if (text.charAt(pos) != SEPARATOR) {
                     throw new FormatException("Suffix '%s' not allowed",
@@ -160,7 +160,7 @@ public sealed interface AspectContent
                     throw new FormatException("Label text '%s' not allowed",
                         text.substring(pos + 1));
                 }
-                return new Pair<>(parseContent("", role, status), text.substring(pos + 1));
+                return new ParseResult<>(parseContent("", role, status), text.substring(pos + 1));
             }
 
             @Override
@@ -184,7 +184,7 @@ public sealed interface AspectContent
         /** Quantifier level name. */
         LEVEL {
             @Override
-            Pair<AspectContent,String> parse(String text, int pos, GraphRole role,
+            ParseResult<AspectContent> parse(String text, int pos, GraphRole role,
                                              Status status) throws FormatException {
                 AspectContent content;
                 int end = text.indexOf(SEPARATOR);
@@ -194,7 +194,7 @@ public sealed interface AspectContent
                 case SEPARATOR -> content = new NullContent(this);
                 default -> throw new FormatException("Can't parse label");
                 };
-                return new Pair<>(content, text.substring(end + 1));
+                return new ParseResult<>(content, text.substring(end + 1));
             }
 
             @Override
@@ -264,7 +264,7 @@ public sealed interface AspectContent
          */
         MULTIPLICITY {
             @Override
-            Pair<MultiplicityContent,String> parse(String text, int pos, GraphRole role,
+            ParseResult<MultiplicityContent> parse(String text, int pos, GraphRole role,
                                                    Status status) throws FormatException {
                 if (text.charAt(pos) != ASSIGN) {
                     throw new FormatException("Malformed multiplicity", text);
@@ -272,7 +272,7 @@ public sealed interface AspectContent
                 int end = text.indexOf(SEPARATOR, pos);
                 assert end >= 0;
                 var content = parseContent(text.substring(pos + 1, end), role, status);
-                return new Pair<>(content, text.substring(end + 1));
+                return new ParseResult<>(content, text.substring(end + 1));
             }
 
             @Override
@@ -302,7 +302,7 @@ public sealed interface AspectContent
          */
         PARAM {
             @Override
-            Pair<AspectContent,String> parse(String text, int pos, GraphRole role,
+            ParseResult<AspectContent> parse(String text, int pos, GraphRole role,
                                              Status status) throws FormatException {
                 assert text.indexOf(SEPARATOR) >= 0;
                 // either the prefix is of the form par=$N: or par:M
@@ -331,7 +331,7 @@ public sealed interface AspectContent
                 default:
                     throw new FormatException("Can't parse parameter");
                 }
-                return new Pair<>(parseContent(nrText, role, status), "");
+                return new ParseResult<>(parseContent(nrText, role, status), "");
             }
 
             /** If the text starts with a PARAM_START_CHAR, subtract 1 from the number. */
@@ -383,14 +383,14 @@ public sealed interface AspectContent
          */
         NUMBER {
             @Override
-            Pair<IntegerContent,String> parse(String text, int pos, GraphRole role,
+            ParseResult<IntegerContent> parse(String text, int pos, GraphRole role,
                                               Status status) throws FormatException {
                 assert text.indexOf(SEPARATOR) >= 0;
                 if (text.charAt(pos) != SEPARATOR) {
                     throw new FormatException("Can't parse argument");
                 }
                 String nrText = text.substring(pos + 1);
-                return new Pair<>(parseContent(nrText, role, status), "");
+                return new ParseResult<>(parseContent(nrText, role, status), "");
             }
 
             @Override
@@ -421,12 +421,12 @@ public sealed interface AspectContent
         /** Content must be a {@link NestedValue}. */
         NESTED {
             @Override
-            Pair<NestedValueContent,String> parse(String text, int pos, GraphRole role,
+            ParseResult<NestedValueContent> parse(String text, int pos, GraphRole role,
                                                   Status status) throws FormatException {
                 if (text.charAt(pos) != SEPARATOR) {
                     throw new FormatException("Can't parse quantifier nesting", text);
                 }
-                return new Pair<>(parseContent(text.substring(pos + 1), role, status), "");
+                return new ParseResult<>(parseContent(text.substring(pos + 1), role, status), "");
             }
 
             @Override
@@ -451,12 +451,12 @@ public sealed interface AspectContent
         /** Colour name or RGB value. */
         COLOR {
             @Override
-            Pair<ColorContent,String> parse(String text, int pos, GraphRole role,
+            ParseResult<ColorContent> parse(String text, int pos, GraphRole role,
                                             Status status) throws FormatException {
                 if (text.charAt(pos) != SEPARATOR) {
                     throw new FormatException("Can't parse colour value");
                 }
-                return new Pair<>(parseContent(text.substring(pos + 1), role, status), "");
+                return new ParseResult<>(parseContent(text.substring(pos + 1), role, status), "");
             }
 
             @Override
@@ -481,12 +481,12 @@ public sealed interface AspectContent
         /** Node identifier. */
         NODE_NAME {
             @Override
-            Pair<IdContent,String> parse(String text, int pos, GraphRole role,
+            ParseResult<IdContent> parse(String text, int pos, GraphRole role,
                                          Status status) throws FormatException {
                 if (text.charAt(pos) != SEPARATOR) {
                     throw new FormatException("Can't parse node name");
                 }
-                return new Pair<>(parseContent(text.substring(pos + 1), role, status), "");
+                return new ParseResult<>(parseContent(text.substring(pos + 1), role, status), "");
             }
 
             @Override
@@ -516,12 +516,12 @@ public sealed interface AspectContent
         /** Predicate (attribute) value. */
         TEST_EXPR {
             @Override
-            Pair<ExprContent,String> parse(String text, int pos, GraphRole role,
+            ParseResult<ExprContent> parse(String text, int pos, GraphRole role,
                                            Status status) throws FormatException {
                 if (text.charAt(pos) != SEPARATOR) {
                     throw new FormatException("Can't parse attribute predicate");
                 }
-                return new Pair<>(parseContent(text.substring(pos + 1), role, status), "");
+                return new ParseResult<>(parseContent(text.substring(pos + 1), role, status), "");
             }
 
             @Override
@@ -542,12 +542,12 @@ public sealed interface AspectContent
         /** Let expression content. */
         LET_EXPR {
             @Override
-            Pair<ExprContent,String> parse(String text, int pos, GraphRole role,
+            ParseResult<ExprContent> parse(String text, int pos, GraphRole role,
                                            Status status) throws FormatException {
                 if (text.charAt(pos) != SEPARATOR) {
                     throw new FormatException("Can't parse let expression");
                 }
-                return new Pair<>(parseContent(text.substring(pos + 1), role, status), "");
+                return new ParseResult<>(parseContent(text.substring(pos + 1), role, status), "");
             }
 
             @Override
@@ -569,12 +569,12 @@ public sealed interface AspectContent
         /** Edge declaration content. */
         EDGE {
             @Override
-            Pair<LabelPatternContent,String> parse(String text, int pos, GraphRole role,
+            ParseResult<LabelPatternContent> parse(String text, int pos, GraphRole role,
                                                    Status status) throws FormatException {
                 if (text.charAt(pos) != SEPARATOR) {
                     throw new FormatException("Can't parse edge pattern declaration");
                 }
-                return new Pair<>(parseContent(text.substring(pos + 1), role, status), "");
+                return new ParseResult<>(parseContent(text.substring(pos + 1), role, status), "");
             }
 
             @Override
@@ -615,7 +615,7 @@ public sealed interface AspectContent
          * the remainder of the input string
          * @throws FormatException if the input string cannot be parsed
          */
-        Pair<? extends AspectContent,String> parse(String text, int pos, GraphRole role,
+        ParseResult<? extends AspectContent> parse(String text, int pos, GraphRole role,
                                                    Status status) throws FormatException {
             // this implementation tries to find a literal of the
             // correct signature, or no content if the signature is not set
@@ -626,13 +626,13 @@ public sealed interface AspectContent
                     text.substring(0, pos), "" + SEPARATOR, text);
             }
             if (pos == text.length() - 1) {
-                return new Pair<>(new NullContent(this), text.substring(pos + 1));
+                return new ParseResult<>(new NullContent(this), text.substring(pos + 1));
             } else {
                 // the rest of the label should be a constant or operator
                 // of the signature
                 String value = text.substring(pos + 1);
                 assert value != null;
-                return new Pair<>(parseContent(value, role, status), "");
+                return new ParseResult<>(parseContent(value, role, status), "");
             }
         }
 

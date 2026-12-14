@@ -148,7 +148,7 @@ public class AspectEdge extends AEdge<@NonNull AspectNode,@NonNull AspectLabel>
                 ? EdgeRole.BINARY
                 : label.getRole();
             */
-            return EdgeRole.parseLabel(getInnerText()).one();
+            return EdgeRole.parseLabel(getInnerText()).content();
         }
     }
 

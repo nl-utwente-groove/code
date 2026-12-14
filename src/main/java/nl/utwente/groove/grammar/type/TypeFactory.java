@@ -12,8 +12,8 @@ import nl.utwente.groove.graph.EdgeRole;
 import nl.utwente.groove.graph.ElementFactory;
 import nl.utwente.groove.graph.Label;
 import nl.utwente.groove.graph.Morphism;
-import nl.utwente.groove.util.Pair;
 import nl.utwente.groove.util.QualName;
+import nl.utwente.groove.util.parse.ParseResult;
 
 /**
  * Factory creating type nodes and edges.
@@ -70,8 +70,8 @@ public class TypeFactory extends ElementFactory<TypeNode,TypeEdge> {
     /** Creates a label with the given kind-prefixed text. */
     @Override
     public TypeLabel createLabel(String text) {
-        Pair<EdgeRole,String> parsedLabel = EdgeRole.parseLabel(text);
-        return createLabel(parsedLabel.one(), parsedLabel.two());
+        ParseResult<EdgeRole> parsedLabel = EdgeRole.parseLabel(text);
+        return createLabel(parsedLabel.content(), parsedLabel.rest());
     }
 
     /** Returns a label with the given text and label kind. */

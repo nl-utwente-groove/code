@@ -54,6 +54,7 @@ import nl.utwente.groove.util.line.Line;
 import nl.utwente.groove.util.line.Line.Style;
 import nl.utwente.groove.util.parse.FormatException;
 import nl.utwente.groove.util.parse.IdValidator;
+import nl.utwente.groove.util.parse.ParseResult;
 import nl.utwente.groove.util.parse.StringHandler;
 import nl.utwente.groove.util.parse.StringHandler.OpPosition;
 
@@ -1634,11 +1635,11 @@ abstract sealed public class RegExpr { // implements VarSetSupport {
             }
             String prefix = expr.substring(0, index);
             // derive the type of labels the wildcard should match
-            Pair<EdgeRole,String> parsedPrefix = EdgeRole.parseLabel(prefix);
-            if (parsedPrefix.two().length() > 0) {
+            ParseResult<EdgeRole> parsedPrefix = EdgeRole.parseLabel(prefix);
+            if (parsedPrefix.rest().length() > 0) {
                 throw error;
             }
-            EdgeRole kind = parsedPrefix.one();
+            EdgeRole kind = parsedPrefix.content();
             // parse the identifier and constraint expression
             String identifier = null;
             String parameter = null;
@@ -1818,9 +1819,9 @@ abstract sealed public class RegExpr { // implements VarSetSupport {
                 return null;
             }
             // separate the expression into operator and text
-            Pair<EdgeRole,String> parsedExpr = EdgeRole.parseLabel(expr.substring(0, index));
+            ParseResult<EdgeRole> parsedExpr = EdgeRole.parseLabel(expr.substring(0, index));
             String text = expr.substring(index + 1);
-            if (parsedExpr.one() != NODE_TYPE || parsedExpr.two().length() != 0) {
+            if (parsedExpr.content() != NODE_TYPE || parsedExpr.rest().length() != 0) {
                 throw new FormatException("Sharp operator '%s' must be preceded by '%s'",
                     getOperator(), NODE_TYPE.getPrefix());
             }
