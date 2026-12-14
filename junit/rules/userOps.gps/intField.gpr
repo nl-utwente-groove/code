@@ -11,7 +11,7 @@
         </node>
         <edge from="n0" to="n0">
             <attr name="label">
-                <string>new:let:i=intField(x)</string>
+                <string>new:let:i=x.intField</string>
             </attr>
         </edge>
     </graph>

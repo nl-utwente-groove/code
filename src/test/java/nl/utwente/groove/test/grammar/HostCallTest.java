@@ -193,6 +193,28 @@ public class HostCallTest {
     }
 
     /**
+     * A call in method form and a field of a user value are evaluated as the call
+     * form is (gh #951), on a constant and on the identifier of a value node. The
+     * attributes of the nodes of a host graph stay out of reach.
+     */
+    @Test
+    public void testMethodForm() throws Exception {
+        for (var family : List.of(AlgebraFamily.DEFAULT, AlgebraFamily.BIG)) {
+            var grammar = getGrammar(family);
+            assertValue("4", grammar, X_IS + "UserTypeIntBool(4, true).intField");
+            assertValue("3", grammar, X_IS + "UserTypeString(\"abc\").size()");
+            assertValue("[1, 2, 3]", grammar, X_IS + "UserTypePoly(\"p\", 1, 2).append(3).coeffs");
+            assertValue("2", grammar, X_IS + "p.intField + 1", "p", "id:p", "p",
+                        "user:UserTypeIntBool(one(), true)");
+            assertValue("6", grammar, X_IS + "s.size() + length(s.stringField)", "s", "id:s",
+                        "s", "user:UserTypeString(\"ab\" + \"c\")");
+        }
+        var grammar = getGrammar(AlgebraFamily.DEFAULT);
+        assertError(grammar, "self.y.intField", "only allowed in rules");
+        assertGraphError(grammar, "only allowed in rules", X_IS + "a.y.intField", "a", "id:a");
+    }
+
+    /**
      * The expression of a value node is evaluated once, however often its identifier is
      * referred to: the identifier stands for one value. This is tested with an operation
      * that counts its invocations.
