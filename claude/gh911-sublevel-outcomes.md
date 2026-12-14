@@ -4,7 +4,8 @@ Proposal of 2026-12-14. Written against master `011c246b4`; the classes it names
 read on `incremental-matching` `049c00978` as well (section 7 says where the two
 differ). The four decisions of section 8 were taken the same day, all as recommended.
 Step 1 of section 6 is built; it corrected one claim of the proposal, on what the
-present reconstruction costs (sections 2 and 4, marked there).
+present reconstruction costs (sections 2 and 4, marked there). Step 2 is built as
+well; section 4 says under "As built" where it differs from the proposal.
 
 ## 1. State of the issue
 
@@ -76,7 +77,8 @@ Read from the code, none of it run.
   length and by containment of one in the set of the other, so `[e1, e2]` equals
   `[e1, e1]` but not the other way round. The hash (a sum) differs, so a hash
   collection will hardly ever ask. Event arrays do hold duplicates: two instances of a
-  subrule with the same anchor images.
+  subrule with the same anchor images. (Repaired in step 2: a bag comparison, with
+  `CompositeEventTest`.)
 
 ## 3. The proposal in one paragraph
 
@@ -133,6 +135,56 @@ top-level match that extends the anchor, now at the price of one failed sub-leve
 instead of a full proof set. The remedy would be to seed the top level from the roots
 of the recorded sub-matches (bottom-up); not proposed here, see section 7.
 
+**As built (step 2, 2026-12-14).** The table's left column and the "without records"
+row, as proposed. Where the code asked for something else or something more:
+
+- *The guide is a class*, `match.MatchGuide` (rule to the set of its anchor image
+  lists, insertion-ordered, duplicates dropped), which the composite event fills from
+  its event array and keeps in its cache. No interface: `match` can see everything
+  the guide needs, and there is one implementation.
+- *A search with a guide tests its seed map* (`Search.isValidSeed`). The plan search
+  takes seeded elements as found (`SeedSearchItem` has a dummy record): no seeded
+  element is tested against the graph or against another seeded one. That is sound
+  for the anchor map of the top level, which is a restriction of a match. The seed
+  map of a seeded sub-level search is a context map plus a record, and since records
+  are flat the two may come from different instances of the level above. "Agrees
+  with the context" (equality on the shared keys, tested when the two maps are
+  merged) does not cover the pairs of one root-only and one anchor-only key: such a
+  seed map can be extended to a match that is not injective or that lets an eraser
+  edge share its image. So with a guide the search tests, for the seeded elements,
+  what it tests for found ones: presence in the graph, edge ends, injectivity, eraser
+  conflicts. Presence was only an assertion so far (`isCorrectFor`); with the test,
+  a guided reconstruction on a graph that lost an anchor image gives `null`, which is
+  what step 2e needs.
+- *An optional existential level (`existsx`) that the guide empties counts as failed,
+  not as vacuous.* Such a level gives a `TRUE` match if it has no match. If it has
+  matches but none with a record (or none left by the guide further down), a `TRUE`
+  match would stand for a proof in which the level is skipped, which is not a proof
+  of the rule; and under another match of the top level than the stored one, its
+  events can equal the stored event. So the record then looks for one match without
+  the guide, and makes the match `FALSE` if there is one.
+- *The failure of a universal level may not remove an instance of a universal level
+  above it*, since every instance is part of every proof. The test against the
+  records is left out where the search plan is that of a universal condition. With
+  alternating quantifiers this never applies; nothing in the search depends on the
+  alternation, and I did not find where the rule format enforces it.
+- With these two, the guided search is sound by induction over the condition tree
+  and not only because of the final test: every proof of a guided tree match is a
+  proof of the tree match that the search without a guide finds for the same
+  pattern map. The guide takes away matches of existential levels and of the top
+  level (alternatives), and never an instance of a universal level. It is complete
+  for the stored proof: nothing on the path of that proof is taken away.
+- *An existential level without a recorded match* gives a `FALSE` match and the
+  search of the level above goes on, as it does without a guide; the tree match then
+  has no proof. Failing at once would be cheaper. Not done: a `FALSE` match is right
+  where a universal level has more than one existential child.
+- *The bag comparison of `equalsEvent` is needed by the guide*, not only tidier: with
+  an anchor that does not reach into the root, the guided search offers exactly the
+  proofs whose events are the stored records in other numbers (rule `share` of the
+  fixture).
+- *Measured*: `testWitnessChoice` (all 243 and all 2187 events, and the enumeration
+  of the matches) 2.2 s without the guide and 0.2 s with it, same machine, same day.
+
 **Not chosen:**
 
 - *Widening the top-level anchor by the roots of all subrules*, which would make the
@@ -154,7 +206,9 @@ mean "contributes a record", and get one predicate on `Rule` instead (locally
 modifying or with an indeterminate operator of its own; a name like `hasRecord`):
 `RuleEvent.collectEvents`; `DefaultAnchorFactory.newAnchor`, where the anchor of a
 subrule is merged into that of its parent; `ConditionSearchItem.setRelevant`, which
-would otherwise let the search stop at the first match of a reading level.
+would otherwise let the search stop at the first match of a reading level. Since
+step 2 there is a fourth, which must say the same as the first:
+`ConditionSearchItem.QuantifierRecord.find`, where a level counts as recorded.
 
 **B3. The anchor of such a level identifies the instance.** This is the one point
 where the issue's text is not enough. With the target alone in the anchor, the records
@@ -176,7 +230,12 @@ per instance. That needs a fixture; it is the least certain piece of the design.
 records alone (right column of the table): whether an instance exists may depend on
 its draw, and an instance whose draw failed left no record, so "all matches" cannot be
 recomputed. The levels below it are functions of its matches again and are checked as
-in part A.
+in part A. In the code of step 2 that is `findRecorded` for a universal level too.
+Two things then need a second look. The soundness argument of part A rests on the
+instances of a universal level being recomputed, which is given up here by design:
+what replaces it is that the records of such a level say all there is. And
+`MatchGuide` drops duplicate records, which is right for seeding in part A and wrong
+for twins (B3), where the number of equal records is the number of instances.
 
 **B5. Lifting the ban.** The exception in `addOperator` goes; `allRandom` is enabled
 again (its fixtures are still there; the expected values of rule `random` shift back,
@@ -219,10 +278,17 @@ Each step is a commit series that can go to master by itself.
    event; all events of the smaller graph and every fiftieth of the larger. The
    larger one in full is the measurement of section 2, and becomes the test once part
    A is there.
-2. **Part A.** Guide, seeded sub-level matchers, `QuantifierRecord`. Gate: the oracle,
-   the exploding fixture within a step bound, the multiset question of
-   `equalsEvent` settled with a test. Null check, fast suite, GUI tests (the match
-   emphasis is the user), determinism skill (events are on the exploration path).
+2. **Part A: built 2026-12-14.** Guide, seeded sub-level matchers,
+   `QuantifierRecord`; section 4 says under "As built" what differs from the
+   proposal. `testWitnessChoice` now tests all events of the larger graph, and that
+   the guided search leaves one proof where the other finds 2187. Two rules were
+   added to the fixture for what the proposal did not foresee: `share` (an anchor
+   that does not reach into the root: `testSharedWitness`) and `adopt` (an optional
+   level under an empty top-level anchor: `testOptionalWitness`); the oracle also
+   tests that a reconstructed proof is a proof of the rule. `CompositeEventTest`
+   for the bag comparison. Gate run: null check, fast suite, determinism and
+   grammar-smoke skills; the GUI tests (the match emphasis is the user) were still
+   to be run when this was written, see the state file.
 3. **Part B.** B1 to B5 in one series, since nothing of B1 to B3 can be reached while
    the ban stands. Fixtures next to `allRandom`: a draw that is only tested on a
    universal level, a draw on an existential level below a universal one, a draw
