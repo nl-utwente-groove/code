@@ -1001,9 +1001,15 @@ better as a cast that yields the error value. Where that leaves it:
 - What the cast does not do is keep a rule from matching, which was the wish it
   started from. A rule that only writes what it computes from the cast value matches
   for every value and writes error values; one in which a `test:` depends on the cast
-  value does not match for another type, an error value not being `true`. Whether
-  that is enough or a predicate on the type is wanted next to it is open. Not
-  checked: whether there is a predicate that tells an error value from a proper one.
+  value does not match for another type, an error value not being `true`, but that
+  is a side effect. Arend, same day: granted, the cast cannot both block and yield an
+  error value, so a predicate in the manner of `instanceof` is needed next to it for
+  the blocking, its syntax to be decided. It takes the name of a user type as an
+  operand, which no operator does so far; gh #951 keeps such names from being read as
+  a receiver, which leaves room. To be decided with it: what it yields for `NaU`, and
+  whether a `test:` on it narrows what is known (the plainest guard of section 10,
+  with the care for levels described there) or a rule writes the test for the
+  blocking and the cast for the knowledge. The issue has both parts.
 - With the cast, the narrowing sits in the outcome, as for any operation, so the
   analysis of guarded uses of section 10 is not needed for it.
 - Under overloading (section 8.2, kind A) the implementation is selected by dispatch
