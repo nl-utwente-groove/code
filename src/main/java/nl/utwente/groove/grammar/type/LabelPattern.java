@@ -28,7 +28,6 @@ import nl.utwente.groove.grammar.host.HostGraph;
 import nl.utwente.groove.grammar.host.HostNode;
 import nl.utwente.groove.grammar.host.ValueNode;
 import nl.utwente.groove.graph.EdgeRole;
-import nl.utwente.groove.util.Pair;
 import nl.utwente.groove.util.parse.FormatException;
 import nl.utwente.groove.util.parse.StringHandler;
 
@@ -185,14 +184,14 @@ public class LabelPattern {
      * names {@code id1}, {@code id2} etc.
      */
     public static LabelPattern parse(String text) throws FormatException {
-        Pair<String,List<String>> result = parser.parse(text);
-        String resultText = result.one();
-        List<String> resultArgs = result.two();
+        StringHandler.Stripped result = parser.parse(text);
+        String resultText = result.expr();
+        List<String> resultArgs = result.replacements();
         if (resultText.isEmpty() || resultText.charAt(0) != StringHandler.PLACEHOLDER
             || resultArgs.size() != 1) {
             throw new FormatException("Incorrect label pattern %s", text);
         }
-        String format = result.two().get(0).substring(1, result.two().get(0).length() - 1);
+        String format = resultArgs.get(0).substring(1, resultArgs.get(0).length() - 1);
         String[] split = resultText.split(",", -1);
         if (split.length == 0 || split[0].length() != 1) {
             throw new FormatException("Incorrect label pattern %s", text);

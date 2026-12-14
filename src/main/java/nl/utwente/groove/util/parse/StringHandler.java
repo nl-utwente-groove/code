@@ -29,8 +29,8 @@ import java.util.Stack;
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
 
+import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.Exceptions;
-import nl.utwente.groove.util.Pair;
 
 /**
  * A class that helps parse an expression.
@@ -118,6 +118,19 @@ public class StringHandler {
     }
 
     /**
+     * Result of parsing a string with a {@link StringHandler}:
+     * the string stripped of its quoted and bracketed substrings, together with those substrings.
+     * @param expr the parsed string, with every quoted or bracketed substring replaced by
+     * the placeholder character of the handler
+     * @param replacements the replaced substrings, in the order in which they
+     * occurred in the parsed string
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public record Stripped(String expr, List<String> replacements) {
+        // no members beyond the components
+    }
+
+    /**
      * Parses a given string, based on the quoting and bracketing settings of
      * this parser instance.
      * @param expr the string to be parsed
@@ -125,7 +138,7 @@ public class StringHandler {
      * @throws FormatException if {@code expr} has unbalanced quotes or brackets
      * @see #parseExpr
      */
-    public Pair<String,List<String>> parse(String expr) throws FormatException {
+    public Stripped parse(String expr) throws FormatException {
         // flag showing that the previous character was an escape
         boolean escaped = false;
         // flag showing that we are inside a quoted string
@@ -209,7 +222,7 @@ public class StringHandler {
             throw new FormatException("Unbalanced brackets in expression '%s': '%c' is not closed",
                 expr, bracketStack.pop());
         }
-        return new Pair<>(strippedExpr.toString(), Collections.unmodifiableList(replacements));
+        return new Stripped(strippedExpr.toString(), Collections.unmodifiableList(replacements));
     }
 
     /**
@@ -259,9 +272,9 @@ public class StringHandler {
     public String[] split(String expr, String split) throws FormatException {
         List<String> result = new ArrayList<>();
         // Parse the expression first, so only non-quoted substrings are used to split
-        Pair<String,List<String>> parseResult = parse(expr);
-        String parseExpr = parseResult.one();
-        Iterator<String> replacements = parseResult.two().iterator();
+        Stripped parseResult = parse(expr);
+        String parseExpr = parseResult.expr();
+        Iterator<String> replacements = parseResult.replacements().iterator();
         // go through the parsed expression
         SimpleStringBuilder subResult = new SimpleStringBuilder(expr.length());
         for (int i = 0; i < parseExpr.length(); i++) {
@@ -322,9 +335,9 @@ public class StringHandler {
             }
             return result;
         case PREFIX:
-            Pair<String,List<String>> parsedExpr = parse(expr);
-            String parsedBasis = parsedExpr.one();
-            List<String> replacements = parsedExpr.two();
+            Stripped parsedExpr = parse(expr);
+            String parsedBasis = parsedExpr.expr();
+            List<String> replacements = parsedExpr.replacements();
             int operIndex = parsedBasis.indexOf(oper);
             if (operIndex < 0) {
                 return null;
@@ -339,8 +352,8 @@ public class StringHandler {
             }
         case POSTFIX:
             parsedExpr = parse(expr);
-            parsedBasis = parsedExpr.one();
-            replacements = parsedExpr.two();
+            parsedBasis = parsedExpr.expr();
+            replacements = parsedExpr.replacements();
             operIndex = parsedBasis.lastIndexOf(oper);
             if (operIndex < 0) {
                 return null;
@@ -391,19 +404,19 @@ public class StringHandler {
      * quote characters are<tt>'</tt> and <tt>"</tt>; recognised bracket pairs are
      * <tt>()</tt>, <tt>{}</tt>, <tt>&lt;&gt;</tt> and <tt>[]</tt>. Within
      * quoted strings, escape codes are interpreted as in Java. Brackets are
-     * required to be properly nested. The result is given as a pair of objects:
-     * the first is the string with all quoted and bracketed substrings replaced
-     * by the character <tt>PLACEHOLDER</tt>, and the second is a list of the
+     * required to be properly nested. The result consists of
+     * the string with all quoted and bracketed substrings replaced
+     * by the character <tt>PLACEHOLDER</tt>, and a list of the
      * replaced substrings, in the order in which they appeared in the original
      * string.
      * @param expr the string to be parsed
-     * @return a pair of objects: the first is the string with all quoted and
+     * @return the string with all quoted and
      *         bracketed substrings replaced by the character
-     *         {@link #PLACEHOLDER}, and the second is a list of the replaced
+     *         {@link #PLACEHOLDER}, together with the list of the replaced
      *         substrings, in the order in which they appeared in the original
      *         string.
      */
-    static public Pair<String,List<String>> parseExpr(String expr) throws FormatException {
+    static public Stripped parseExpr(String expr) throws FormatException {
 
         StringHandler p = StringHandler.prototype;
 
@@ -500,9 +513,9 @@ public class StringHandler {
      * @throws FormatException if the string could not be correctly parsed
      */
     static public String toTrimmed(String expr, char open, char close) throws FormatException {
-        Pair<String,List<String>> parseResult
-            = new StringHandler(new char[] {open, close}).parse(expr);
-        if (parseResult.one().length() != 1 || parseResult.two().get(0).charAt(0) != open) {
+        Stripped parseResult = new StringHandler(new char[] {open, close}).parse(expr);
+        if (parseResult.expr().length() != 1
+            || parseResult.replacements().get(0).charAt(0) != open) {
             throw new FormatException("Expression %s not surrounded by bracket pair %c%c", expr,
                 open, close);
         } else {
@@ -705,8 +718,9 @@ public class StringHandler {
     static private void testParse(String expr) {
         try {
             System.out.println("Parsing: " + expr);
-            Pair<String,?> result = parseExpr(expr);
-            System.out.println("Result: " + result.one() + " with replacements " + result.two());
+            Stripped result = parseExpr(expr);
+            System.out.println("Result: " + result.expr() + " with replacements "
+                + result.replacements());
         } catch (FormatException exc) {
             System.out.println("Error: " + exc.getMessage());
         }

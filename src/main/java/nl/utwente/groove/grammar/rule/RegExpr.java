@@ -527,7 +527,7 @@ abstract sealed public class RegExpr { // implements VarSetSupport {
         } else if (text.charAt(0) == DOUBLE_QUOTE || text.charAt(0) == LANGLE_CHAR) {
             // quoted/bracketed atoms
             var parseResult = StringHandler.parseExpr(text);
-            if (parseResult.one().length() != 1) {
+            if (parseResult.expr().length() != 1) {
                 String error;
                 if (text.charAt(0) == DOUBLE_QUOTE) {
                     error = String.format("Atom '%s' has unbalanced quotes", text);
@@ -1645,13 +1645,13 @@ abstract sealed public class RegExpr { // implements VarSetSupport {
             String parameter = null;
             if (!text.isEmpty()) {
                 // decompose text into identifier and label list
-                Pair<String,List<String>> operand = StringHandler.parseExpr(text);
-                int subStringCount = operand.two().size();
-                identifier = operand.one();
+                StringHandler.Stripped operand = StringHandler.parseExpr(text);
+                int subStringCount = operand.replacements().size();
+                identifier = operand.expr();
                 if (subStringCount > 1) {
                     throw error;
                 } else if (subStringCount == 1) {
-                    parameter = operand.two().iterator().next();
+                    parameter = operand.replacements().iterator().next();
                     if (identifier.indexOf(StringHandler.PLACEHOLDER) != identifier.length() - 1) {
                         throw error;
                     }
@@ -2006,9 +2006,10 @@ abstract sealed public class RegExpr { // implements VarSetSupport {
                 result = newInstance(expr);
             } else {
                 // the only hope is that the expression is quoted or bracketed
-                Pair<String,List<String>> parseResult = StringHandler.parseExpr(expr);
-                if (parseResult.one().length() == 1 && parseResult.one().charAt(0) == PLACEHOLDER) {
-                    String parsedExpr = parseResult.two().get(0);
+                StringHandler.Stripped parseResult = StringHandler.parseExpr(expr);
+                if (parseResult.expr().length() == 1
+                    && parseResult.expr().charAt(0) == PLACEHOLDER) {
+                    String parsedExpr = parseResult.replacements().get(0);
                     result = switch (parsedExpr.charAt(0)) {
                     case LPAR_CHAR -> parse(parsedExpr.substring(1, expr.length() - 1));
                     case SINGLE_QUOTE -> newInstance(StringHandler
