@@ -44,7 +44,6 @@ import nl.utwente.groove.gui.view.GraphCanvas;
 import nl.utwente.groove.gui.view.ViewEdge;
 import nl.utwente.groove.gui.view.ViewVertex;
 import nl.utwente.groove.lts.GTS;
-import nl.utwente.groove.util.Pair;
 
 /**
  * Layout action for graph canvases that creates a top-to-bottom forest layout.
@@ -81,10 +80,10 @@ public class ForestLayouter extends AbstractLayouter {
         synchronized (getCanvas()) {
             prepare(true);
             this.forest = computeForest(this.forest).prune();
-            layout(this.forest.one(), 0);
+            layout(this.forest.roots(), 0);
             // shift the graph to the right to make it less cramped and to
             // make some room for long labels
-            shift(this.forest.one(), MIN_NODE_DISTANCE);
+            shift(this.forest.roots(), MIN_NODE_DISTANCE);
             finish();
         }
     }
@@ -93,7 +92,7 @@ public class ForestLayouter extends AbstractLayouter {
      * Computes and returns the full branching structure from the layout map.
      */
     private Forest computeForest(Forest oldForest) {
-        BranchMap oldBranchMap = oldForest.two();
+        BranchMap oldBranchMap = oldForest.branchMap();
         // Collect the layout nodes whose position in the forest should remain fixed
         Set<ViewVertex<?>> fixed = new HashSet<>();
         fixed.retainAll(oldBranchMap.keySet());
@@ -168,7 +167,7 @@ public class ForestLayouter extends AbstractLayouter {
         }
         Set<LayoutNode> remaining = new LinkedHashSet<>();
         // Transfer immovable old roots
-        for (LayoutNode oldRoot : oldForest.one()) {
+        for (LayoutNode oldRoot : oldForest.roots()) {
             ViewVertex<?> oldVertex = oldRoot.getVertex();
             if (this.immovableMap.containsKey(oldVertex)) {
                 var layoutNode = this.layoutMap.get(oldVertex);
@@ -381,19 +380,20 @@ public class ForestLayouter extends AbstractLayouter {
         //
     }
 
-    private static class Forest extends Pair<Collection<LayoutNode>,BranchMap> {
+    /**
+     * Forest of layout nodes.
+     * @param roots the roots of the forest
+     * @param branchMap mapping from the vertices in the forest to the branches of their layout nodes
+     */
+    private record Forest(Collection<LayoutNode> roots, BranchMap branchMap) {
         /** Constructs an empty forest. */
         public Forest() {
-            super(new LinkedHashSet<>(), new BranchMap());
-        }
-
-        public Forest(Collection<LayoutNode> one, BranchMap two) {
-            super(one, two);
+            this(new LinkedHashSet<>(), new BranchMap());
         }
 
         /** Returns the branches of a given layout node. */
         public Set<LayoutNode> getBranches(LayoutNode parent) {
-            var result = two().get(parent.getVertex());
+            var result = branchMap().get(parent.getVertex());
             assert result != null; // every layout node has a branch set
             return result;
         }
@@ -404,7 +404,7 @@ public class ForestLayouter extends AbstractLayouter {
          * Note that this consumes the root collection of this forest.
          */
         public Forest prune() {
-            Collection<LayoutNode> remaining = one();
+            Collection<LayoutNode> remaining = roots();
             // Add real roots one by one
             List<LayoutNode> roots = new ArrayList<>();
             while (!remaining.isEmpty()) {
@@ -429,7 +429,7 @@ public class ForestLayouter extends AbstractLayouter {
                     remaining.removeAll(branches);
                 }
             }
-            return new Forest(roots, two());
+            return new Forest(roots, branchMap());
         }
 
     }
