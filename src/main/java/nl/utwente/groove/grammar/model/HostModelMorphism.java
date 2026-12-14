@@ -18,12 +18,18 @@ package nl.utwente.groove.grammar.model;
 
 import static nl.utwente.groove.grammar.aspect.AspectKind.REMARK;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
 
 import nl.utwente.groove.algebra.AlgebraFamily;
 import nl.utwente.groove.algebra.Constant;
 import nl.utwente.groove.algebra.ErrorValue;
+import nl.utwente.groove.algebra.syntax.CallExpr;
 import nl.utwente.groove.algebra.syntax.Expression;
 import nl.utwente.groove.grammar.CheckPolicy;
 import nl.utwente.groove.grammar.aspect.Aspect;
@@ -275,10 +281,10 @@ class HostModelMorphism {
     /**
      * Computes the value of a call expression in a host graph (gh #950), as a
      * value of the family of the target graph.
-     * Under the default and the big family the call is evaluated here, once, and the
-     * target graph gets the constant for the outcome: so it holds constants only,
-     * as it does for a host graph without calls, and it is the same graph in every
-     * exploration. An outcome that is an error value is an error of the graph, as a
+     * Under the default and the big family the call is evaluated here, once
+     * (see {@link #evaluate}), and the target graph gets the constant for the outcome:
+     * so it holds constants only, as it does for a host graph without calls, and it is
+     * the same graph in every exploration. An outcome that is an error value is an error of the graph, as a
      * written error constant is.
      * Under the term family the call is a value by itself, and under the point family
      * every call has the one value of its sort, which is not a value of the term
@@ -305,7 +311,7 @@ class HostModelMorphism {
         if (evalFamily == AlgebraFamily.TERM || evalFamily == AlgebraFamily.POINT) {
             return family.toValue(call);
         }
-        var value = evalFamily.toValue(call);
+        var value = evaluate(evalFamily, call);
         if (value instanceof ErrorValue error) {
             // the error value of a nested call is the cause of that of the outer one
             Exception cause = error.getException();
@@ -325,6 +331,43 @@ class HostModelMorphism {
             ? value
             : family.toValue(evalFamily.getAlgebra(sort).toTerm(value));
     }
+
+    /**
+     * Evaluates a closed term under a given algebra family, in such a way that
+     * every call is evaluated once for the graph, however often it occurs in it.
+     * It occurs more than once, as a part of other terms, if it is the expression
+     * of a value node that others refer to by its identifier: the reference is
+     * replaced by the expression when the graph is normalised. Since an identifier
+     * stands for one value, the operations of that expression are invoked once.
+     * @param evalFamily the algebra family, which is the same for all calls of
+     * this method
+     * @param term the closed term to be evaluated
+     * @return the value of the term in {@code evalFamily}, which is an
+     * {@link ErrorValue} if an operation cannot be applied
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private Object evaluate(AlgebraFamily evalFamily, Expression term) {
+        if (!(term instanceof CallExpr call)) {
+            return evalFamily.toValue(term);
+        }
+        var known = this.callValues.get(call);
+        if (known != null) {
+            return known;
+        }
+        List<Object> args = new ArrayList<>();
+        for (var arg : call.getArgs()) {
+            args.add(evaluate(evalFamily, arg));
+        }
+        var result = evalFamily.getOperation(call.getOperator()).applyStrict(args);
+        this.callValues.put(call, result);
+        return result;
+    }
+
+    /** The values of the calls in the source graph, as far as they have been
+     * evaluated; only used while this morphism is built.
+     * @see #evaluate
+     */
+    private final Map<CallExpr,@Nullable Object> callValues = new HashMap<>();
 
     /**
      * Reports a value node that holds the user point constant (gh #942), by itself

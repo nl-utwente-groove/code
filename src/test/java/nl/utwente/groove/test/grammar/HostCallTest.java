@@ -22,6 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -44,7 +45,9 @@ import nl.utwente.groove.graph.plain.PlainGraph;
 import nl.utwente.groove.graph.plain.PlainNode;
 import nl.utwente.groove.io.Groove;
 import nl.utwente.groove.lts.GTS;
+import nl.utwente.groove.test.algebra.user.UserOpsCounting;
 import nl.utwente.groove.util.AIGenerated;
+import nl.utwente.groove.util.QualName;
 import nl.utwente.groove.util.parse.FormatException;
 
 /**
@@ -187,6 +190,26 @@ public class HostCallTest {
         var model = new HostModel(term, graph(X_IS + "v * 2", "v", "id:v", "v", "int:one() + 1"));
         assertFalse(model.hasErrors(), () -> model.getErrors().toString());
         assertEquals("(one() + 1)*2", getValue(model.toResource()).getSymbol());
+    }
+
+    /**
+     * The expression of a value node is evaluated once, however often its identifier is
+     * referred to: the identifier stands for one value. This is tested with an operation
+     * that counts its invocations.
+     */
+    @Test
+    public void testEvaluatedOnce() throws Exception {
+        for (var family : List.of(AlgebraFamily.DEFAULT, AlgebraFamily.BIG)) {
+            var grammar = getGrammar(family);
+            var classes = new ArrayList<>(grammar.getProperties().getUserOperations());
+            classes.add(QualName.parse(UserOpsCounting.class.getName()));
+            UserSignature.setUserClass(classes);
+            UserOpsCounting.reset();
+            // v is 1, w is 2, x is 1 + 2 + 1
+            assertValue("4", grammar, X_IS + "v + w + v", "v", "id:v", "v", "int:count()", "w",
+                        "id:w", "w", "int:v + 1");
+            assertEquals(2, UserOpsCounting.count());
+        }
     }
 
     /** The errors of value nodes with an identifier and of the references to them. */
