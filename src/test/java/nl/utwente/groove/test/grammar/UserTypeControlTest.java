@@ -101,6 +101,46 @@ public class UserTypeControlTest {
         assertErrors(List.of(UNKNOWN), "function f(out user<Stak> s) { s := outQ(); } user t; f(out t);");
     }
 
+    /** An argument can call a user operation in method form, and read a field of
+     * a user value without parentheses (gh #951).
+     */
+    @Test
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public void testMethodForm() throws IOException {
+        var decl = "user<UserTypeStack> s := outS(); ";
+        assertErrors(List.of(), decl + "inS(s.push(1)); inInt(s.next());");
+        assertErrors(List.of(), decl + "inS(s.push(1).push(s.next() + 1));");
+        assertErrors(List.of(), decl + "inS((s).push(1)); inS(user:s.push(1));");
+        assertErrors(List.of(), decl + "inInt(-s.next()); inInt(s.next() * 2);");
+        assertErrors(List.of(), decl + "inInt(size(s.items())); inS(push(s, s.next()));");
+        // inside a procedure, on a parameter
+        assertErrors(List.of(), decl + "function f(user<UserTypeStack> t) { inS(t.push(1)); } f(s.push(2));");
+        // a field
+        assertErrors(List.of(), "inInt(UserTypeCounter(\"c\",5).count);");
+        assertErrors(List.of(), "user k := outU(); inInt(k.count); inInt(k.count + 1);");
+        assertErrors(List.of(), "user k := outU(); inInt(int:k.count); inInt(k.count());");
+        // the receiver is checked as a variable, and against its declared type
+        assertTrue(errors("inInt(t.next());").contains("Local variable t not declared"));
+        assertErrorText("UserTypeCounter", decl + "inInt(s.count);");
+        // an operation is no field, and only a user operation can be called on a value
+        assertErrorText("write 'next()'", decl + "inInt(s.next);");
+        assertErrorText("cannot be called on a value", decl + "inInt(s.items().size());");
+        // the name of a user class is reported next to its not being a variable
+        assertTrue(errors("inInt(UserTypeStack.next());")
+            .stream()
+            .anyMatch(e -> e.contains("name of a user class")));
+    }
+
+    /** Asserts that a control program over the grammar of {@link #newGrammar()} has
+     * exactly one error, which contains a given text.
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private void assertErrorText(String text, String program) throws IOException {
+        var errors = errors(program);
+        assertEquals(1, errors.size(), errors.toString());
+        assertTrue(errors.get(0).contains(text), errors.get(0));
+    }
+
     /**
      * The user point constant only occurs in states under the point algebra family:
      * it is not allowed in a control argument (gh #942). By itself it is read as

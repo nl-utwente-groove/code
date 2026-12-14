@@ -13,6 +13,7 @@ tokens {
   ARG_WILD;
   ARG_ID;
   ARG_CALL;
+  ARG_METHOD;
   ARG_OP;
   ARG_LIT;
   ARG_SORT;
@@ -430,6 +431,36 @@ in_arg
   ;
 
 in_atom
+  : //@S in_arg: sort COLON in_arg
+    //@H Typed input argument
+    //@B Declares %2$s to be of type %1$s. This is needed where the type cannot
+    //@B be derived, as for the empty sequence: INTSEQ COLON LSQUARE RSQUARE.
+    //@P the type: BOOL, INT, REAL, STRING, USER or a sequence type such as INTSEQ
+    //@P the typed argument: a variable, constant, operator invocation or parenthesised argument
+    sort_prefix COLON in_atom -> ^(ARG_SORT sort_prefix in_atom)
+  | // unary cast operator; put LPAR as the operator to ensure the ExprParser has the full text
+    LPAR (REAL | INT | STRING) RPAR in_arg -> ^(ARG_OP LPAR in_arg)
+  | ( in_prim -> in_prim )
+    ( //@S in_arg: in_arg.DOT.op.LPAR.[in_arg (COMMA in_arg)*].RPAR
+      //@H Operation of a user value as input argument
+      //@B Applies operation %2s of the user value %1s to the comma-separated list of %3s,
+      //@B and passes the result into the call. This is another way to write
+      //@B the invocation %2s.LPAR.%1s COMMA %3s.RPAR
+      //@P the user value on which the operation is invoked
+      //@P name of an operation of a user type or user interface
+      //@P optional arguments for %2s
+      //@S in_arg: in_arg.DOT.field
+      //@H Field of a user value as input argument
+      //@B Passes the value of field %2s of the user value %1s into the call.
+      //@P the user value that has the field
+      //@P name of a field of a user type
+      DOT ID ( arg_list[false] -> ^(ARG_METHOD $in_atom ID arg_list)
+             | -> ^(ARG_METHOD $in_atom ID)
+             )
+    )*
+  ;
+
+in_prim
   : //@S in_arg: id
     //@H Variable input argument
     //@B Variable %s must be bound to a value, which will be passed into the call.
@@ -443,20 +474,9 @@ in_atom
        | -> ^(ARG_ID ID)
        )
   | literal -> ^(ARG_LIT literal)
-  | //@S in_arg: sort COLON in_arg
-    //@H Typed input argument
-    //@B Declares %2$s to be of type %1$s. This is needed where the type cannot
-    //@B be derived, as for the empty sequence: INTSEQ COLON LSQUARE RSQUARE.
-    //@P the type: BOOL, INT, REAL, STRING, USER or a sequence type such as INTSEQ
-    //@P the typed argument: a variable, constant, operator invocation or parenthesised argument
-    sort_prefix COLON in_atom -> ^(ARG_SORT sort_prefix in_atom)
   | //@S in_arg: LPAR in_arg RPAR
     //@H Parenthesised input argument
-    LPAR ( // parenthesised expression
-           in_arg RPAR -> in_arg
-         | // unary cast operator; put LPAR as the operator to ensure the ExprParser has the full text
-           (REAL | INT | STRING) RPAR in_arg -> ^(ARG_OP LPAR in_arg)
-         )
+    LPAR in_arg RPAR -> in_arg
   ;
 
 // Type of a typed input argument
