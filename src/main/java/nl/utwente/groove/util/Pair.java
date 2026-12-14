@@ -16,77 +16,28 @@
  */
 package nl.utwente.groove.util;
 
+import java.util.Objects;
+
+import org.eclipse.jdt.annotation.NonNullByDefault;
+
 /**
  * Implements a generic immutable pair of values.
+ * @param <T> type of the first value
+ * @param <U> type of the second value
+ * @param one the first value of the pair
+ * @param two the second value of the pair
  * @author Arend Rensink
  * @version $Revision$
  */
-public class Pair<T,U> {
-    /** Constructs a pair with given first and second fields. */
-    public Pair(final T one, final U two) {
-        this.one = one;
-        this.two = two;
-    }
-
+@NonNullByDefault
+public record Pair<T,U>(T one, U two) {
     /**
-     * Returns the first value of the pair.
-     */
-    public T one() {
-        return this.one;
-    }
-
-    /**
-     * Returns the second value of the pair.
-     */
-    public U two() {
-        return this.two;
-    }
-
-    /**
-     * Tests for the equality of the {@link #one()} and {@link #two()}
-     * fields.
-     */
-    @Override
-    public boolean equals(Object obj) {
-        if (this == obj) {
-            return true;
-        }
-        return obj instanceof Pair<?,?> p && equalsOne(p) && equalsTwo(p);
-    }
-
-    /** Tests if the {@link #one()} field of this pair equals that of another. */
-    protected boolean equalsOne(Pair<?,?> other) {
-        if (this.one == null) {
-            return other.one == null;
-        } else {
-            return this.one.equals(other.one);
-        }
-    }
-
-    /** Tests if the {@link #two()} field of this pair equals that of another. */
-    protected boolean equalsTwo(Pair<?,?> other) {
-        if (this.two == null) {
-            return other.two == null;
-        } else {
-            return this.two.equals(other.two);
-        }
-    }
-
-    /**
-     * This implementation uses the hash codes of the {@link #one()} and
-     * {@link #two()} fields.
+     * This implementation fixes the combination of the hash codes of the {@link #one()} and
+     * {@link #two()} fields, which the generated method leaves unspecified.
      */
     @Override
     public int hashCode() {
-        if (this.hashCode == 0) {
-            int firstHash = this.one == null ? 0 : this.one.hashCode();
-            int secondHash = this.two == null ? 0 : this.two.hashCode();
-            this.hashCode = firstHash ^ (secondHash << 1);
-            if (this.hashCode == 0) {
-                this.hashCode = 1;
-            }
-        }
-        return this.hashCode;
+        return Objects.hashCode(this.one) ^ (Objects.hashCode(this.two) << 1);
     }
 
     @Override
@@ -105,11 +56,4 @@ public class Pair<T,U> {
     public static <TT,UU> Pair<TT,UU> newPair(TT one, UU two) {
         return new Pair<>(one, two);
     }
-
-    /** The lazily computed hash code; 0 means "not yet computed". */
-    private int hashCode;
-    /** The first value of the pair. */
-    private final T one;
-    /** The second value of the pair. */
-    private final U two;
 }
