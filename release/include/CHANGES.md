@@ -18,7 +18,8 @@ Release 8.0.1, unreleased
   one value
 - In a rule or a control program the elements of a sequence in square brackets can
   be expressions, as in `[x, y + 1]`; such a bracket expression is the sequence of
-  the values of its elements. A host graph holds constants only
+  the values of its elements. In a host graph the elements cannot refer to fields
+  (see gh #950 below)
 - The empty sequence `[]` and a bracket expression over fields of unknown sort have
   no sort of their own. Where the context does not settle the sort, a prefix does:
   `intseq:[]`. That is needed for `[]` as the value of an attribute in a host
@@ -90,8 +91,21 @@ Release 8.0.1, unreleased
   `bool:a.x == a.y`, is typed by the sorts that the type graph gives the fields;
   it used to be rejected as ambiguous, as it still is in a grammar without type
   graph
-- A call expression in a host graph, such as `let:x = 1 + 1`, is reported as an
-  error of the graph; it used to fail with an internal error
+- Resolved gh #950: the value of an attribute in a host graph can be a call
+  expression over constants, such as `let:x = 1 + 1` or `let:p = create(3)` for a
+  user operation `create`; it used to fail with an internal error. The expression
+  is evaluated when the graph is loaded, under the algebra family of the grammar,
+  and the graph then has the outcome as the value; an outcome that is an error
+  value is an error of the graph. Under the term family the expression is the
+  value. Not allowed are fields, enumerators (`range`, `elems`), set operators
+  (`sum`, ...) and user operations that are declared indeterminate
+- A value node of a host graph can have an identifier (`id:v` next to `int:5`),
+  by which the expressions of the graph refer to its value, as in
+  `let:x = v + 1`; the label of a value node can be such an expression as well,
+  as in `int:w * 2`. The identifier has to be unique in the graph, and to stand
+  for the same value in all enabled start graphs. A value node that no edge
+  points to is not part of the graph, as before, so one that only serves
+  expressions is a definition (gh #950)
 - Syntax help: the Ops tab of the label editor names the sort of the values that
   `range` and the collective operators (`sum`, `bigmax`, ...) work on, rather than
   a Java type

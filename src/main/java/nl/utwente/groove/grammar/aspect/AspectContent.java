@@ -34,7 +34,6 @@ import nl.utwente.groove.algebra.syntax.ExprTree;
 import nl.utwente.groove.algebra.syntax.Expression;
 import nl.utwente.groove.algebra.syntax.SortMap;
 import nl.utwente.groove.grammar.aspect.AspectContent.ColorContent;
-import nl.utwente.groove.grammar.aspect.AspectContent.ConstContent;
 import nl.utwente.groove.grammar.aspect.AspectContent.ExprContent;
 import nl.utwente.groove.grammar.aspect.AspectContent.IdContent;
 import nl.utwente.groove.grammar.aspect.AspectContent.IntegerContent;
@@ -43,6 +42,7 @@ import nl.utwente.groove.grammar.aspect.AspectContent.MultiplicityContent;
 import nl.utwente.groove.grammar.aspect.AspectContent.NestedValueContent;
 import nl.utwente.groove.grammar.aspect.AspectContent.NullContent;
 import nl.utwente.groove.grammar.aspect.AspectContent.OpContent;
+import nl.utwente.groove.grammar.aspect.AspectContent.TermContent;
 import nl.utwente.groove.grammar.aspect.AspectParser.Status;
 import nl.utwente.groove.grammar.type.LabelPattern;
 import nl.utwente.groove.grammar.type.Multiplicity;
@@ -63,7 +63,7 @@ import nl.utwente.groove.util.parse.ParseResult;
  */
 public sealed interface AspectContent
     permits ColorContent, IntegerContent, MultiplicityContent, LabelPatternContent,
-    NestedValueContent, ConstContent, ExprContent, OpContent, IdContent, NullContent {
+    NestedValueContent, TermContent, ExprContent, OpContent, IdContent, NullContent {
     /** Retrieves the contained object. */
     Object get();
 
@@ -658,8 +658,21 @@ public sealed interface AspectContent
                 }
                 result = new IdContent(this, text);
             } else if (role == GraphRole.HOST) {
-                // in a host graph, this is a constant
-                result = new ConstContent(this, getSort().createConstant(text));
+                // in a host graph, this is a constant, or an expression over constants
+                // and the identifiers of other value nodes (gh #950)
+                try {
+                    result = new TermContent(this, getSort().createConstant(text));
+                } catch (FormatException exc) {
+                    ExprTree exprTree;
+                    try {
+                        exprTree = Expression.parse(text);
+                        exprTree.checkSort(getSort());
+                    } catch (FormatException exprExc) {
+                        // not an expression of the sort either: report it as a constant
+                        throw exc;
+                    }
+                    result = new ExprContent(this, exprTree);
+                }
             } else {
                 assert role == GraphRole.RULE;
                 // we know we are not inside a role
@@ -685,7 +698,7 @@ public sealed interface AspectContent
         AspectContent wrapContent(Object content) {
             return switch (content) {
             case String text -> new IdContent(this, text);
-            case Constant cons -> new ConstContent(this, cons);
+            case Constant cons -> new TermContent(this, cons);
             case ExprTree tree -> new ExprContent(this, tree);
             default -> errorContent(content);
             };
@@ -821,16 +834,25 @@ public sealed interface AspectContent
         }
     }
 
-    /** Attribute aspect content consisting of an (algebraic) constant. */
-    static public final class ConstContent extends AAspectContent<Constant>
+    /**
+     * Attribute aspect content consisting of a closed (algebraic) term, which is the
+     * content of a value node of a host graph. This is a constant, or a call
+     * of operators on constants (gh #950), which only arises as the value of an
+     * attribute when the host graph is normalised.
+     */
+    static public final class TermContent extends AAspectContent<Expression>
         implements AspectContent {
-        ConstContent(ContentKind kind, Constant cons) {
-            super(kind, cons);
+        TermContent(ContentKind kind, Expression term) {
+            super(kind, term);
+            assert term.isTerm() && term.isClosed() : String
+                .format("'%s' is not a closed term", term);
         }
 
         @Override
         public String toParsableString() {
-            return get().getSymbol();
+            return get() instanceof Constant cons
+                ? cons.getSymbol()
+                : get().toParseString();
         }
     }
 

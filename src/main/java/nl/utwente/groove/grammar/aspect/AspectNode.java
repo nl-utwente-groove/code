@@ -43,12 +43,12 @@ import nl.utwente.groove.algebra.Sort;
 import nl.utwente.groove.algebra.syntax.ExprTree;
 import nl.utwente.groove.algebra.syntax.Expression;
 import nl.utwente.groove.grammar.aspect.AspectContent.ColorContent;
-import nl.utwente.groove.grammar.aspect.AspectContent.ConstContent;
 import nl.utwente.groove.grammar.aspect.AspectContent.ExprContent;
 import nl.utwente.groove.grammar.aspect.AspectContent.LabelPatternContent;
 import nl.utwente.groove.grammar.aspect.AspectContent.NestedValue;
 import nl.utwente.groove.grammar.aspect.AspectContent.NestedValueContent;
 import nl.utwente.groove.grammar.aspect.AspectContent.NullContent;
+import nl.utwente.groove.grammar.aspect.AspectContent.TermContent;
 import nl.utwente.groove.grammar.aspect.AspectKind.Category;
 import nl.utwente.groove.grammar.rule.OperatorNode;
 import nl.utwente.groove.grammar.rule.RuleLabel;
@@ -208,11 +208,11 @@ public class AspectNode extends ANode implements AspectElement, Fixable {
                     this.userType = aspect.getUserType();
                 }
                 AspectContent content = aspect.getContent();
-                if (content instanceof ConstContent c) {
+                if (content instanceof TermContent c) {
                     assert hasGraphRole(GraphRole.HOST);
                     setValue(c.get());
                 } else if (content instanceof ExprContent e) {
-                    assert hasGraphRole(GraphRole.RULE);
+                    assert hasGraphRole(GraphRole.RULE) || hasGraphRole(GraphRole.HOST);
                     setExprTree(e.get());
                 } else {
                     assert content instanceof NullContent;
@@ -277,13 +277,7 @@ public class AspectNode extends ANode implements AspectElement, Fixable {
             }
             break;
         case HOST:
-            if (has(Category.SORT) && hasId()) {
-                errors
-                    .add("Node identifier ('%s') not allowed for value node %s", getId(),
-                         getValue());
-            }
-            var value = getValue();
-            if (value != null && value.isError()) {
+            if (getValue() instanceof Constant value && value.isError()) {
                 errors.add("Error value '%s'", value.getSymbol());
             }
             break;
@@ -498,22 +492,30 @@ public class AspectNode extends ANode implements AspectElement, Fixable {
     /** The colour of this node, if any. */
     private @Nullable Color color;
 
-    /** Sets a constant data value on this node. */
-    private void setValue(Constant value) {
+    /** Sets a data value on this node, in the form of a closed term. */
+    private void setValue(Expression value) {
         this.value = value;
     }
 
-    /** Checks if there is a constant data value on this node. */
+    /** Checks if there is a data value on this node.
+     * @see #getValue()
+     */
     public boolean hasValue() {
         return getValue() != null;
     }
 
-    /** Returns the constant vaue on this node, if any. */
-    public @Nullable Constant getValue() {
+    /** Returns the data value on this node, if any, which a node of a host graph
+     * has. The value is a closed term: a constant, or (gh #950) a call of operators
+     * on constants that the host graph has as the value of an attribute, which is
+     * evaluated when the host graph is compiled.
+     * A value node of a host graph that is labelled with an expression has no value
+     * but an expression (see {@link #getExpression()}), until the graph is normalised.
+     */
+    public @Nullable Expression getValue() {
         return this.value;
     }
 
-    private @Nullable Constant value;
+    private @Nullable Expression value;
 
     /** Returns the line describing the value or expression on this node, if any.
      * Should only be called if {@link #hasValue()} holds.

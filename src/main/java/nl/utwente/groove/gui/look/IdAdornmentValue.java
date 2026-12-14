@@ -37,7 +37,7 @@ public class IdAdornmentValue extends AspectValue<String> {
             var role = controller.getGraphRole();
             var node = vertex.getNode();
             if (role == GraphRole.RULE && (!node.hasId() || !node.has(Category.SORT))
-                || role == GraphRole.HOST && !node.hasValue()) {
+                || role == GraphRole.HOST && !node.has(Category.SORT)) {
                 result = node.toString();
             }
         }

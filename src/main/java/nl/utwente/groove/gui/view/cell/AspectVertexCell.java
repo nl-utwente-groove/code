@@ -168,7 +168,8 @@ public class AspectVertexCell extends AViewVertex<AspectGraph> implements Aspect
             return null;
         } else if (getNode().has(Category.SORT)) {
             // this is an expression or variable node
-            if (getNode().hasValue()) {
+            if (getNode().hasGraphRole(GraphRole.HOST)) {
+                // a value node, labelled with a constant or an expression
                 return null;
             } else {
                 return VariableNode.TO_STRING_PREFIX + getNode().getNumber();
@@ -193,7 +194,7 @@ public class AspectVertexCell extends AViewVertex<AspectGraph> implements Aspect
             }
         } else {
             if (getNode().has(Category.SORT)) {
-                if (getNode().hasValue()) {
+                if (getNode().hasGraphRole(GraphRole.HOST)) {
                     result.append("Expression node");
                 } else {
                     result.append("Variable node");

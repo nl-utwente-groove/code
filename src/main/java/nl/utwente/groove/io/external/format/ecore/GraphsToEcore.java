@@ -922,10 +922,17 @@ public class GraphsToEcore {
     /** Returns the Ecore value that a target node stands for. */
     private @Nullable Object valueOf(AspectGraph graph, EStructuralFeature feature,
                                      AspectNode target, Map<AspectNode,@Nullable EObject> objects) {
-        Constant constant = target.getValue();
-        if (constant != null) {
+        var value = target.getValue();
+        if (value != null) {
             if (!(feature.getEType() instanceof EDataType dataType)) {
                 this.errors.add("Feature '%s' does not take a data value", feature.getName());
+                return null;
+            }
+            if (!(value instanceof Constant constant)) {
+                // the value of a call expression is only known in the compiled graph
+                this.errors
+                    .add("Feature '%s' has the expression '%s' as its value, which cannot be exported",
+                         feature.getName(), value.toParseString());
                 return null;
             }
             return dataValueOf(dataType, constant);
@@ -996,8 +1003,8 @@ public class GraphsToEcore {
     private int indexOf(AspectGraph graph, AspectNode node) {
         for (var edge : graph.outEdgeSet(node)) {
             if (!edge.isLoop() && INDEX.equals(nameOf(edge))) {
-                Constant value = edge.target().getValue();
-                if (value != null && value.getSort() == Sort.INT) {
+                if (edge.target().getValue() instanceof Constant value
+                    && value.getSort() == Sort.INT) {
                     return value.getIntRepr().intValue();
                 }
             }
