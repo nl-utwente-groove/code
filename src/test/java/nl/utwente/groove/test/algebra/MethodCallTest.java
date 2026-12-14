@@ -345,7 +345,8 @@ public class MethodCallTest {
     /** Asserts that a given text is no expression, with an error that contains a given text. */
     private void assertError(String text, String message, String... nodeIds) {
         var exc = assertThrows(FormatException.class, () -> parse(text, nodeIds));
-        assertTrue(exc.getMessage().contains(message), exc.getMessage());
+        var actual = String.valueOf(exc.getMessage());
+        assertTrue(actual.contains(message), actual);
     }
 
     private Object eval(String text) throws FormatException {

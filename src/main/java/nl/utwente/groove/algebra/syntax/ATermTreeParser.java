@@ -512,6 +512,7 @@ abstract public class ATermTreeParser<O extends Op,X extends ATermTree<O,X>>
      * in terms in general; to be overridden by a parser of terms that have them.
      * @param tree the term that has been parsed
      * @param start the first token of that term
+     * @throws FormatException if there is a suffix that cannot be parsed
      */
     @AIGenerated("Claude Fable 5.2, 2026-12")
     protected @NonNull X parseSuffixes(@NonNull X tree, Token start) throws FormatException {
