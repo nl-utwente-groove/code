@@ -21,6 +21,7 @@ import static nl.utwente.groove.grammar.aspect.AspectKind.EMBARGO;
 import static nl.utwente.groove.grammar.aspect.AspectKind.ERASER;
 import static nl.utwente.groove.grammar.aspect.AspectKind.NESTED;
 import static nl.utwente.groove.grammar.aspect.AspectKind.READER;
+import static nl.utwente.groove.graph.GraphRole.HOST;
 import static nl.utwente.groove.graph.GraphRole.RULE;
 
 import java.util.ArrayList;
@@ -622,17 +623,16 @@ public class NormalAspectGraph extends AspectGraph {
      */
     private AspectNode addCall(@Nullable AspectNode level, AspectElement holder,
                                CallExpr call) throws FormatException {
+        if (getRole() == HOST) {
+            return addHostCall(holder, call);
+        }
         if (getRole() != RULE) {
-            throw new FormatException("Call expression '%s' only allowed in rules",
+            throw new FormatException("Call expression '%s' only allowed in rules and host graphs",
                 call.toParseString(), holder);
         }
         var levelErrors = new FormatErrorSet();
         AspectNode argLevel;
         Operator operator = call.getOperator();
-        if (operator.isEnumerator() && getRole() != RULE) {
-            throw new FormatException("Enumerator '%s' only allowed in rules", operator.getName(),
-                holder);
-        }
         if (operator.isVarArgs()) {
             Expression arg = call.getArgs().get(0);
             argLevel = getLevel(arg);
@@ -672,6 +672,67 @@ public class NormalAspectGraph extends AspectGraph {
         addNormalisedEdge(holder, product, operatorLabel, result).setParsed();
         // add the arguments
         return result;
+    }
+
+    /**
+     * Adds a value node to this host graph for a call expression (gh #950). The node
+     * stands for the value of the call, which is computed when the host graph is
+     * compiled; so the call has to be a closed term, of operators that have one
+     * value and have it every time.
+     * Unlike in a rule, the call is not unfolded into product nodes and operator edges:
+     * there is nothing to match in a host graph, which has no such elements.
+     * The result node is parsed.
+     * @param holder the original element on which the expression occurs
+     * @param call the call expression
+     * @return the node representing the value of the expression
+     * @throws FormatException if the call is not allowed in a host graph
+     * @see #checkHostCall
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private AspectNode addHostCall(AspectElement holder, CallExpr call) throws FormatException {
+        var errors = new FormatErrorSet();
+        checkHostCall(holder, call, errors);
+        errors.throwException();
+        AspectNode result = addNormalisedNode(holder);
+        result.set(Aspect.newAspect(call, getRole()));
+        result.setParsed();
+        return result;
+    }
+
+    /**
+     * Tests that an expression can be evaluated by itself, as it has to be in a host
+     * graph: it has no fields or variables, and at any depth no enumerator, which has
+     * a value per match only, no set operator, which works on a quantified level, and
+     * no operator that is declared to be indeterminate, as a host graph is the same
+     * graph every time it is compiled. That an operator is determinate is the
+     * declaration of its author (see {@link Operator#isIndeterminate()}), which
+     * is not checked.
+     * @param holder the original element on which the expression occurs
+     * @param expr the expression to be tested, or a part of it
+     * @param errors the errors found, which this method adds to
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private void checkHostCall(AspectElement holder, Expression expr, FormatErrorSet errors) {
+        if (expr instanceof CallExpr call) {
+            var operator = call.getOperator();
+            if (operator.isEnumerator()) {
+                errors.add("Enumerator '%s' only allowed in rules", operator.getName(), holder);
+            } else if (operator.isVarArgs()) {
+                errors.add("Set operator '%s' only allowed in rules", operator.getName(), holder);
+            } else if (operator.isIndeterminate()) {
+                errors
+                    .add("Indeterminate operator '%s' not allowed in host graphs",
+                         operator.getName(), holder);
+            }
+            for (var arg : call.getArgs()) {
+                checkHostCall(holder, arg, errors);
+            }
+        } else if (!(expr instanceof Constant)) {
+            // a field or a variable
+            errors
+                .add("Field expression '%s' only allowed in rules", expr.toDisplayString(),
+                     holder);
+        }
     }
 
     /**

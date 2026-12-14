@@ -23,9 +23,11 @@ import org.eclipse.jdt.annotation.Nullable;
 
 import nl.utwente.groove.algebra.AlgebraFamily;
 import nl.utwente.groove.algebra.Constant;
+import nl.utwente.groove.algebra.ErrorValue;
+import nl.utwente.groove.algebra.syntax.Expression;
 import nl.utwente.groove.grammar.CheckPolicy;
 import nl.utwente.groove.grammar.aspect.Aspect;
-import nl.utwente.groove.grammar.aspect.AspectContent.ConstContent;
+import nl.utwente.groove.grammar.aspect.AspectContent.TermContent;
 import nl.utwente.groove.grammar.aspect.AspectEdge;
 import nl.utwente.groove.grammar.aspect.AspectGraph;
 import nl.utwente.groove.grammar.aspect.AspectKind.Category;
@@ -68,6 +70,10 @@ class HostModelMorphism {
         var family = grammar == null
             ? AlgebraFamily.DEFAULT
             : AlgebraFamily.TERM;
+        // the family under which the call expressions in the graph are evaluated
+        var evalFamily = grammar == null
+            ? AlgebraFamily.DEFAULT
+            : grammar.getProperties().getAlgebraFamily();
 
         for (AspectNode modelNode : normalSource.nodeSet()) {
             if (!modelNode.has(Category.SORT)) {
@@ -83,7 +89,7 @@ class HostModelMorphism {
                     ? null
                     : map.getNode(repr);
                 if (reprImage == null) {
-                    processModelNode(family, modelNode, map, target);
+                    processModelNode(family, evalFamily, modelNode, map, target, errors);
                 } else {
                     map.putNode(modelNode, reprImage);
                 }
@@ -91,14 +97,13 @@ class HostModelMorphism {
         }
         // then the value nodes because their numbers are generated
         // the user point constant is a value under the point family only
-        var hasPointFamily
-            = grammar != null && grammar.getProperties().getAlgebraFamily() == AlgebraFamily.POINT;
+        var hasPointFamily = grammar != null && evalFamily == AlgebraFamily.POINT;
         for (AspectNode modelNode : normalSource.nodeSet()) {
             if (modelNode.has(Category.SORT)) {
                 if (!hasPointFamily) {
                     checkUserPoint(modelNode, errors);
                 }
-                processModelNode(family, modelNode, map, target);
+                processModelNode(family, evalFamily, modelNode, map, target, errors);
             }
         }
         // copy the edges from source to target
@@ -234,17 +239,25 @@ class HostModelMorphism {
     /**
      * Processes the information in a model node by updating the model and
      * element map.
+     * @param family the algebra family of the target graph
+     * @param evalFamily the algebra family under which a call expression is evaluated
+     * @param errors the errors of the graph, to which this method adds those
+     * of the evaluation
      */
-    private void processModelNode(AlgebraFamily family, AspectNode modelNode, HostModelMap map,
-                                  HostGraph target) {
+    private void processModelNode(AlgebraFamily family, AlgebraFamily evalFamily,
+                                  AspectNode modelNode, HostModelMap map, HostGraph target,
+                                  FormatErrorSet errors) {
         // include the node in the model if it is not virtual
         if (!modelNode.has(Category.NESTING) && !modelNode.has(REMARK)) {
             HostNode nodeImage = null;
             Aspect sortAspect = modelNode.get(Category.SORT);
             if (sortAspect != null) {
                 var nodeAlgebra = family.getAlgebra(sortAspect.getContentKind().getSort());
-                Constant term = ((ConstContent) sortAspect.getContent()).get();
-                nodeImage = target.getFactory().createNode(nodeAlgebra, nodeAlgebra.toValue(term));
+                Expression term = ((TermContent) sortAspect.getContent()).get();
+                var value = term instanceof Constant constant
+                    ? nodeAlgebra.toValue(constant)
+                    : computeValue(family, evalFamily, term, modelNode, errors);
+                nodeImage = target.getFactory().createNode(nodeAlgebra, value);
                 target.addNode(nodeImage);
             } else {
                 nodeImage = target.addNode(modelNode.getNumber());
@@ -254,8 +267,63 @@ class HostModelMorphism {
     }
 
     /**
+     * Computes the value of a call expression in a host graph (gh #950), as a
+     * value of the family of the target graph.
+     * Under the default and the big family the call is evaluated here, once, and the
+     * target graph gets the constant for the outcome: so it holds constants only,
+     * as it does for a host graph without calls, and it is the same graph in every
+     * exploration. An outcome that is an error value is an error of the graph, as a
+     * written error constant is.
+     * Under the term family the call is a value by itself, and under the point family
+     * every call has the one value of its sort, which is not a value of the term
+     * family in which the target graph is built; so under those families the target
+     * graph holds the call as it is, from which the start state of an exploration
+     * gets its value.
+     * @param family the algebra family of the target graph
+     * @param evalFamily the algebra family under which the call is evaluated
+     * @param call the call expression, which is a closed term
+     * @param modelNode the node that has the call as its value
+     * @param errors the errors of the graph, to which this method adds
+     * @return the value of the call, in the algebra of {@code family} for its sort
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private Object computeValue(AlgebraFamily family, AlgebraFamily evalFamily, Expression call,
+                                AspectNode modelNode, FormatErrorSet errors) {
+        var sort = call.getSort();
+        if (call.hasUserPoint()) {
+            // an error of the graph unless it has the point family; not to be evaluated
+            return evalFamily == AlgebraFamily.POINT
+                ? family.toValue(call)
+                : family.toValue(Constant.error(sort));
+        }
+        if (evalFamily == AlgebraFamily.TERM || evalFamily == AlgebraFamily.POINT) {
+            return family.toValue(call);
+        }
+        var value = evalFamily.toValue(call);
+        if (value instanceof ErrorValue error) {
+            // the error value of a nested call is the cause of that of the outer one
+            Exception cause = error.getException();
+            while (cause instanceof ErrorValue inner) {
+                cause = inner.getException();
+            }
+            var message = cause.getMessage();
+            errors
+                .add("Expression '%s' has an error value (%s)", call.toParseString(),
+                     message == null
+                         ? cause.getClass().getSimpleName()
+                         : message,
+                     modelNode);
+            return family.toValue(Constant.error(sort));
+        }
+        return family == evalFamily
+            ? value
+            : family.toValue(evalFamily.getAlgebra(sort).toTerm(value));
+    }
+
+    /**
      * Reports a value node that holds the user point constant (gh #942), by itself
-     * or as an argument of a user constant. To be called if the grammar does not
+     * or as an argument of a user constant or of a call. To be called if the grammar
+     * does not
      * have the point algebra family, or if there is no grammar: the constant is
      * the user value of that family, and a host graph that holds it, such as a saved
      * state, is a host graph under that family only.
@@ -266,9 +334,12 @@ class HostModelMorphism {
     @AIGenerated("Claude Fable 5.2, 2026-12")
     private void checkUserPoint(AspectNode modelNode, FormatErrorSet errors) {
         var sortAspect = modelNode.get(Category.SORT);
-        if (sortAspect != null && sortAspect.getContent() instanceof ConstContent content
+        if (sortAspect != null && sortAspect.getContent() instanceof TermContent content
             && content.get().hasUserPoint()) {
-            errors.add(Constant.USER_POINT_ERROR, content.get().getSymbol(), modelNode);
+            var symbol = content.get() instanceof Constant constant
+                ? constant.getSymbol()
+                : content.get().toParseString();
+            errors.add(Constant.USER_POINT_ERROR, symbol, modelNode);
         }
     }
 
