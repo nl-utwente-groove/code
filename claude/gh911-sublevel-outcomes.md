@@ -1,8 +1,10 @@
 # gh #911: indeterminate operators on quantified levels
 
-Proposal of 2026-12-14, nothing built. Written against master `011c246b4`; the classes it
-names were read on `incremental-matching` `049c00978` as well (section 7 says where the
-two differ). Section 8 lists the decisions that are Arend's.
+Proposal of 2026-12-14. Written against master `011c246b4`; the classes it names were
+read on `incremental-matching` `049c00978` as well (section 7 says where the two
+differ). The four decisions of section 8 were taken the same day, all as recommended.
+Step 1 of section 6 is built; it corrected one claim of the proposal, on what the
+present reconstruction costs (sections 2 and 4, marked there).
 
 ## 1. State of the issue
 
@@ -51,11 +53,19 @@ Read from the code, none of it run.
 - **The reconstruction** (`AbstractRuleEvent.getMatch`) runs the event matcher seeded
   with the anchor map of the top level only (`CompositeEvent.getAnchorMap`) and, for a
   composite event, builds an event from every proof of every tree match until one
-  equals the stored event (`CompositeEvent.extractProof`). That is the product named
-  above, times the number of top-level matches that extend the anchor; with a fresh
-  draw anywhere below the top no proof ever equals the event, and the result is `null`
-  after the whole space. `RuleApplication.testEvent` (behind a debug flag) does the
-  same enumeration again.
+  equals the stored event (`CompositeEvent.extractProof`). With a fresh draw anywhere
+  below the top no proof ever equals the event, and the result is `null` after the
+  whole space. `RuleApplication.testEvent` (behind a debug flag) does the same
+  enumeration again.
+- **What that costs** (corrected by step 1; the first version of this note called it
+  exponential). The proofs it goes through are matches of the rule in that graph, the
+  ones that extend the top-level anchor, so one reconstruction is linear in the number
+  of matches that the rule has there, and those were all found when the state was
+  explored. Measured on the fixture of step 1 (2187 matches, an event of eight
+  records each): 2.7 s for all 2187 reconstructions, so 1.2 ms for one and about 1 µs
+  for a proof built and compared. For the match emphasis that is nothing. It counts
+  where every event of a state is re-proved, which is quadratic in the matches of the
+  rule: a Prolog query over all transitions, and the survivor test of step 2e.
 - **Who asks for a reconstruction.** On master: `RuleTransition.getProof` and
   `RuleApplication.getMatch`, for the match emphasis of the Simulator and the Prolog
   predicates `transition_match` and `ruleevent_match`. Nothing on the exploration path.
@@ -82,8 +92,11 @@ last step, once per proof that gets there, so correctness does not rest on the p
 
 ## 4. Part A: guided reconstruction of composite events (items 2 and 3)
 
-Independent of indeterminate operators, and of use by itself: it removes the
-exponential enumeration for every rule with an existential level below a universal one.
+Needed for part B, where a draw can only be supplied and never found by comparing.
+Without draws it is an optimisation of modest value on master (see "what that costs"
+in section 2): a reconstruction no longer goes through the matches of the rule that
+come before its own. The pruning for levels without a draw (left column of the table
+below) costs little once the guide exists, and is what step 2e would use.
 
 **The guide.** An interface in `match` (the package cannot see `transform`), something
 like `MatchGuide` with one method from a subrule to the anchor image arrays of its
@@ -193,12 +206,19 @@ level. Only for rules that are errors today.
 
 Each step is a commit series that can go to master by itself.
 
-1. **The oracle.** A test that explores the `junit/rules` and `junit/samples` grammars
-   with quantified rules and asks, for every transition, that `getProof()` is there and
-   that its event equals the transition's. It passes on master where the proof space
-   is small and is the regression net for the next steps. Plus one fixture built to
-   explode: `forall` over n nodes with k existential witnesses each, where the present
-   code builds up to k^n events.
+1. **The oracle: built 2026-12-14**, three tests in `EventProofTest`, test code and a
+   fixture only. `testRuleFixtures`: every rule of every grammar under `junit/rules`
+   that compiles, on every start graph of it (the graphs named after a rule, as in
+   `RuleApplicationTest`), every match: the proof reconstructed from its event is
+   there and gives the event back. `testSampleTransitions`: the same for every rule
+   transition of seven explored samples with quantified rules, whose events come from
+   the record of the state space. Together 2970 events, 441 of them composite, all
+   reconstructed on master; 4.5 s. `testWitnessChoice` on the new fixture
+   `junit/transform/witnessChoice.gps`: every `A`-node chooses one of its three
+   `B`-nodes, so 243 matches for five nodes and 2187 for seven, each with its own
+   event; all events of the smaller graph and every fiftieth of the larger. The
+   larger one in full is the measurement of section 2, and becomes the test once part
+   A is there.
 2. **Part A.** Guide, seeded sub-level matchers, `QuantifierRecord`. Gate: the oracle,
    the exploding fixture within a step bound, the multiset question of
    `equalsEvent` settled with a test. Null check, fast suite, GUI tests (the match
@@ -246,6 +266,9 @@ I would take that road only if gh #911 is wanted for 2e and not for a release be
 that branch lands.
 
 ## 8. For Arend to decide
+
+Decided 2026-12-14: all four as recommended ("go ahead with step 1, with the decisions
+taken according to your recommendations").
 
 1. **Base**: master (recommended) or `incremental-matching` (section 7).
 2. **Instance identity in the anchor** (B3): the nodes of the level in the anchor of a
