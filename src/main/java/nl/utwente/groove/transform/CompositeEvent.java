@@ -19,8 +19,9 @@ package nl.utwente.groove.transform;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
-import java.util.HashSet;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.SortedSet;
 import java.util.TreeSet;
@@ -160,7 +161,9 @@ public class CompositeEvent extends AbstractRuleEvent<CompositeEvent.CompositeEv
     }
 
     /**
-     * Two composite events are equal if they contain the same primitive events.
+     * Two composite events are equal if they contain the same primitive events,
+     * each equally often: the constituents are compared as bags, since the events
+     * of two instances of a subrule are equal if their anchor images are.
      */
     @Override
     boolean equalsEvent(RuleEvent obj) {
@@ -170,22 +173,37 @@ public class CompositeEvent extends AbstractRuleEvent<CompositeEvent.CompositeEv
         if (!(obj instanceof CompositeEvent)) {
             return false;
         }
-        // because the basic events might be differently ordered in the
-        // event arrays, we can't do a direct array comparison
-        // moreover, if the degree of event reuse differs, we have to
-        // collect basic events with the least amount of reuse to avoid
-        // false negatives
         BasicEvent[] myEvents = this.eventArray;
         BasicEvent[] otherEvents = ((CompositeEvent) obj).eventArray;
-        if (myEvents.length != otherEvents.length) {
+        int count = myEvents.length;
+        if (count != otherEvents.length) {
             return false;
         }
-        Set<BasicEvent> myEventSet = new HashSet<>(Arrays.asList(myEvents));
-        for (int i = 0; i < otherEvents.length; i++) {
-            if (!myEventSet.contains(otherEvents[i])) {
+        // the ordinary case is that the events are in the same order
+        int first = 0;
+        while (first < count && myEvents[first].equals(otherEvents[first])) {
+            first++;
+        }
+        if (first == count) {
+            return true;
+        }
+        // the basic events may be differently ordered in the event arrays,
+        // so count the occurrences of the remaining ones
+        Map<BasicEvent,Integer> surplus = new HashMap<>();
+        for (int i = first; i < count; i++) {
+            surplus.merge(myEvents[i], 1, Integer::sum);
+        }
+        for (int i = first; i < count; i++) {
+            Integer left = surplus.get(otherEvents[i]);
+            if (left == null) {
                 return false;
+            } else if (left == 1) {
+                surplus.remove(otherEvents[i]);
+            } else {
+                surplus.put(otherEvents[i], left - 1);
             }
         }
+        // the arrays have the same length, so nothing is left over
         return true;
     }
 
