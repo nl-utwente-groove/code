@@ -23,39 +23,44 @@ import nl.utwente.groove.annotation.UserType;
 import nl.utwente.groove.util.AIGenerated;
 
 /**
- * User type with operations that are wrongly declared a field (gh #951): one that
- * has a parameter, one that is indeterminate, one that is static, and one that
- * implements an operation of {@link UserSized} that is not a field.
- * @param weight the weight, which implements the field of the user interface
+ * User type with members that are wrongly declared a field, which only an
+ * operation of a user interface can be (gh #951): a method, a static method,
+ * a component through its annotation and a component through its explicitly
+ * declared accessor, which implements an operation of {@link UserSized};
+ * and it implements the field {@code weight} of {@link UserSized} by a method
+ * rather than by a component.
+ * @param load the load, whose accessor is annotated as a field
+ * @param volume the volume, whose explicitly declared accessor is annotated as a field
  * @author Arend Rensink
  * @version $Revision$
  */
 @UserType
 @NonNullByDefault
-@AIGenerated("Claude Fable 5.2, 2026-12")
-public record UserTypeFieldErrors(int weight) implements UserSized {
-    /** A field cannot have a parameter. */
+@AIGenerated("Claude Opus 5.5, 2026-12")
+public record UserTypeFieldErrors(@UserOperation(field = true) int load, int volume)
+    implements UserSized {
+    /** A method of a user type cannot be declared a field. */
     @UserOperation(field = true)
-    public int scaled(int factor) {
-        return weight() * factor;
+    public int doubled() {
+        return 2 * load();
     }
 
-    /** A field cannot be indeterminate. */
-    @UserOperation(field = true, indeterminate = true)
-    public int guessed() {
-        return weight();
-    }
-
-    /** A field cannot be static. */
+    /** A static method cannot be declared a field. */
     @UserOperation(field = true)
     static public int fixed() {
         return 0;
     }
 
-    /** The operation of the user interface is not a field. */
+    /** The accessor of a component cannot be declared a field. */
     @Override
     @UserOperation(field = true)
     public int volume() {
-        return 1;
+        return this.volume;
+    }
+
+    /** The field of the user interface has to be a component. */
+    @Override
+    public int weight() {
+        return load() + 1;
     }
 }

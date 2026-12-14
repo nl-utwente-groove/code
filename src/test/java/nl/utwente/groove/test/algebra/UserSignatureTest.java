@@ -241,26 +241,35 @@ public class UserSignatureTest {
     }
 
     /** Tests the operations that are declared a field (gh #951): an operation of a
-     * user interface or a method of a user type, without parameters, is a field by
-     * that declaration, as a component of a user type is without it; a component
-     * that implements an operation of a user interface is a field if the user
-     * interface says so.
+     * user interface without parameters is a field by that declaration, as a component
+     * of a user type is without it, and every user type that implements the user
+     * interface has to have it as a component; a component that implements an
+     * operation of a user interface is a field only if the user interface says so.
+     * Nothing but an abstract operation of a user interface can be declared a field.
      */
     @Test
     @AIGenerated("Claude Fable 5.2, 2026-12")
     public void testDeclaredField() {
         load("UserTypeBox", "UserTypeCrate");
-        for (var name : List.of("weight", "halfLoad", "label", "load")) {
+        for (var name : List.of("weight", "label", "load")) {
             assertTrue(name, UserSignature.isField(getOp(name)));
         }
         assertFalse(UserSignature.isField(getOp("volume")));
         var docMap = Algebras.getOpDocMap();
         assertEquals("[int:]self.weight", toText(getItem(docMap, "weight")));
         assertEquals("[user:]self.volume()", toText(getItem(docMap, "volume")));
-        checkErrors("UserTypeFieldErrors", "UserTypeFieldErrors.scaled' is declared a field but has parameters",
-                    "UserTypeFieldErrors.guessed' is declared a field but is indeterminate",
-                    "UserTypeFieldErrors.fixed' is declared a field but is static",
-                    "UserTypeFieldErrors.volume' is declared a field, which operation");
+        checkErrors("UserTypeFieldErrors",
+                    "UserTypeFieldErrors.doubled' is declared a field, which only an operation of a user interface can be; a component",
+                    "UserTypeFieldErrors.fixed' is declared a field, which only an operation of a user interface can be",
+                    "UserTypeFieldErrors.load' is declared a field, which only an operation of a user interface can be",
+                    "UserTypeFieldErrors.volume' is declared a field, which only an operation of a user interface can be",
+                    "UserTypeFieldErrors' implements field 'nl.utwente.groove.test.algebra.user.UserSized.weight' by a method");
+        checkErrors("UserInterfaceFieldErrors",
+                    "UserInterfaceFieldErrors.scaled' is declared a field but has parameters",
+                    "UserInterfaceFieldErrors.guessed' is declared a field but is indeterminate",
+                    "UserInterfaceFieldErrors.computed' is declared a field but has a default implementation",
+                    "UserInterfaceFieldErrors.fixed' is declared a field but is static",
+                    "UserInterfaceFieldErrors.volume' is declared a field, which operation");
     }
 
     /** Returns the loaded user operator of a given name. */

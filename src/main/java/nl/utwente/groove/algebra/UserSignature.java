@@ -332,13 +332,108 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
             result
                 .addError("User operation '%s' differs from operation '%s', which it implements, in being indeterminate",
                           memberName, opName);
-        } else if (annotation != null && annotation.field() && !opAnnotation.field()) {
-            // the other way around there is nothing wrong: the user interface decides
-            result
-                .addError("User operation '%s' is declared a field, which operation '%s', which it implements, is not",
-                          memberName, opName);
         }
         return true;
+    }
+
+    /** Checks the {@linkplain UserOperation#field() field} flag of a given annotated
+     * member of a user class, and adds an error to a given result if the member
+     * cannot be a field (gh #951). Only an abstract, non-static operation without
+     * parameters of a user interface can be one, which is not indeterminate; and if it
+     * re-declares an operation of a user interface that it extends, that one
+     * has to be a field as well.
+     * At most one error is added for the member.
+     * @param member the method, or the accessor method of a component
+     * @param isUserInterface flag indicating that the member is declared in a user interface
+     * @param isUserType flag indicating that the member is declared in a user type
+     */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    private static void checkFieldFlag(FallibleObject<?> result, Method member,
+                                       boolean isUserInterface, boolean isUserType) {
+        var annotation = member.getAnnotation(UserOperation.class);
+        if (annotation == null || !annotation.field()) {
+            return;
+        }
+        var name = member.getName();
+        var memberName = member.getDeclaringClass().getCanonicalName() + "." + name;
+        if (!isUserInterface) {
+            result
+                .addError("User operation '%s' is declared a field, which only an operation of a user interface can be%s",
+                          memberName, isUserType
+                              ? "; a component of a user type is a field without the flag"
+                              : "");
+            return;
+        }
+        var problem = Modifier.isStatic(member.getModifiers())
+            ? "is static"
+            : member.getParameterCount() > 0
+                ? "has parameters"
+                : annotation.indeterminate()
+                    ? "is indeterminate"
+                    : member.isDefault()
+                        ? "has a default implementation"
+                        : null;
+        if (problem != null) {
+            result.addError("User operation '%s' is declared a field but %s", memberName, problem);
+            return;
+        }
+        var op = findInterfaceOp(member.getDeclaringClass(), name);
+        if (op != null && overrides(member, op)) {
+            var opAnnotation = op.getAnnotation(UserOperation.class);
+            assert opAnnotation != null; // otherwise it would not declare an operation
+            if (!opAnnotation.field()) {
+                // the other way around there is nothing wrong: the topmost interface decides
+                result
+                    .addError("User operation '%s' is declared a field, which operation '%s', which it implements, is not",
+                              memberName, op.getDeclaringClass().getCanonicalName() + "." + name);
+            }
+        }
+    }
+
+    /** Checks that a given user type has a component for every operation of the user
+     * interfaces it implements that is declared a {@linkplain UserOperation#field() field}
+     * (gh #951), and adds an error to a given result for every one that it implements
+     * by a method instead. An operation that cannot be a field at all
+     * (see {@link #checkFieldFlag}) is skipped, as that is an error of the user interface.
+     */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    private static void checkFieldContract(FallibleObject<?> result, Class<?> claz) {
+        var components = claz.getRecordComponents();
+        assert components != null : "Record type without record components";
+        var componentNames = new LinkedHashSet<String>();
+        for (var rc : components) {
+            componentNames.add(rc.getName());
+        }
+        var interfaces = new LinkedHashSet<Class<?>>();
+        addUserInterfaces(interfaces, claz);
+        var names = new LinkedHashSet<String>();
+        for (var sup : interfaces) {
+            for (var m : sup.getDeclaredMethods()) {
+                var annotation = m.getAnnotation(UserOperation.class);
+                if (annotation != null && annotation.field() && !m.isBridge()) {
+                    names.add(m.getName());
+                }
+            }
+        }
+        for (var name : names) {
+            if (componentNames.contains(name)) {
+                continue;
+            }
+            // the operation belongs to the topmost interface that declares it
+            var op = findInterfaceOp(claz, name);
+            if (op == null) {
+                continue;
+            }
+            var annotation = op.getAnnotation(UserOperation.class);
+            assert annotation != null; // otherwise it would not declare an operation
+            if (annotation.field() && op.getParameterCount() == 0 && !annotation.indeterminate()
+                && !op.isDefault()) {
+                result
+                    .addError("User type '%s' implements field '%s.%s' by a method: a field of a user interface has to be a component of every user type that implements it",
+                              claz.getCanonicalName(), op.getDeclaringClass().getCanonicalName(),
+                              name);
+            }
+        }
     }
 
     /** Tests if a method can be an override of another, going by their parameter
@@ -595,6 +690,7 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
                     var rc = rcs[i];
                     var name = rc.getName();
                     accessors.add(rc.getAccessor());
+                    checkFieldFlag(result, rc.getAccessor(), false, true);
                     parTypes[i] = rc.getType();
                     var sort = Sort.toSort(rc.getType());
                     if (Seq.class.isAssignableFrom(rc.getType())) {
@@ -616,6 +712,7 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
                         addExecutable(result, rc.getAccessor());
                     }
                 }
+                checkFieldContract(result, claz);
                 if (clazOk) {
                     try {
                         addExecutable(result, claz.getConstructor(parTypes));
@@ -634,6 +731,7 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
                 || accessors.contains(m)) {
                 continue;
             }
+            checkFieldFlag(result, m, isUserInterface, isUserType);
             boolean isStatic = Modifier.isStatic(m.getModifiers());
             if (!isUserType && !isUserInterface && !isStatic) {
                 result.addError("User operation '%s.%s' is not static", className, m.getName());
@@ -1594,12 +1692,14 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
     }
 
     /** Tests if a given operator is a field of a user value: a user operation that
-     * yields the value of a component of a user type, or one that is declared a
-     * {@linkplain UserOperation#field() field} of a user type or user interface.
+     * yields the value of a component of a user type and is an operator of its own,
+     * or an operation of a user interface that is declared a
+     * {@linkplain UserOperation#field() field}, which every user type that implements
+     * the interface has as a component.
      * Such an operation is written without parentheses, as in {@code p.x} (gh #951).
-     * A component that implements an operation of a user interface is a field
-     * if the user interface declares the operation to be one: the operator is
-     * that of the user interface.
+     * A component that implements an operation of a user interface that is not
+     * declared a field is none in this sense: the operator is that of the user
+     * interface, in which it is a method.
      */
     @AIGenerated("Claude Fable 5.2, 2026-12")
     public static boolean isField(Operator op) {
@@ -1630,12 +1730,16 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
      */
     @AIGenerated("Claude Fable 5.2, 2026-12")
     public static String getNoFieldHint(Operator op) {
-        if (!hasReceiver(op)) {
+        var impl = implementations.get(op);
+        var receiver = impl == null
+            ? null
+            : impl.receiver();
+        if (receiver == null) {
             return "";
         }
         var result = String.format("; write '%s()' for the operation of that name", op.getName());
-        if (op.getArity() == 1) {
-            result += ", or declare it a field (@UserOperation(field = true))";
+        if (receiver.isInterface() && op.getArity() == 1) {
+            result += ", or declare it a field (@UserOperation(field = true)), which every user type then has to store";
         }
         return result;
     }
@@ -1846,22 +1950,6 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
         try {
             var op = new Operator(m);
             boolean isObjectMethod = !Modifier.isStatic(m.getModifiers());
-            var annotation = m.getAnnotation(UserOperation.class);
-            if (annotation != null && annotation.field()) {
-                // a field is read off a value, without further arguments (gh #951)
-                var problem = !isObjectMethod
-                    ? "is static"
-                    : m.getParameterCount() > 0
-                        ? "has parameters"
-                        : annotation.indeterminate()
-                            ? "is indeterminate"
-                            : null;
-                if (problem != null) {
-                    errors
-                        .add("User operation '%s.%s' is declared a field but %s", className,
-                             m.getName(), problem);
-                }
-            }
             var tailType = Operator.getTailType(m);
             var elemTypes = Operator.getSeqElementTypes(m);
             for (int i = 0; i < op.getArity(); i++) {

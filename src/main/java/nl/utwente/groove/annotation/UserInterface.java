@@ -35,10 +35,11 @@ import nl.utwente.groove.util.AIGenerated;
  * the user type of that value. The method may be abstract or have a default implementation.
  * A user type implements it by a field (a record component) or method of that name;
  * the implementing method need not be annotated itself.
- * An operation without parameters that is declared a
- * {@linkplain UserOperation#field() field} is written as one, {@code v.name}, however
- * the user types implement it; without that declaration it is written {@code v.name()},
- * also where a user type implements it by a field.
+ * An abstract operation without parameters can be declared a
+ * {@linkplain UserOperation#field() field}: a promise that every user type implementing
+ * the interface has the value as a component, which is why it can be written
+ * {@code v.name} for any value of the interface. A user type that implements it by a
+ * method is an error. Without that declaration the operation is written {@code v.name()}.
  * <p>
  * This is the only way for user types to have a field or operation of the same name:
  * a name that is not declared in a user interface they both implement can be used by

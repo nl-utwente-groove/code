@@ -25,7 +25,8 @@ import nl.utwente.groove.util.AIGenerated;
 /**
  * User interface with an operation that is declared a field and one that is not,
  * both without parameters (gh #951). {@link UserTypeBox} implements both by a
- * component, {@link UserTypeCrate} both by a method.
+ * component; {@link UserTypeCrate} implements the field by a component, as every
+ * user type has to, and the other operation by a method.
  * @author Arend Rensink
  * @version $Revision$
  */

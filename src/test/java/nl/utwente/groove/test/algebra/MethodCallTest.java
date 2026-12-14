@@ -207,10 +207,10 @@ public class MethodCallTest {
         assertTrue(parse("int:self.count") instanceof FieldExpr);
     }
 
-    /** An operation that is declared a field is written as one, whether it belongs
-     * to a user type or to a user interface, and however the user types implement
-     * the latter: by a component or by a method. An operation of a user interface
-     * that is not declared a field is none, also where a component implements it.
+    /** An operation of a user interface that is declared a field is written as one;
+     * every user type that implements the user interface has it as a component.
+     * An operation of a user interface that is not declared a field is none,
+     * also where a component implements it.
      */
     @Test
     public void testDeclaredField() throws FormatException {
@@ -219,21 +219,18 @@ public class MethodCallTest {
         assertEquals(parse("x.weight()"), parse("x.weight"));
         assertEquals(parse("items(x)"), parse("x.items"));
         assertEquals(4, eval("UserTypeBox(4, 5, 6).weight"));
-        assertEquals(4, eval("UserTypeCrate(3).weight"));
+        assertEquals(4, eval("UserTypeCrate(4, 3).weight"));
         assertEquals(2, eval("size(UserTypeStack(\"s\", 1, 2).items)"));
-        // declared in the user type, and computed
-        assertEquals(1, eval("UserTypeCrate(3).halfLoad"));
         // a component of the user type only
         assertEquals(6, eval("UserTypeBox(4, 5, 6).label"));
         // displayed and generated as a field
         assertEquals("x.weight", parse("weight(x)").toDisplayString());
         assertEquals("x.items", parse("items(x)").toDisplayString());
         assertEquals("x.weight", generate("weight(x)"));
-        assertEquals("x.halfLoad", generate("halfLoad(x)"));
         // not declared a field
         assertEquals(5, eval("UserTypeBox(4, 5, 6).volume()"));
         assertEquals("x.volume()", parse("volume(x)").toDisplayString());
-        assertError("x.volume", "write 'volume()' for the operation of that name, or declare it a field");
+        assertError("x.volume", "write 'volume()' for the operation of that name, or declare it a field (@UserOperation(field = true)), which every user type then has to store");
         assertError("UserTypeBox(4, 5, 6).volume", "write 'volume()'");
         // an operation with arguments cannot be declared one
         var exc = assertThrows(FormatException.class, () -> parse("x.push"));

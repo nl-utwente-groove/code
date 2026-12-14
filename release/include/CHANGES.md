@@ -142,13 +142,12 @@ Release 8.0.1, unreleased
   control program. The call form is not deprecated, and a label is saved as it
   was typed; where the tool itself writes a call, as in the label of a
   transition or an error message, it uses the method form
-- An operation with a receiving object and no parameters can be declared a field:
-  `@UserOperation(field = true)`, after which it is written `v.name` like a
-  component of a user type. This is meant for an operation of a `@UserInterface`
-  that stands for a field of the user types that implement it, by a component or
-  by a method, and for a method of a user type that computes what could have been
-  a component. Without the declaration an operation of a user interface is written
-  `v.name()`, also where a user type implements it by a component (gh #951)
+- An abstract operation of a `@UserInterface` without parameters can be declared a
+  field: `@UserOperation(field = true)`, a promise that every user type implementing
+  the interface has the value as a component, which is why it is written `v.name`
+  for any value of the interface. A user type that implements it by a method is an
+  error, and so is the flag on anything but such an operation. Without the
+  declaration the operation is written `v.name()` (gh #951)
 - The method form is only for user operations with a receiving object: a built-in
   operator (`xs.size()`), a static user operation or a constructor called on a
   value is an error. The name of a loaded user class cannot be a receiver, so that

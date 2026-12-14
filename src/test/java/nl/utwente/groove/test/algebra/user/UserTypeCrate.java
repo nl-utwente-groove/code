@@ -23,8 +23,10 @@ import nl.utwente.groove.annotation.UserType;
 import nl.utwente.groove.util.AIGenerated;
 
 /**
- * User type that implements both operations of {@link UserSized} by a method
- * (gh #951), and has a computed field of its own.
+ * User type that implements the field {@code weight} of {@link UserSized} by a component,
+ * as every user type implementing that user interface has to, and the operation
+ * {@code volume}, which is not a field, by a method (gh #951).
+ * @param weight the weight of the crate
  * @param load the load of the crate
  * @author Arend Rensink
  * @version $Revision$
@@ -32,23 +34,11 @@ import nl.utwente.groove.util.AIGenerated;
 @UserType
 @NonNullByDefault
 @AIGenerated("Claude Fable 5.2, 2026-12")
-public record UserTypeCrate(int load) implements UserSized {
-    /** The weight is that of the load and the crate itself. */
-    @Override
-    public int weight() {
-        return load() + 1;
-    }
-
+public record UserTypeCrate(int weight, int load) implements UserSized {
     /** The volume does not depend on the load. */
     @Override
     @UserOperation
     public int volume() {
         return 8;
-    }
-
-    /** Returns half the load: a field that is computed. */
-    @UserOperation(field = true)
-    public int halfLoad() {
-        return load() / 2;
     }
 }

@@ -43,8 +43,8 @@ import java.lang.annotation.Target;
  * A sequence parameter in another position takes the sequence as one argument.
  * <p>
  * An operation of a user type or user interface is called on its value, as in
- * {@code s.push(1)}; one that is declared a {@linkplain #field() field} is written
- * without parentheses, as in {@code s.name} (gh #951).
+ * {@code s.push(1)}; an operation of a user interface that is declared a
+ * {@linkplain #field() field} is written without parentheses, as in {@code s.name} (gh #951).
  * @author Arend Rensink
  * @version $Revision$
  */
@@ -54,18 +54,13 @@ public @interface UserOperation {
     /** Flag indicating if this is an indeterminate operation. */
     boolean indeterminate() default false;
 
-    /** Flag indicating that this operation is a field of the value it is called
-     * on, which is written without parentheses: {@code v.name} rather than
-     * {@code v.name()}. This is for a non-static method without parameters of a
-     * {@link UserType}-annotated record or {@link UserInterface}-annotated interface,
-     * and is not combined with {@link #indeterminate()}.
-     * <p>
-     * A component of a user type is a field without this flag. The flag is meant for
-     * an operation of a user interface that stands for a field of the user types that
-     * implement it, which they may do by a component or by a method; and for a method
-     * of a user type that computes what could have been a component.
-     * A component or method that implements an operation of a user interface is a
-     * field precisely if the user interface declares it to be one.
+    /** Flag declaring this operation of a {@link UserInterface}-annotated interface
+     * a field: a promise that every user type implementing the interface has the
+     * value as a component (a record component of that name). That is why it can be
+     * written as a field, {@code v.name}, for any value {@code v} of the interface;
+     * without the flag the operation is written {@code v.name()}.
+     * The flag is only for an abstract, non-static method of a user interface without
+     * parameters, and is not combined with {@link #indeterminate()}.
      */
     boolean field() default false;
 }
