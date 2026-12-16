@@ -51,14 +51,15 @@ Everything that was planned; the branch waits for Arend's review.
   reason to skip them: the Simulator crashed at start-up on the help comment of the
   method form in `Ctrl.g`, which only the control display reads (fixed 2026-12-16 in
   29bb24c61..1a9e5a5c1, with `CtrlDocTest` in the default suite; default suite and
-  null check run on 1a9e5a5c1). Arend runs the GUI tests from another session.
+  null check run on 1a9e5a5c1; gh #971). Arend runs the GUI tests from another session.
 
 ## Next
 
 - Review remarks, if any.
 - Possibly squash e9352f611 (field flag as a syntax switch) into ad37cefe6 (as a
   contract), which reverses half of it: offered to Arend, not answered.
-- After the merge: close gh #951 with a summary of what differs from the issue text;
+- After the merge: close gh #971 (the start-up crash, fixed on this branch), and
+  close gh #951 with a summary of what differs from the issue text;
   web manual text is on the batched list (memory note on website updates).
 - Known limits, left as they are: a flagged non-static method of a plain class gets
   two errors; a user type that implements an invalid flagged operation gets no
