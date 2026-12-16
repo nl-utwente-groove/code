@@ -47,8 +47,11 @@ Everything that was planned; the branch waits for Arend's review.
   `claude/` were committed after it.
 - Null check: run per commit on the files touched, no findings left. Not run as one
   pass over all touched files on the tip.
-- Not run: GUI tests and the yFiles unit (nothing under `gui/` changed, though the
-  text of displayed calls did). Ask Arend before running GUI tests.
+- Not run: GUI tests and the yFiles unit. "Nothing under `gui/` changed" was no
+  reason to skip them: the Simulator crashed at start-up on the help comment of the
+  method form in `Ctrl.g`, which only the control display reads (fixed 2026-12-16 in
+  29bb24c61..1a9e5a5c1, with `CtrlDocTest` in the default suite; default suite and
+  null check run on 1a9e5a5c1). Arend runs the GUI tests from another session.
 
 ## Next
 
