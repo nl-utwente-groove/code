@@ -443,15 +443,16 @@ in_atom
   | ( in_prim -> in_prim )
     ( //@S in_arg: in_arg.DOT.op.LPAR.[in_arg (COMMA in_arg)*].RPAR
       //@H Operation of a user value as input argument
-      //@B Applies operation %2s of the user value %1s to the comma-separated list of %3s,
-      //@B and passes the result into the call. This is another way to write
-      //@B the invocation %2s.LPAR.%1s COMMA %3s.RPAR
+      //@B Applies operation %2$s of the user value %1$s to the possibly empty,
+      //@B comma-separated list of %3$s, and passes the result into the call.
+      //@B This is another way to write the invocation %2$s LPAR %1$s COMMA %3$s RPAR
       //@P the user value on which the operation is invoked
       //@P name of an operation of a user type or user interface
-      //@P optional arguments for %2s
+      //@P first argument for %2$s
+      //@P optional further arguments for %2$s
       //@S in_arg: in_arg.DOT.field
       //@H Field of a user value as input argument
-      //@B Passes the value of field %2s of the user value %1s into the call.
+      //@B Passes the value of field %2$s of the user value %1$s into the call.
       //@P the user value that has the field
       //@P name of a field of a user type
       DOT ID ( arg_list[false] -> ^(ARG_METHOD $in_atom ID arg_list)
