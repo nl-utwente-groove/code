@@ -15,10 +15,13 @@
 package nl.utwente.groove.gui;
 
 import java.awt.Frame;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.OptionalInt;
 import java.util.prefs.Preferences;
 
 import javax.swing.JFrame;
@@ -29,6 +32,7 @@ import nl.utwente.groove.gui.dialog.GrooveFileChooser;
 import nl.utwente.groove.gui.display.DisplayKind;
 import nl.utwente.groove.gui.display.LTSDisplay;
 import nl.utwente.groove.io.store.SystemStore;
+import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.Exceptions;
 
 /**
@@ -67,23 +71,51 @@ public class UserSettings {
                 frame.setSize(w, h);
             }
         }
+        simulator.getFrame().addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowOpened(WindowEvent e) {
+                simulator.getFrame().removeWindowListener(this);
+                applyDividerSettings(simulator);
+            }
+        });
+    }
 
-        String grammarPos = userPrefs.get(GRAMMAR_DIV_POS_KEY, "");
-        if (!grammarPos.isEmpty()) {
-            JSplitPane jsp = simulator.getGrammarPanel();
-            jsp.setDividerLocation(Integer.parseInt(grammarPos));
-        }
+    /**
+     * Restores the divider positions of the simulator's split panes.
+     * This has to wait until the frame has been opened: before that, the frame
+     * has its packed rather than its final size, and a split pane laid out
+     * below its preferred size gives both sides their minimum sizes. Since the
+     * displays+info panel hands all extra space to the displays, its info
+     * panel would then never get beyond its minimum width.
+     */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    private static void applyDividerSettings(Simulator simulator) {
+        JSplitPane grammarPanel = simulator.getGrammarPanel();
+        getIntPref(GRAMMAR_DIV_POS_KEY).ifPresent(grammarPanel::setDividerLocation);
+        JSplitPane listsPanel = simulator.getListsPanel();
+        getIntPref(LISTS_DIV_POS_KEY).ifPresent(listsPanel::setDividerLocation);
+        // the width of the displays+info panel follows from the grammar panel's divider
+        grammarPanel.validate();
+        // the info panel keeps its width, the displays take the rest
+        JSplitPane displaysInfoPanel = simulator.getDisplaysInfoPanel();
+        int available = displaysInfoPanel.getWidth() - displaysInfoPanel.getInsets().left
+            - displaysInfoPanel.getInsets().right - displaysInfoPanel.getDividerSize();
+        int infoWidth = getIntPref(INFO_WIDTH_KEY).orElse((int) (available * DEFAULT_INFO_SHARE));
+        displaysInfoPanel
+            .setDividerLocation(displaysInfoPanel.getInsets().left
+                + Math.max(0, available - infoWidth));
+    }
 
-        String displaysInfoPos = userPrefs.get(DISPLAYS_INFO_DIV_POS_KEY, "");
-        if (!displaysInfoPos.isEmpty()) {
-            JSplitPane jsp = simulator.getDisplaysInfoPanel();
-            jsp.setDividerLocation(Integer.parseInt(displaysInfoPos));
-        }
-
-        String listsPos = userPrefs.get(LISTS_DIV_POS_KEY, "");
-        if (!listsPos.isEmpty()) {
-            JSplitPane jsp = simulator.getListsPanel();
-            jsp.setDividerLocation(Integer.parseInt(listsPos));
+    /** Returns the stored integer value for a given key, if there is a well-formed one. */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    private static OptionalInt getIntPref(String key) {
+        String value = userPrefs.get(key, "");
+        try {
+            return value.isEmpty()
+                ? OptionalInt.empty()
+                : OptionalInt.of(Integer.parseInt(value));
+        } catch (NumberFormatException exc) {
+            return OptionalInt.empty();
         }
     }
 
@@ -178,8 +210,10 @@ public class UserSettings {
         userPrefs.put(SIM_HEIGHT_KEY, simHeight);
         int grammarPos = simulator.getGrammarPanel().getDividerLocation();
         userPrefs.put(GRAMMAR_DIV_POS_KEY, "" + grammarPos);
-        int displaysInfoPos = simulator.getDisplaysInfoPanel().getDividerLocation();
-        userPrefs.put(DISPLAYS_INFO_DIV_POS_KEY, "" + displaysInfoPos);
+        int infoWidth = simulator.getDisplaysInfoPanel().getRightComponent().getWidth();
+        userPrefs.put(INFO_WIDTH_KEY, "" + infoWidth);
+        // superseded by the info panel width
+        userPrefs.remove(OLD_DISPLAYS_INFO_DIV_POS_KEY);
         int listsPos = simulator.getListsPanel().getDividerLocation();
         userPrefs.put(LISTS_DIV_POS_KEY, "" + listsPos);
     }
@@ -216,8 +250,16 @@ public class UserSettings {
     private static final Preferences userPrefs = Options.userPrefs;
     /** Key for the selected display. */
     private static final String DISPLAY_KEY = "Selected display";
-    /** Key for the divider position in the grammar panel. */
-    static private final String DISPLAYS_INFO_DIV_POS_KEY = "Displays+info panel divider position";
+    /**
+     * Former key for the divider position in the displays+info panel,
+     * stored from the left and therefore meaningless for another frame width.
+     */
+    static private final String OLD_DISPLAYS_INFO_DIV_POS_KEY =
+        "Displays+info panel divider position";
+    /** Key for the width of the info panel, right of the displays. */
+    static private final String INFO_WIDTH_KEY = "Info panel width";
+    /** Share of the displays+info panel that the info panel gets if no width is stored. */
+    static private final double DEFAULT_INFO_SHARE = 0.2;
     /** Key for the divider position in the main panel. */
     static private final String GRAMMAR_DIV_POS_KEY = "Main panel divider position";
     /** Key for the divider position in the lists panel. */
