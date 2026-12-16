@@ -243,7 +243,11 @@ public class Help {
             if (this.lenient) {
                 return text;
             } else {
-                throw Exceptions.illegalArg(e.getMessage());
+                var result = Exceptions
+                    .illegalArg("Invalid help text '%s' for parameters %s: %s", text,
+                                this.parNames, e.getMessage());
+                result.initCause(e);
+                throw result;
             }
         }
     }
