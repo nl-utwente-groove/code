@@ -43,6 +43,8 @@ import javax.swing.event.HyperlinkListener;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 
+import nl.utwente.groove.gui.Icons;
+
 /**
  * @author Eduardo Zambon
  * @version $Revision$
@@ -77,6 +79,13 @@ public class BugReportDialog extends JDialog implements ActionListener, Hyperlin
         // lost once it is behind another window, and the process waits in it
         super((Window) null, DIALOG_TITLE, ModalityType.APPLICATION_MODAL);
         setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
+        // the icon of the taskbar button; the crash being reported may lie in
+        // the loading of the icons, in which case the dialog goes without
+        try {
+            setIconImage(Icons.GROOVE_ICON_16x16.getImage());
+        } catch (RuntimeException | LinkageError exc) {
+            // no icon
+        }
 
         // Create the content panel: the message on top, the stack trace in the
         // middle and the button below. The stack trace pane takes up any extra
