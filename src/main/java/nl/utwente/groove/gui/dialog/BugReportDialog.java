@@ -20,6 +20,7 @@ import java.awt.BorderLayout;
 import java.awt.Desktop;
 import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.Window;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.WindowAdapter;
@@ -31,7 +32,6 @@ import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JDialog;
 import javax.swing.JEditorPane;
-import javax.swing.JFrame;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextPane;
@@ -72,7 +72,10 @@ public class BugReportDialog extends JDialog implements ActionListener, Hyperlin
      * @param e the exception that caused the bug.
      */
     public BugReportDialog(Throwable e) {
-        super((JFrame) null, DIALOG_TITLE, true);
+        // Unowned rather than owned by Swing's hidden shared frame: only an
+        // unowned dialog gets a taskbar button, without which the dialog is
+        // lost once it is behind another window, and the process waits in it
+        super((Window) null, DIALOG_TITLE, ModalityType.APPLICATION_MODAL);
         setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
 
         // Create the content panel: the message on top, the stack trace in the
@@ -99,6 +102,7 @@ public class BugReportDialog extends JDialog implements ActionListener, Hyperlin
         // Add the dialogContent to the dialog.
         add(dialogContent);
         pack();
+        setLocationRelativeTo(null);
         setVisible(true);
     }
 
