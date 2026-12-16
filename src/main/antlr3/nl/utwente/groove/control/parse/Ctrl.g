@@ -421,10 +421,10 @@ in_arg
     op1 in_arg -> ^(ARG_OP op1 in_arg)
   | //@S in_arg1 binary in_arg2
     //@H Binary operator expression as input argument
-    //@B Applies binary operator %2s to %1s and %3s and passes the result into the call
-    //@P first argument for %2s
+    //@B Applies binary operator %2$s to %1$s and %3$s and passes the result into the call
+    //@P first argument for %2$s
     //@P binary operator symbol
-    //@P second argument for %2s
+    //@P second argument for %2$s
     in_atom ( op2 in_arg -> ^(ARG_OP op2 in_atom in_arg)
             | -> in_atom
             )
