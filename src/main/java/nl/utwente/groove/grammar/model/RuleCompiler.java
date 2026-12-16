@@ -133,13 +133,34 @@ class RuleCompiler {
                     this.modelMap.putEdge(edgeEntry.getKey(), image);
                 }
             }
+            // the type map is keyed on the elements of the source graph, which the
+            // views look up; those of the normalised graph are never equal to them
             var typeMap = this.typeMap = new TypeModelMap(getTypeGraph().getFactory());
-            for (Map.Entry<AspectNode,RuleNode> nodeEntry : this.modelMap.nodeMap().entrySet()) {
-                typeMap.putNode(nodeEntry.getKey(), nodeEntry.getValue().getType());
+            var toNormal = getNormalSource() instanceof NormalAspectGraph ng
+                ? ng.originToNormalMap()
+                : null;
+            for (AspectNode node : getSource().nodeSet()) {
+                var normal = toNormal == null
+                    ? node
+                    : toNormal.getNode(node);
+                var image = normal == null
+                    ? null
+                    : this.modelMap.getNode(normal);
+                if (image != null) {
+                    typeMap.putNode(node, image.getType());
+                }
             }
-            for (Map.Entry<AspectEdge,RuleEdge> edgeEntry : this.modelMap.edgeMap().entrySet()) {
-                var edgeType = (@NonNull TypeEdge) edgeEntry.getValue().getType();
-                typeMap.putEdge(edgeEntry.getKey(), edgeType);
+            for (AspectEdge edge : getSource().edgeSet()) {
+                var normal = toNormal == null
+                    ? edge
+                    : toNormal.getEdge(edge);
+                var image = normal == null
+                    ? null
+                    : this.modelMap.getEdge(normal);
+                if (image != null) {
+                    var edgeType = (@NonNull TypeEdge) image.getType();
+                    typeMap.putEdge(edge, edgeType);
+                }
             }
             new UserTypeChecker(this).check(patternMap);
             var result = computeRule(patternMap);
