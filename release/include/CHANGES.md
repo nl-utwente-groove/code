@@ -18,7 +18,8 @@ Release 8.0.1, unreleased
   one value
 - In a rule or a control program the elements of a sequence in square brackets can
   be expressions, as in `[x, y + 1]`; such a bracket expression is the sequence of
-  the values of its elements. A host graph holds constants only
+  the values of its elements. In a host graph the elements cannot refer to fields
+  (see gh #950 below)
 - The empty sequence `[]` and a bracket expression over fields of unknown sort have
   no sort of their own. Where the context does not settle the sort, a prefix does:
   `intseq:[]`. That is needed for `[]` as the value of an attribute in a host
@@ -90,8 +91,21 @@ Release 8.0.1, unreleased
   `bool:a.x == a.y`, is typed by the sorts that the type graph gives the fields;
   it used to be rejected as ambiguous, as it still is in a grammar without type
   graph
-- A call expression in a host graph, such as `let:x = 1 + 1`, is reported as an
-  error of the graph; it used to fail with an internal error
+- Resolved gh #950: the value of an attribute in a host graph can be a call
+  expression over constants, such as `let:x = 1 + 1` or `let:p = create(3)` for a
+  user operation `create`; it used to fail with an internal error. The expression
+  is evaluated when the graph is loaded, under the algebra family of the grammar,
+  and the graph then has the outcome as the value; an outcome that is an error
+  value is an error of the graph. Under the term family the expression is the
+  value. Not allowed are fields, enumerators (`range`, `elems`), set operators
+  (`sum`, ...) and user operations that are declared indeterminate
+- A value node of a host graph can have an identifier (`id:v` next to `int:5`),
+  by which the expressions of the graph refer to its value, as in
+  `let:x = v + 1`; the label of a value node can be such an expression as well,
+  as in `int:w * 2`. The identifier has to be unique in the graph, and to stand
+  for the same value in all enabled start graphs. A value node that no edge
+  points to is not part of the graph, as before, so one that only serves
+  expressions is a definition (gh #950)
 - Syntax help: the Ops tab of the label editor names the sort of the values that
   `range` and the collective operators (`sum`, `bigmax`, ...) work on, rather than
   a Java type
@@ -117,6 +131,30 @@ Release 8.0.1, unreleased
 - Resolved gh #960: an expression argument over a parameter of a control function
   or recipe is evaluated correctly when the call is entered; it formerly failed
   with an exception, or used the value of another variable
+- Resolved gh #951: a user operation that has a receiving object, which is a
+  non-static `@UserOperation` method of a `@UserType` record or a method of a
+  `@UserInterface`, can be called in method form: `s.push(1)` next to
+  `push(s, 1)`, and in a chain `s.push(1).push(2)`. A field of a user type is
+  written without parentheses, as an attribute of a node is: `p.name`, and for an
+  attribute `p` of node `n` holding the user value, `n.p.name`; `p.name()` and
+  `name(p)` mean the same. An operation without arguments keeps its parentheses,
+  `s.pop()`. Both forms can be used in rules, host graphs and the arguments of a
+  control program. The call form is not deprecated, and a label is saved as it
+  was typed; where the tool itself writes a call, as in the label of a
+  transition or an error message, it uses the method form
+- An abstract operation of a `@UserInterface` without parameters can be declared a
+  field: `@UserOperation(field = true)`, a promise that every user type implementing
+  the interface has the value as a component, which is why it is written `v.name`
+  for any value of the interface. A user type that implements it by a method is an
+  error, and so is the flag on anything but such an operation. Without the
+  declaration the operation is written `v.name()` (gh #951)
+- The method form is only for user operations with a receiving object: a built-in
+  operator (`xs.size()`), a static user operation or a constructor called on a
+  value is an error. The name of a loaded user class cannot be a receiver, so that
+  it stays free for a later qualification of operation names (gh #940); a field of
+  a rule node that has such a name is written `self.Name`
+- Syntax help: the Ops tab shows an operation with a receiving object in method
+  form, and lists the fields of the loaded user types
 
 Release 8.0.0, 24 November 2026
 -------------------------------

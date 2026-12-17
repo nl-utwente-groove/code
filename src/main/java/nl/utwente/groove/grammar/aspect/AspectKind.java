@@ -36,10 +36,10 @@ import nl.utwente.groove.grammar.aspect.AspectParser.Status;
 import nl.utwente.groove.graph.GraphRole;
 import nl.utwente.groove.util.Factory;
 import nl.utwente.groove.util.Keywords;
-import nl.utwente.groove.util.Pair;
 import nl.utwente.groove.util.Strings;
 import nl.utwente.groove.util.parse.FormatException;
 import nl.utwente.groove.util.parse.IdValidator;
+import nl.utwente.groove.util.parse.ParseResult;
 
 /**
  * Distinguishes the aspects that can be found in a plain graph representation
@@ -250,7 +250,7 @@ public enum AspectKind {
      * @throws FormatException if the string does not have content of the
      * correct kind
      */
-    Pair<Aspect,String> parseAspect(String input, GraphRole role,
+    ParseResult<Aspect> parseAspect(String input, GraphRole role,
                                     AspectParser.Status status) throws FormatException {
         assert input.startsWith(getName()) && input.indexOf(SEPARATOR) >= 0;
         int pos = getName().length();
@@ -267,7 +267,7 @@ public enum AspectKind {
         }
         // give the text to the content kind to parse
         var result = getContentKind().parse(input, pos, role, status);
-        return new Pair<>(new Aspect(this, result.one(), userType), result.two());
+        return new ParseResult<>(new Aspect(this, result.content(), userType), result.rest());
     }
 
     /**
@@ -609,13 +609,15 @@ public enum AspectKind {
                     b.add("Declares %2$s to be attribute field of sort %1$s");
                     p.and(sortPar).and("attribute field name");
                 } else if (role == GraphRole.HOST) {
-                    s = "sort.COLON.constant";
-                    h = "Constant value node";
-                    b.add("Represents value %2$s of sort %1$s");
+                    s = "sort.COLON.expr";
+                    h = "Value node";
+                    b.add("Represents the value of %2$s, which is of sort %1$s");
                     p
                         .and(sortPar)
-                        .and("literal value of sort %1$s; for a sequence sort,<br>"
-                            + "the literals of its elements in square brackets, separated by commas");
+                        .and("literal value of sort %1$s (for a sequence sort,<br>"
+                            + "the literals of its elements in square brackets, separated by commas),"
+                            + "<br>or an expression over literal values and the identifiers "
+                            + "of other value nodes");
                 } else {
                     s = "sort.COLON.[expr]";
                     h = "Variable or value node";
@@ -852,8 +854,10 @@ public enum AspectKind {
                 p.add("the declared name for this node; must be unique within the graph");
             } else {
                 b
-                    .add("Nodes with the same identifier will be merged, both within a single graph"
-                        + " and across multiple enabled start graphs; their types must coincide.");
+                    .and("Nodes with the same identifier will be merged, both within a single graph"
+                        + " and across multiple enabled start graphs; their types must coincide.")
+                    .and("The identifier of a value node stands for its value in the expressions"
+                        + " of the graph; it must be unique within the graph.");
                 p.add("the declared name for this node");
             }
             break;
@@ -912,10 +916,15 @@ public enum AspectKind {
                     .and("The previous value of %1$s is lost");
                 p.and("field name").and(exprPar);
             } else if (role == GraphRole.HOST) {
-                s = "%s.COLON.field.EQUALS.constant";
+                s = "%s.COLON.field.EQUALS.expr";
                 h = "Initialisation";
                 b.and("Sets the attribute field %1$s to the initial value %2$s");
-                p.and("field name").and("literal value of a primitive sort<br>(" + sortPar + ")");
+                p
+                    .and("field name")
+                    .and("literal value of a primitive sort<br>(" + sortPar + "), or an expression "
+                        + "over literal values<br>and the identifiers of value nodes, which is "
+                        + "evaluated when the graph is loaded<br>(no fields, enumerators, "
+                        + "set operators or indeterminate operators)");
             }
             break;
 
@@ -1303,13 +1312,7 @@ public enum AspectKind {
         /** Other attribute-related aspects. */
         ATTR(ROLE),
         /** Identifier declaration. */
-        ID(ROLE, NESTING, SORT) {
-            @Override
-            boolean conflictsForNode(Category other, GraphRole forRole) {
-                // ID and SORT don't go together in host graphs
-                return other == SORT && forRole == GraphRole.HOST;
-            }
-        },
+        ID(ROLE, NESTING, SORT),
         /** Parameter aspect. */
         PARAM(ROLE, SORT, ID),
         /** Label mode. */

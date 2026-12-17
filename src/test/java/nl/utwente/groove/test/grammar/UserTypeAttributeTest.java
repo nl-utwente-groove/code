@@ -129,6 +129,12 @@ public class UserTypeAttributeTest {
         assertHostErrors(List
             .of("Value UserTypeCounter(\"z\",1) of 'c' should have type UserContainer"),
                          edge("a", "let:c = UserTypeCounter(\"z\",1)", "a"));
+        // the outcome of a call is checked like a written value (gh #950)
+        assertHostErrors(List.of(), edge("a", "let:s = push(UserTypeStack(\"x\"),1)", "a"),
+                         edge("a", "let:c = push(UserTypeQueue(\"y\"),1)", "a"));
+        assertHostErrors(List
+            .of("Value UserTypeQueue(\"y\",1) of 's' should have type UserTypeStack"),
+                         edge("a", "let:s = push(UserTypeQueue(\"y\"),1)", "a"));
     }
 
     /** A value that a rule reads from a declared attribute is of the declared type. */

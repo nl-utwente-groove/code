@@ -79,7 +79,7 @@ public class AspectLabel extends ALabel {
 
     @Override
     public EdgeRole getRole() {
-        return EdgeRole.parseLabel(getInnerText()).one();
+        return EdgeRole.parseLabel(getInnerText()).content();
     }
 
     @Override
@@ -87,10 +87,10 @@ public class AspectLabel extends ALabel {
         int result = getRole().compareTo(obj.getRole());
         if (result == 0 && obj instanceof AspectLabel label) {
             // Labels starting with letters precede all other labels
-            String myText = EdgeRole.parseLabel(getInnerText()).two();
+            String myText = EdgeRole.parseLabel(getInnerText()).rest();
             boolean myTextIsAlpha
                 = myText.length() > 0 && Character.isJavaIdentifierStart(myText.charAt(0));
-            String hisText = EdgeRole.parseLabel(label.getInnerText()).two();
+            String hisText = EdgeRole.parseLabel(label.getInnerText()).rest();
             boolean hisTextIsAlpha
                 = hisText.length() > 0 && Character.isJavaIdentifierStart(hisText.charAt(0));
             if (myTextIsAlpha != hisTextIsAlpha) {

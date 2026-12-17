@@ -31,7 +31,7 @@ import nl.utwente.groove.annotation.ToolTipBody;
 import nl.utwente.groove.annotation.ToolTipHeader;
 import nl.utwente.groove.annotation.ToolTipPars;
 import nl.utwente.groove.util.Factory;
-import nl.utwente.groove.util.Pair;
+import nl.utwente.groove.util.parse.ParseResult;
 
 /**
  * Role of an edge within a graph: node type, flag or binary.
@@ -108,9 +108,9 @@ public enum EdgeRole {
     /**
      * Parses a label into the pair consisting of its edge role and the
      * actual label text. The original label text can be obtained as
-     * {@code result.one().getPrefix()+result.two()}.
+     * {@code result.content().getPrefix()+result.rest()}.
      */
-    public static Pair<EdgeRole,String> parseLabel(String text) {
+    public static ParseResult<EdgeRole> parseLabel(String text) {
         EdgeRole resultRole = BINARY;
         for (EdgeRole role : EnumSet.of(NODE_TYPE, FLAG)) {
             if (text.startsWith(role.getPrefix())) {
@@ -118,7 +118,7 @@ public enum EdgeRole {
                 break;
             }
         }
-        return new Pair<>(resultRole, text.substring(resultRole.getPrefix().length()));
+        return new ParseResult<>(resultRole, text.substring(resultRole.getPrefix().length()));
     }
 
     /**

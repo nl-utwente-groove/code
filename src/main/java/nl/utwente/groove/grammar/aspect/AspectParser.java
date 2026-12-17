@@ -24,8 +24,8 @@ import nl.utwente.groove.algebra.Sort;
 import nl.utwente.groove.algebra.UserSignature;
 import nl.utwente.groove.graph.EdgeRole;
 import nl.utwente.groove.graph.GraphRole;
-import nl.utwente.groove.util.Pair;
 import nl.utwente.groove.util.parse.FormatException;
+import nl.utwente.groove.util.parse.ParseResult;
 
 /**
  * Class that is responsible for recognising aspects from edge labels.
@@ -93,11 +93,11 @@ public class AspectParser {
                         "Can't parse prefix '%s' (precede with ':' to use literal text)",
                         rest.substring(0, nextSeparator));
                 }
-                Pair<Aspect,String> parseResult
+                ParseResult<Aspect> parseResult
                     = kind.parseAspect(rest, result.getGraphRole(), status);
-                Aspect aspect = parseResult.one();
+                Aspect aspect = parseResult.content();
                 result.addAspect(aspect);
-                rest = parseResult.two();
+                rest = parseResult.rest();
                 status = kind.newStatus(status);
             } catch (FormatException exc) {
                 result.addError("%s in '%s'", exc.getMessage(), text);

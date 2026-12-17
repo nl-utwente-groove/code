@@ -65,7 +65,6 @@ import nl.utwente.groove.graph.plain.PlainNode;
 import nl.utwente.groove.util.DebugFlag;
 import nl.utwente.groove.util.Factory;
 import nl.utwente.groove.util.Keywords;
-import nl.utwente.groove.util.Pair;
 import nl.utwente.groove.util.QualName;
 import nl.utwente.groove.util.parse.FormatError;
 import nl.utwente.groove.util.parse.FormatErrorSet;
@@ -413,11 +412,15 @@ public class AspectGraph extends NodeSetEdgeSetGraph<@NonNull AspectNode,@NonNul
      * edge containment and display machinery.
      */
     private void mergeRemarkEdges() {
-        Map<Pair<AspectNode,AspectNode>,List<AspectEdge>> remarks = new LinkedHashMap<>();
+        /* Source and target node of a remark edge. */
+        record Ends(AspectNode source, AspectNode target) {
+            // no members beyond the components
+        }
+        Map<Ends,List<AspectEdge>> remarks = new LinkedHashMap<>();
         for (AspectEdge edge : edgeSet()) {
             if (edge.label().has(REMARK)) {
                 remarks
-                    .computeIfAbsent(Pair.newPair(edge.source(), edge.target()),
+                    .computeIfAbsent(new Ends(edge.source(), edge.target()),
                                      k -> new ArrayList<>())
                     .add(edge);
             }
@@ -589,14 +592,16 @@ public class AspectGraph extends NodeSetEdgeSetGraph<@NonNull AspectNode,@NonNul
      * The first node with a given ID (in insertion order) acts as the
      * representative for that ID. In host graphs, multiple nodes may share
      * an ID; they are merged when the graph is turned into a host graph
-     * (see gh #780). In all other roles, duplicate IDs are errors.
+     * (see gh #780). In all other roles, duplicate IDs are errors, as they are
+     * in a host graph for a value node: its ID stands for its value in the
+     * expressions of the graph (gh #950), which has to be a single one.
      */
     private Map<String,AspectNode> createNodeIdMap() {
         this.sortMap.reset();
         Map<String,AspectNode> result = new HashMap<>();
         nodeSet().stream().filter(AspectNode::hasId).forEach(n -> {
             var old = result.putIfAbsent(n.getId(), n);
-            if (old != null && getRole() != GraphRole.HOST) {
+            if (old != null && (getRole() != GraphRole.HOST || n.hasSort() || old.hasSort())) {
                 addError("Duplicate node ID '%s'", n.getId(), n, old);
             }
         });
@@ -623,6 +628,14 @@ public class AspectGraph extends NodeSetEdgeSetGraph<@NonNull AspectNode,@NonNul
             .stream()
             .filter(e -> e.getValue().hasSort())
             .forEach(e -> result.add(e.getKey(), (@NonNull Sort) e.getValue().getSort()));
+        // add the nodes that have fields, so that other names are known not to be such nodes
+        result
+            .addNodeIds(getNodeIdMap()
+                .entrySet()
+                .stream()
+                .filter(e -> !e.getValue().hasSort())
+                .map(Map.Entry::getKey)
+                .toList());
         // add declared user types
         getNodeIdMap().entrySet().forEach(e -> {
             var userType = e.getValue().getUserType();
@@ -817,8 +830,15 @@ public class AspectGraph extends NodeSetEdgeSetGraph<@NonNull AspectNode,@NonNul
                 AspectNode fresh = null;
                 if (node.hasId()) {
                     String id = node.getId();
-                    if (sharedNodes.containsKey(id)) {
-                        nodeMap.put(node, sharedNodes.get(id));
+                    var shared = sharedNodes.get(id);
+                    if (shared != null) {
+                        nodeMap.put(node, shared);
+                        // the ID of a value node stands for its value (gh #950)
+                        if (!Objects.equals(node.get(Category.SORT), shared.get(Category.SORT))) {
+                            newErrors
+                                .add("Node ID '%s' stands for another value in start graph '%s'",
+                                     id, graph.getName(), node);
+                        }
                     } else {
                         fresh = node.clone(result, nodeNr++);
                         sharedNodes.put(id, fresh);

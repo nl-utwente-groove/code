@@ -953,3 +953,104 @@ code, nothing built.
   The check does not depend on the family, and under those families there are no
   records whose class could be wrong; not thought through further.
 
+
+## 11. Later: a test on the user type of a value
+
+An option, not planned. Arend, 2026-12-14, in the discussion of fields under gh #951.
+
+**Where it comes from.** A field is written `v.x` only where that is certain without
+looking at what is loaded: `x` is a component of the one user type that has an `x`, or
+an operation of a user interface that is declared a field, which is a contract
+(`@UserOperation(field = true)`: every implementing user type stores the value). An
+operation of a user interface without the contract is written `v.x()`, also on a
+value that is known to be of a user type that stores it. With the overloading of
+section 8.2 (kind A) the same would hold for an `x` that unrelated user types share:
+a receiver that is not typed narrowly enough gets `v.x()` only. Arend accepts that,
+provided a rule can then say what the type of the value is, at run time.
+
+**The thought.** A way to write, in a rule, that a value is of a given user type,
+with the meaning that the rule does not match if the value is of another. Candidates
+he named: `(MyUserType) x`, in the manner of a cast, or `user<MyUserType>:x`, closer
+to what there is.
+
+**Tracked as gh #966**, with the assessment below. Nothing is built or decided.
+
+**Second round, same day.** My first remarks held that the prefix `user=Name:` has
+another meaning already, and that "the rule does not match" cannot come from an
+operator. Arend: a type prefix also occurs *inside* an expression, where it settles
+the sort when the rule is compiled, and the step from there to a test at run time
+is small; and since a test that silently fails is the weak side of that, it may be
+better as a cast that yields the error value. Where that leaves it:
+
+- On syntax he is right, and my remark on the position falls away. `user=Name:` is
+  only read as the leading aspect of a node (`AspectKind.parseAspect`), where it is a
+  declaration with its obligation (section 4.3, and "it stays strict" in section 9,
+  slice 2). Inside an expression only the plain sort prefix exists, so
+  `user=MyUserType:x` is free there. (`user<Name>` is the form of control programs;
+  the cast form `(MyUserType) x` has a precedent in `(int) x`.)
+- On meaning the cast is the better of the two, and it is what makes the step small:
+  - operations are total and yield an error value; a cast that yields `NaU` is one
+    more, and matching gets no new construct;
+  - it can be written in user code today: an operation with parameter and result type
+    `Stack` that returns its argument is accepted for an argument that may be a stack,
+    yields the error value for another (`checkReceiver`, the reflective invocation)
+    and has an outcome known to be a stack. The cast is the generic form of that;
+  - it is the first place where the checker takes a type on trust because the run
+    time enforces it, which is what a strict system needs as its way out, and keeps
+    it sound.
+- What the cast does not do is keep a rule from matching, which was the wish it
+  started from. A rule that only writes what it computes from the cast value matches
+  for every value and writes error values; one in which a `test:` depends on the cast
+  value does not match for another type, an error value not being `true`, but that
+  is a side effect. Arend, same day: granted, the cast cannot both block and yield an
+  error value, so a predicate in the manner of `instanceof` is needed next to it for
+  the blocking, its syntax to be decided. It takes the name of a user type as an
+  operand, which no operator does so far; gh #951 keeps such names from being read as
+  a receiver, which leaves room. To be decided with it: what it yields for `NaU`, and
+  whether a `test:` on it narrows what is known (the plainest guard of section 10,
+  with the care for levels described there) or a rule writes the test for the
+  blocking and the cast for the knowledge. The issue has both parts.
+- With the cast, the narrowing sits in the outcome, as for any operation, so the
+  analysis of guarded uses of section 10 is not needed for it.
+- Under overloading (section 8.2, kind A) the implementation is selected by dispatch
+  anyway; the prefix is not needed to select, only to make the type known.
+
+**Third round, same day: Arend's preferences on the predicate.**
+
+- *Strict, so `NaB` for `NaU`*, if strictness has been kept so far. It has: every
+  operation, built-in or user, is applied through `Operation.apply`, which yields
+  the error value of the result sort for any argument that is an error value, before
+  the operation is invoked; matching (`OperatorNodeSearchItem`, by `applyStrict`) and
+  the evaluation of expressions (`AlgebraFamily`) both go through it, and no operator
+  can look at an error value. Not checked: an error value as an element of a
+  collection argument. Consequence, and a correction of what I first wrote in the
+  issue (that `false` and `NaB` do not differ under `test:`): they differ under a
+  negated test. With `NaB` neither the rule for stacks nor the rule for what is not a
+  stack matches an error value, which is right, an error value being of no type.
+- *A test should narrow what is known*, though that may be fragile, since it makes
+  what is known of a value depend on an edge elsewhere. My view: the dependency is of
+  the kind a declaration has (take it away and the uses stop typing), and most of what
+  makes section 10 delicate does not arise if the narrowing is kept to this one case:
+  - only the type predicate itself under `test:`, on a node of the rule, not an
+    arbitrary guarded operation; it is recognised by its form, and the message for a
+    value that is not known can name it as the remedy next to a declaration;
+  - one direction, from the test to the node, so no fixed point;
+  - on the level of the test and further in, never further out (as in section 10);
+  - only positively. "Not a stack" would narrow to the other user types that are
+    loaded, which is the accident of loading that the field contract was made to
+    avoid; a negated test, or one under a disjunction, tells nothing.
+- If a test narrows, the cast has little left to do: narrowing without blocking,
+  which a rule seldom wants and a one-line user operation gives. The predicate would
+  then be the part to build first.
+
+**Open.**
+
+- What the prefix binds to. A sort prefix covers the whole chain that follows it
+  (gh #951), so `user=Stack:x.items` casts `x.items`; narrowing the receiver, which
+  is the use that fields ask for, would be `(user=Stack:x).items`.
+- Control programs: the grammar of arguments has its own list of sort prefixes.
+- Sequences: `userseq=Stack:xs` as a test of every element, yielding `NaUS`.
+- The point and term algebra families, in which a user value has no class, as in
+  section 10.
+- It widens only: nothing that loads now stops loading. It needs syntax, and with
+  that a grammar version.

@@ -28,7 +28,6 @@ import nl.utwente.groove.control.Call;
 import nl.utwente.groove.control.NestedCall;
 import nl.utwente.groove.util.Factory;
 import nl.utwente.groove.util.NoNonNull;
-import nl.utwente.groove.util.Pair;
 
 /**
  * Symbolic derivation of a term.
@@ -37,13 +36,14 @@ import nl.utwente.groove.util.Pair;
  * @version $Revision$
  */
 @NonNullByDefault
-public class Derivation extends Pair<Call,Term> implements Attempt.Stage<Term,Derivation> {
+public final class Derivation implements Attempt.Stage<Term,Derivation> {
     /**
      * Constructs a derivation out of an (outer) call and a target term,
      * with an optional nested (inner) derivation.
      */
     public Derivation(Call outer, int depth, Term target, @Nullable Derivation nested) {
-        super(outer, target);
+        this.outerCall = outer;
+        this.target = target;
         this.transience = depth;
         this.nested = NoNonNull.ofNullable(nested);
     }
@@ -67,16 +67,20 @@ public class Derivation extends Pair<Call,Term> implements Attempt.Stage<Term,De
      * (identical to #getRuleCall())
      */
     public Call getOuterCall() {
-        return one();
+        return this.outerCall;
     }
+
+    private final Call outerCall;
 
     /**
      * Returns the target term of this derivation.
      */
     @Override
     public Term onFinish() {
-        return two();
+        return this.target;
     }
+
+    private final Term target;
 
     @Override
     public int getTransience() {
@@ -103,11 +107,11 @@ public class Derivation extends Pair<Call,Term> implements Attempt.Stage<Term,De
     /** Computes the value for {@link #call}. */
     private NestedCall computeCall() {
         var calls = new ArrayList<Call>();
-        calls.add(one());
+        calls.add(getOuterCall());
         var derivation = this;
         while (derivation.getNested().isPresent()) {
             derivation = derivation.getNested().get();
-            calls.add(derivation.one());
+            calls.add(derivation.getOuterCall());
         }
         return new NestedCall(calls);
     }
@@ -132,38 +136,43 @@ public class Derivation extends Pair<Call,Term> implements Attempt.Stage<Term,De
     public String toString() {
         StringBuilder result = new StringBuilder();
         getNested().ifPresent(d -> result.append(d.toString() + "::"));
-        result.append(super.toString());
+        result.append(String.format("<%s,%s>", getOuterCall(), onFinish()));
         return result.toString();
     }
 
+    /**
+     * Tests for equality of the outer call, the target term and the nested derivation.
+     * The transience is left out of the comparison.
+     */
     @Override
     public boolean equals(@Nullable Object obj) {
-        if (!super.equals(obj)) {
-            return false;
+        if (this == obj) {
+            return true;
         }
-        if (!(obj instanceof Derivation other)) {
-            return false;
-        }
-        if (!getNested().equals(other.getNested())) {
-            return false;
-        }
-        return true;
+        return obj instanceof Derivation other && this.outerCall.equals(other.outerCall)
+            && this.target.equals(other.target) && getNested().equals(other.getNested());
     }
 
     @Override
     public int hashCode() {
-        if (this.hashCode == 0) {
-            this.hashCode = computeHashCode();
+        int result = this.hashCode;
+        if (result == 0) {
+            result = computeHashCode();
+            if (result == 0) {
+                result = 1;
+            }
+            this.hashCode = result;
         }
-        return this.hashCode;
+        return result;
     }
 
     private int computeHashCode() {
         int prime = 31;
-        int result = super.hashCode();
+        int result = this.outerCall.hashCode() ^ (this.target.hashCode() << 1);
         result = prime * result + getNested().hashCode();
         return result;
     }
 
+    /** The lazily computed hash code; 0 means "not yet computed". */
     private int hashCode;
 }

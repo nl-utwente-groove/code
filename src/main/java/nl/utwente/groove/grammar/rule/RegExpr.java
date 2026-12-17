@@ -47,13 +47,14 @@ import nl.utwente.groove.grammar.type.TypeGuard;
 import nl.utwente.groove.grammar.type.TypeLabel;
 import nl.utwente.groove.graph.EdgeRole;
 import nl.utwente.groove.graph.Label;
+import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.Exceptions;
-import nl.utwente.groove.util.Pair;
 import nl.utwente.groove.util.Strings;
 import nl.utwente.groove.util.line.Line;
 import nl.utwente.groove.util.line.Line.Style;
 import nl.utwente.groove.util.parse.FormatException;
 import nl.utwente.groove.util.parse.IdValidator;
+import nl.utwente.groove.util.parse.ParseResult;
 import nl.utwente.groove.util.parse.StringHandler;
 import nl.utwente.groove.util.parse.StringHandler.OpPosition;
 
@@ -526,7 +527,7 @@ abstract sealed public class RegExpr { // implements VarSetSupport {
         } else if (text.charAt(0) == DOUBLE_QUOTE || text.charAt(0) == LANGLE_CHAR) {
             // quoted/bracketed atoms
             var parseResult = StringHandler.parseExpr(text);
-            if (parseResult.one().length() != 1) {
+            if (parseResult.expr().length() != 1) {
                 String error;
                 if (text.charAt(0) == DOUBLE_QUOTE) {
                     error = String.format("Atom '%s' has unbalanced quotes", text);
@@ -1634,23 +1635,23 @@ abstract sealed public class RegExpr { // implements VarSetSupport {
             }
             String prefix = expr.substring(0, index);
             // derive the type of labels the wildcard should match
-            Pair<EdgeRole,String> parsedPrefix = EdgeRole.parseLabel(prefix);
-            if (parsedPrefix.two().length() > 0) {
+            ParseResult<EdgeRole> parsedPrefix = EdgeRole.parseLabel(prefix);
+            if (parsedPrefix.rest().length() > 0) {
                 throw error;
             }
-            EdgeRole kind = parsedPrefix.one();
+            EdgeRole kind = parsedPrefix.content();
             // parse the identifier and constraint expression
             String identifier = null;
             String parameter = null;
             if (!text.isEmpty()) {
                 // decompose text into identifier and label list
-                Pair<String,List<String>> operand = StringHandler.parseExpr(text);
-                int subStringCount = operand.two().size();
-                identifier = operand.one();
+                StringHandler.Stripped operand = StringHandler.parseExpr(text);
+                int subStringCount = operand.replacements().size();
+                identifier = operand.expr();
                 if (subStringCount > 1) {
                     throw error;
                 } else if (subStringCount == 1) {
-                    parameter = operand.two().iterator().next();
+                    parameter = operand.replacements().iterator().next();
                     if (identifier.indexOf(StringHandler.PLACEHOLDER) != identifier.length() - 1) {
                         throw error;
                     }
@@ -1667,8 +1668,8 @@ abstract sealed public class RegExpr { // implements VarSetSupport {
                 : new LabelVar(identifier, kind);
             TypeGuard guard = new TypeGuard(var);
             if (parameter != null) {
-                Pair<List<String>,Boolean> constraint = getConstraint(parameter);
-                guard.setLabels(constraint.one(), constraint.two());
+                Constraint constraint = getConstraint(parameter);
+                guard.setLabels(constraint.labels(), constraint.negated());
             }
             return newInstance(guard);
         }
@@ -1679,7 +1680,7 @@ abstract sealed public class RegExpr { // implements VarSetSupport {
          * @throws FormatException if <code>parameter</code> is not correctly
          *         formed as a constraint.
          */
-        private Pair<List<String>,Boolean> getConstraint(String parameter) throws FormatException {
+        private Constraint getConstraint(String parameter) throws FormatException {
             String constraintList
                 = StringHandler.toTrimmed(parameter, TypeGuard.OPEN, TypeGuard.CLOSE);
             boolean negated = constraintList.indexOf(TypeGuard.NEGATOR) == 0;
@@ -1713,7 +1714,18 @@ abstract sealed public class RegExpr { // implements VarSetSupport {
                         part, parameter);
                 }
             }
-            return Pair.newPair(constrainedLabels, negated);
+            return new Constraint(constrainedLabels, negated);
+        }
+
+        /**
+         * Label constraint of a wildcard.
+         * @param labels the labels in the constraint
+         * @param negated flag indicating that the constraint excludes the labels
+         * rather than allowing them
+         */
+        @AIGenerated("Claude Fable 5.2, 2026-12")
+        private record Constraint(List<String> labels, boolean negated) {
+            // no members beyond the components
         }
 
         /** Returns a {@link Wildcard} with a given identifier. */
@@ -1818,9 +1830,9 @@ abstract sealed public class RegExpr { // implements VarSetSupport {
                 return null;
             }
             // separate the expression into operator and text
-            Pair<EdgeRole,String> parsedExpr = EdgeRole.parseLabel(expr.substring(0, index));
+            ParseResult<EdgeRole> parsedExpr = EdgeRole.parseLabel(expr.substring(0, index));
             String text = expr.substring(index + 1);
-            if (parsedExpr.one() != NODE_TYPE || parsedExpr.two().length() != 0) {
+            if (parsedExpr.content() != NODE_TYPE || parsedExpr.rest().length() != 0) {
                 throw new FormatException("Sharp operator '%s' must be preceded by '%s'",
                     getOperator(), NODE_TYPE.getPrefix());
             }
@@ -2005,9 +2017,10 @@ abstract sealed public class RegExpr { // implements VarSetSupport {
                 result = newInstance(expr);
             } else {
                 // the only hope is that the expression is quoted or bracketed
-                Pair<String,List<String>> parseResult = StringHandler.parseExpr(expr);
-                if (parseResult.one().length() == 1 && parseResult.one().charAt(0) == PLACEHOLDER) {
-                    String parsedExpr = parseResult.two().get(0);
+                StringHandler.Stripped parseResult = StringHandler.parseExpr(expr);
+                if (parseResult.expr().length() == 1
+                    && parseResult.expr().charAt(0) == PLACEHOLDER) {
+                    String parsedExpr = parseResult.replacements().get(0);
                     result = switch (parsedExpr.charAt(0)) {
                     case LPAR_CHAR -> parse(parsedExpr.substring(1, expr.length() - 1));
                     case SINGLE_QUOTE -> newInstance(StringHandler

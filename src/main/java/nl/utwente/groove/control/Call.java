@@ -28,22 +28,25 @@ import nl.utwente.groove.algebra.syntax.Variable;
 import nl.utwente.groove.grammar.Callable;
 import nl.utwente.groove.grammar.Rule;
 import nl.utwente.groove.grammar.Signature;
-import nl.utwente.groove.util.Pair;
+import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.Strings;
 
 /**
  * Call of a callable unit.
+ * Two calls are equal if they have the same unit and arguments,
+ * irrespective of whether the arguments are explicit (see {@link #hasExplicitArgs()}).
  * @author Arend Rensink
  * @version $Revision$
  */
 @NonNullByDefault
-public class Call extends Pair<Callable,List<? extends CtrlArg>> implements Comparable<Call> {
+public final class Call implements Comparable<Call> {
     /**
      * Constructs a call of a given unit, with arguments.
      */
     private Call(Callable unit, List<? extends CtrlArg> args, boolean explicitArgs) {
-        super(unit, args);
         assert args != null;
+        this.unit = unit;
+        this.args = args;
         this.explicitArgs = explicitArgs;
     }
 
@@ -71,18 +74,22 @@ public class Call extends Pair<Callable,List<? extends CtrlArg>> implements Comp
 
     /** Returns the called unit. */
     public Callable getUnit() {
-        return one();
+        return this.unit;
     }
+
+    private final Callable unit;
 
     /** Returns the called unit, cast to a {@link Rule}. */
     public Rule getRule() {
-        return (Rule) one();
+        return (Rule) this.unit;
     }
 
     /** Returns the list of arguments. */
     public List<? extends CtrlArg> getArgs() {
-        return two();
+        return this.args;
     }
+
+    private final List<? extends CtrlArg> args;
 
     /** Indicates if this switch has any output variables. */
     public boolean hasOutVars() {
@@ -141,6 +148,44 @@ public class Call extends Pair<Callable,List<? extends CtrlArg>> implements Comp
         var newArgs = getArgs().stream().map(a -> a.bind(bindMap)).toList();
         return new Call(getUnit(), newArgs);
     }
+
+    /**
+     * Tests for equality of the unit and the arguments.
+     * Whether the arguments are explicit is deliberately left out of the comparison:
+     * a call without arguments equals one with explicit wildcard arguments.
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    @Override
+    public boolean equals(@Nullable Object obj) {
+        if (this == obj) {
+            return true;
+        }
+        return obj instanceof Call other && this.unit.equals(other.unit)
+            && this.args.equals(other.args);
+    }
+
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    @Override
+    public int hashCode() {
+        int result = this.hashCode;
+        if (result == 0) {
+            result = computeHashCode();
+            if (result == 0) {
+                result = 1;
+            }
+            this.hashCode = result;
+        }
+        return result;
+    }
+
+    /** Computes the hash code from the unit and the arguments. */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private int computeHashCode() {
+        return this.unit.hashCode() ^ (this.args.hashCode() << 1);
+    }
+
+    /** The lazily computed hash code; 0 means "not yet computed". */
+    private int hashCode;
 
     @Override
     public String toString() {

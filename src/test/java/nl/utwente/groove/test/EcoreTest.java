@@ -458,6 +458,32 @@ public class EcoreTest {
     }
 
     /**
+     * Tests that an attribute of a host graph whose value is a call expression is
+     * refused with an error naming it: the outcome is only known in the compiled
+     * graph (gh #950).
+     */
+    @Test
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public void testCallValue() throws Exception {
+        Set<Imported> imported = importFrom("shop.xmi", Ordering.NONE, true);
+        PlainGraph plain = single(imported, ResourceKind.HOST).toPlainGraph().clone();
+        var code = plain
+            .edgeSet()
+            .stream()
+            .filter(e -> e.label().text().equals("let:code=2"))
+            .findAny()
+            .orElseThrow();
+        plain.removeEdge(code);
+        plain.addEdge(code.source(), "let:code=1 + 1", code.target());
+        GraphsToEcore converter = new GraphsToEcore(mapping(settings(imported)));
+        converter.addTypeGraph(single(imported, ResourceKind.TYPE));
+        converter.toObjects(AspectGraph.newInstance(plain));
+        assertEquals(List
+            .of("Feature 'code' has the expression '1 + 1' as its value, which cannot be exported"),
+                     messages(converter.getErrors()));
+    }
+
+    /**
      * Tests that an attribute of sort {@code user} is refused with an error
      * naming it, since Ecore has no data type for it (gh #963).
      */

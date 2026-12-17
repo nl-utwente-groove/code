@@ -49,7 +49,7 @@ import nl.utwente.groove.control.template.Template;
 import nl.utwente.groove.grammar.Action;
 import nl.utwente.groove.grammar.CheckPolicy;
 import nl.utwente.groove.grammar.Rule;
-import nl.utwente.groove.util.Pair;
+import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.QualName;
 import nl.utwente.groove.util.ThreadPool;
 import nl.utwente.groove.util.collect.NestedIterator;
@@ -555,11 +555,11 @@ public class TemplateBuilder {
      * The distinction is made on the basis of the call stacks and nested locations
      * of the switch stacks in the attempt.
      */
-    private static class AttemptKey extends ArrayList<Pair<NestedCall,List<Location>>> {
+    private static class AttemptKey extends ArrayList<SwitchKey> {
         AttemptKey(SwitchAttempt attempt) {
             super(attempt.size());
             for (NestedSwitch sw : attempt) {
-                add(Pair.newPair(sw.getCall(), getNested(sw)));
+                add(new SwitchKey(sw.getCall(), getNested(sw)));
             }
         }
 
@@ -568,6 +568,16 @@ public class TemplateBuilder {
             sw.stream().map(Switch::onFinish).forEach(result::add);
             return result;
         }
+    }
+
+    /**
+     * Key for a switch stack in an {@link AttemptKey}.
+     * @param call the call stack of the switch stack
+     * @param nested the target locations of the switches in the stack
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private record SwitchKey(NestedCall call, List<Location> nested) {
+        // no members beyond the components
     }
 
     /** Local type for a cell of a partition of locations. */

@@ -28,7 +28,6 @@ import java.util.Set;
 
 import org.eclipse.jdt.annotation.Nullable;
 
-import nl.utwente.groove.util.Pair;
 import nl.utwente.groove.util.parse.FormatException;
 import nl.utwente.groove.util.parse.StringHandler;
 import picocli.CommandLine.ITypeConverter;
@@ -99,9 +98,9 @@ public class LTSLabels {
      * command-line tool.
      */
     public LTSLabels(String spec) throws FormatException {
-        Pair<String,List<String>> parsedFlags = FLAG_PARSER.parse(spec);
-        String flagPart = parsedFlags.one();
-        List<String> argPart = parsedFlags.two();
+        StringHandler.Stripped parsedFlags = FLAG_PARSER.parse(spec);
+        String flagPart = parsedFlags.expr();
+        List<String> argPart = parsedFlags.replacements();
         int charIx = 0;
         int argIx = 0;
         while (charIx < flagPart.length()) {

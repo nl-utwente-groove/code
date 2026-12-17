@@ -42,7 +42,6 @@ import org.antlr.works.grammar.syntax.GrammarSyntaxParser;
 import nl.utwente.groove.annotation.Help;
 import nl.utwente.groove.util.Exceptions;
 import nl.utwente.groove.util.FileType;
-import nl.utwente.groove.util.Pair;
 import nl.utwente.groove.util.QualName;
 import nl.utwente.groove.util.parse.FormatException;
 import nl.utwente.groove.util.parse.StringHandler;
@@ -150,7 +149,11 @@ public class CtrlDoc {
 
     /** Extracts all documentation information for a single nonterminal. */
     private void processRule(ElementRule rule, ATEToken comment) {
-        List<Pair<String,Help>> content = new ArrayList<>();
+        /* Help item, with the name of the rule to which it belongs. */
+        record HelpEntry(String ruleName, Help help) {
+            // no members beyond the components
+        }
+        List<HelpEntry> content = new ArrayList<>();
         Help currentHelp = null;
         List<ATEToken> tokens = rule.getTokens();
         for (int i = 0; i < tokens.size(); i++) {
@@ -166,9 +169,9 @@ public class CtrlDoc {
                     if (colonIx >= 0) {
                         String ruleName = syntax.substring(0, colonIx);
                         syntax = syntax.substring(colonIx + 1);
-                        content.add(Pair.newPair(ruleName, currentHelp));
+                        content.add(new HelpEntry(ruleName, currentHelp));
                     } else {
-                        content.add(Pair.newPair(rule.name, currentHelp));
+                        content.add(new HelpEntry(rule.name, currentHelp));
                     }
                     currentHelp.setSyntax(syntax);
                 }
@@ -188,16 +191,16 @@ public class CtrlDoc {
         }
         // put the rule in the rule maps and tool tip map
         List<Line> entries = new ArrayList<>();
-        for (Pair<String,Help> help : content) {
-            Line line = createLine(help.two());
-            if (help.one().equals(rule.name)) {
+        for (HelpEntry entry : content) {
+            Line line = createLine(entry.help());
+            if (entry.ruleName().equals(rule.name)) {
                 entries.add(line);
             } else {
-                List<Line> otherEntries = this.nameToEntriesMap.get(help.one());
+                List<Line> otherEntries = this.nameToEntriesMap.get(entry.ruleName());
                 if (otherEntries == null) {
                     throw Exceptions
                         .illegalState("Reference to non-existent rule '%s' in comment line '%s'",
-                                      help.one(), help.two().getItem());
+                                      entry.ruleName(), entry.help().getItem());
                 }
                 otherEntries.add(line);
             }

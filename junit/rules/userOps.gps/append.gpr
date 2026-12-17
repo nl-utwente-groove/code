@@ -11,7 +11,7 @@
         </node>
         <edge from="n" to="n">
             <attr name="label">
-                <string>new:let:q=append(p,v)</string>
+                <string>new:let:q=p.append(v)</string>
             </attr>
         </edge>
     </graph>

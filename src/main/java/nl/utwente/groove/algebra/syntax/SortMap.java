@@ -16,8 +16,11 @@
  */
 package nl.utwente.groove.algebra.syntax;
 
+import java.util.Collection;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
@@ -51,8 +54,48 @@ public class SortMap {
         for (Map.Entry<String,String> e : other.userTypeMap.entrySet()) {
             setUserType(e.getKey(), e.getValue());
         }
+        var otherNodeIds = other.nodeIds;
+        if (otherNodeIds != null) {
+            addNodeIds(otherNodeIds);
+        }
         return this;
     }
+
+    /**
+     * Adds identifiers of nodes that have fields to this sort map (gh #951).
+     * After this call, the identifiers that were added are the only such nodes
+     * (see {@link #hasNodeIds()}); the collection can be empty, for a context without nodes.
+     * @param nodeIds the identifiers of nodes that are no values
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public void addNodeIds(Collection<String> nodeIds) {
+        var myNodeIds = this.nodeIds;
+        if (myNodeIds == null) {
+            this.nodeIds = myNodeIds = new LinkedHashSet<>();
+        }
+        myNodeIds.addAll(nodeIds);
+    }
+
+    /**
+     * Indicates if this sort map knows the nodes that have fields (gh #951).
+     * If so, a name that is no such node (see {@link #isNodeId(String)}) and
+     * no variable is a field of the node on which the expression stands;
+     * if not, the first name of a qualified name is taken to be a node.
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public boolean hasNodeIds() {
+        return this.nodeIds != null;
+    }
+
+    /** Tests if a given name is known to be the identifier of a node that has fields. */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public boolean isNodeId(String name) {
+        var nodeIds = this.nodeIds;
+        return nodeIds != null && nodeIds.contains(name);
+    }
+
+    /** The identifiers of the nodes that have fields; {@code null} if those are not known. */
+    private @Nullable Set<String> nodeIds;
 
     /** Adds a variable plus sort to this sort map.
      * @throws IllegalArgumentException if variable already occurs with another sort. */
@@ -181,7 +224,7 @@ public class SortMap {
         for (var entry : this.sortMap.entrySet()) {
             result += entry.getKey().hashCode() ^ entry.getValue().ordinal();
         }
-        return result + this.userTypeMap.hashCode();
+        return result + this.userTypeMap.hashCode() + Objects.hashCode(this.nodeIds);
     }
 
     @Override
@@ -198,7 +241,7 @@ public class SortMap {
         if (!this.userTypeMap.equals(other.userTypeMap)) {
             return false;
         }
-        return true;
+        return Objects.equals(this.nodeIds, other.nodeIds);
     }
 
     @Override

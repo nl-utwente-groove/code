@@ -11,7 +11,7 @@
         </node>
         <edge from="n" to="n">
             <attr name="label">
-                <string>new:let:e=at(coeffs(p),i)</string>
+                <string>new:let:e=at(p.coeffs,i)</string>
             </attr>
         </edge>
     </graph>

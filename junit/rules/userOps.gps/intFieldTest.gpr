@@ -11,7 +11,7 @@
         </node>
         <edge from="n0" to="n0">
             <attr name="label">
-                <string>test:intField(self.x)==-10</string>
+                <string>test:self.x.intField==-10</string>
             </attr>
         </edge>
     </graph>

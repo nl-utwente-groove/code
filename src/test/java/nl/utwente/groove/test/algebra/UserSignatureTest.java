@@ -171,10 +171,6 @@ public class UserSignatureTest {
         var docMap = Algebras.getOpDocMap();
         for (var op : UserSignature.getOperators().values()) {
             var name = op.getName();
-            if (name.equals("intField") || name.equals("stringField")) {
-                // record accessors are not documented
-                continue;
-            }
             assertEquals(op.getArity(), getParDocs(docMap, name).size(),
                          "Documented parameters of " + name);
         }
@@ -218,6 +214,70 @@ public class UserSignatureTest {
         assertTrue(wholeTip, wholeTip.contains("Share of 100%"));
         assertTrue(wholeTip, wholeTip.contains("Yields %2$s, which does not exist."));
         checkParDocs(docMap, "whole", "the share, in %");
+    }
+
+    /** Tests that an operation with a receiving object is documented in method
+     * form, with the call form in the body, and an operation without one in call
+     * form only (gh #951).
+     */
+    @Test
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public void testOpDocMethodForm() {
+        load("UserTypeDocumented");
+        var docMap = Algebras.getOpDocMap();
+        var scaledBy = getItem(docMap, "scaledBy");
+        assertTrue(scaledBy, toText(scaledBy).contains("self.scaledBy("));
+        assertTrue(toText(getTip(docMap, "scaledBy")).contains("Can also be written scaledBy(self,"));
+        var addUp = getItem(docMap, "addUp");
+        assertTrue(addUp, toText(addUp).contains("]addUp("));
+        assertFalse(getTip(docMap, "addUp").contains("Can also be written"));
+        // a field has no parentheses, and its own sort as prefix
+        load("UserOps", "UserTypeIntString");
+        docMap = Algebras.getOpDocMap();
+        assertEquals("[int:]self.intField", toText(getItem(docMap, "intField")));
+        var fieldTip = toText(getTip(docMap, "intField"));
+        assertTrue(fieldTip, fieldTip.startsWith("Field intField (yields int value)"));
+        assertTrue(fieldTip, fieldTip.contains("Can also be written intField(self)."));
+    }
+
+    /** Tests the operations that are declared a field (gh #951): an operation of a
+     * user interface without parameters is a field by that declaration, as a component
+     * of a user type is without it, and every user type that implements the user
+     * interface has to have it as a component; a component that implements an
+     * operation of a user interface is a field only if the user interface says so.
+     * Nothing but an abstract operation of a user interface can be declared a field.
+     */
+    @Test
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public void testDeclaredField() {
+        load("UserTypeBox", "UserTypeCrate");
+        for (var name : List.of("weight", "label", "load")) {
+            assertTrue(name, UserSignature.isField(getOp(name)));
+        }
+        assertFalse(UserSignature.isField(getOp("volume")));
+        var docMap = Algebras.getOpDocMap();
+        assertEquals("[int:]self.weight", toText(getItem(docMap, "weight")));
+        assertEquals("[user:]self.volume()", toText(getItem(docMap, "volume")));
+        checkErrors("UserTypeFieldErrors",
+                    "UserTypeFieldErrors.doubled' is declared a field, which only an operation of a user interface can be; a component",
+                    "UserTypeFieldErrors.fixed' is declared a field, which only an operation of a user interface can be",
+                    "UserTypeFieldErrors.load' is declared a field, which only an operation of a user interface can be",
+                    "UserTypeFieldErrors.volume' is declared a field, which only an operation of a user interface can be",
+                    "UserTypeFieldErrors' implements field 'nl.utwente.groove.test.algebra.user.UserSized.weight' by a method");
+        checkErrors("UserInterfaceFieldErrors",
+                    "UserInterfaceFieldErrors.scaled' is declared a field but has parameters",
+                    "UserInterfaceFieldErrors.guessed' is declared a field but is indeterminate",
+                    "UserInterfaceFieldErrors.computed' is declared a field but has a default implementation",
+                    "UserInterfaceFieldErrors.fixed' is declared a field but is static",
+                    "UserInterfaceFieldErrors.volume' is declared a field, which operation");
+    }
+
+    /** Returns the loaded user operator of a given name. */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private Operator getOp(String name) {
+        var result = UserSignature.getOperators().get(name);
+        assertNotNull(name, result);
+        return result;
     }
 
     /** Tests that the operator documentation is computed anew when user classes
@@ -779,13 +839,30 @@ public class UserSignatureTest {
         var tips = docMap
             .entrySet()
             .stream()
-            .filter(e -> e.getKey().contains(opName + "</"))
+            .filter(e -> e.getKey().contains(opName + "</strong>"))
             .map(e -> e.getValue())
             .toList();
         assertEquals(1, tips.size(), "Documentation items for " + opName);
         var tip = tips.get(0);
         assertNotNull(tip);
         return tip;
+    }
+
+    /** Returns the syntax line of a given user operation, which must have
+     * exactly one item in a given documentation map.
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private String getItem(HelpMap docMap, String opName) {
+        var items
+            = docMap.keySet().stream().filter(k -> k.contains(opName + "</strong>")).toList();
+        assertEquals(1, items.size(), "Documentation items for " + opName);
+        return items.get(0);
+    }
+
+    /** Returns a HTML text without its tags. */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private String toText(String html) {
+        return html.replaceAll("<[^>]*>", "");
     }
 
     /** Fragment that marks a generated parameter documentation line. */

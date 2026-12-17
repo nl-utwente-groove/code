@@ -29,6 +29,7 @@ import org.eclipse.jdt.annotation.NonNull;
 import nl.utwente.groove.algebra.Constant;
 import nl.utwente.groove.algebra.Operator;
 import nl.utwente.groove.algebra.Sort;
+import nl.utwente.groove.algebra.UserSignature;
 import nl.utwente.groove.graph.Label;
 import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.line.Line;
@@ -185,12 +186,27 @@ public final class CallExpr extends Expression {
         }
     }
 
-    /** Builds a display string for an operator without symbol. */
+    /** Builds a display string for an operator without symbol.
+     * A user operation with a receiver is displayed in method form, as in {@code s.push(1)},
+     * and a field of a user type without parentheses, as in {@code p.x},
+     * whichever way the call was written (gh #951).
+     */
     private @NonNull Line toCallLine() {
         List<Line> result = new ArrayList<>();
+        var args = getArgs();
+        if (UserSignature.hasReceiver(this.op)) {
+            // the context puts the receiver in parentheses if it is an operator expression
+            result.add(args.get(0).toLine(OpKind.CALL));
+            result.add(Line.atom("."));
+            args = args.subList(1, args.size());
+            if (UserSignature.isField(this.op)) {
+                result.add(Line.atom(this.op.getName()));
+                return Line.composed(result);
+            }
+        }
         result.add(Line.atom(this.op.getName() + '('));
         boolean firstArg = true;
-        for (Expression arg : getArgs()) {
+        for (Expression arg : args) {
             if (!firstArg) {
                 result.add(Line.atom(", "));
             } else {
@@ -284,14 +300,39 @@ public final class CallExpr extends Expression {
             result.append(Sort.SEQ_END);
             return result.toString();
         }
+        var args = getArgs();
         if (isPrefixed()) {
-            result.append(getOperator().getFullName());
+            result.append(getOperator().getDeclaringSort());
+            result.append(':');
+        }
+        if (UserSignature.hasReceiver(this.op)) {
+            // method form (gh #951); a sort prefix in front of the receiver
+            // would be read as one of the call
+            var receiver = args.get(0);
+            boolean pars = receiver.isPrefixed();
+            if (pars) {
+                result.append('(');
+            }
+            result.append(receiver.toParseString());
+            if (pars) {
+                result.append(')');
+            }
+            result.append('.');
+            result.append(getOperator().getName());
+            args = args.subList(1, args.size());
+            // a field is written without parentheses, unless it could then be read otherwise:
+            // a sort prefix would be that of the field, and a field of the node itself
+            // is taken for a node where the nodes are not known
+            if (UserSignature.isField(this.op) && !isPrefixed()
+                && !(receiver instanceof FieldExpr f && f.getTarget() == null)) {
+                return result.toString();
+            }
         } else {
             result.append(getOperator().getName());
         }
         result.append('(');
         boolean firstArg = true;
-        for (Expression arg : getArgs()) {
+        for (Expression arg : args) {
             if (!firstArg) {
                 result.append(", ");
             } else {

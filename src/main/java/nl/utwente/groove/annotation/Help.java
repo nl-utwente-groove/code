@@ -31,10 +31,10 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
+import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.Exceptions;
 import nl.utwente.groove.util.HTMLConverter;
 import nl.utwente.groove.util.HTMLConverter.HTMLTag;
-import nl.utwente.groove.util.Pair;
 
 /**
  * Class offering support for syntax help.
@@ -73,9 +73,9 @@ public class Help {
      */
     public void setSyntax(String syntax, boolean parse) {
         if (parse) {
-            Pair<String,List<String>> parsed = processTokensAndArgs(syntax, this.tokenMap);
-            this.syntax = html(parsed.one());
-            for (String parName : parsed.two()) {
+            Processed parsed = processTokensAndArgs(syntax, this.tokenMap);
+            this.syntax = html(parsed.text());
+            for (String parName : parsed.args()) {
                 this.parNames.add(it(parName));
             }
         } else {
@@ -243,7 +243,11 @@ public class Help {
             if (this.lenient) {
                 return text;
             } else {
-                throw Exceptions.illegalArg(e.getMessage());
+                var result = Exceptions
+                    .illegalArg("Invalid help text '%s' for parameters %s: %s", text,
+                                this.parNames, e.getMessage());
+                result.initCause(e);
+                throw result;
             }
         }
     }
@@ -447,7 +451,7 @@ public class Help {
      * @see #processTokensAndArgs(String, Map)
      */
     static private String processTokens(String text, Map<String,String> tokenMap) {
-        return processTokensAndArgs(text, tokenMap, false).one();
+        return processTokensAndArgs(text, tokenMap, false).text();
     }
 
     /**
@@ -461,8 +465,7 @@ public class Help {
      * @return the transformed version of {@code text}, paired with the
      * list of recognised arguments in the order of their occurrence in {@code text}
      */
-    static private Pair<String,List<String>> processTokensAndArgs(String text,
-                                                                  Map<String,String> tokenMap) {
+    static private Processed processTokensAndArgs(String text, Map<String,String> tokenMap) {
         return processTokensAndArgs(text, tokenMap, true);
     }
 
@@ -470,9 +473,8 @@ public class Help {
      * Internal method unifying the functionality of
      * {@link #processTokens(String, Map)} and {@link #processTokensAndArgs(String, Map)}.
      */
-    static private Pair<String,List<String>> processTokensAndArgs(String text,
-                                                                  Map<String,String> tokenMap,
-                                                                  boolean getArgs) {
+    static private Processed processTokensAndArgs(String text, Map<String,String> tokenMap,
+                                                  boolean getArgs) {
         StringBuilder result = new StringBuilder(text);
         List<String> args = new ArrayList<>();
         for (int i = 0; i < result.length(); i++) {
@@ -499,7 +501,17 @@ public class Help {
                 i += id.length() - 1;
             }
         }
-        return Pair.newPair(result.toString(), args);
+        return new Processed(result.toString(), args);
+    }
+
+    /**
+     * Result of processing a text for tokens and arguments.
+     * @param text the transformed text
+     * @param args the arguments recognised in the text, in the order of their occurrence
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private record Processed(String text, List<String> args) {
+        // no members beyond the components
     }
 
     private static HTMLTag DIV_TAG = HTMLConverter.createDivTag("width: 250px;");

@@ -27,16 +27,15 @@ import java.util.function.BiPredicate;
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
 
-import nl.utwente.groove.algebra.Constant;
 import nl.utwente.groove.algebra.Sort;
 import nl.utwente.groove.algebra.syntax.Expression;
 import nl.utwente.groove.algebra.syntax.SortMap;
-import nl.utwente.groove.grammar.aspect.AspectContent.ConstContent;
 import nl.utwente.groove.grammar.aspect.AspectContent.ContentKind;
 import nl.utwente.groove.grammar.aspect.AspectContent.ExprContent;
 import nl.utwente.groove.grammar.aspect.AspectContent.IdContent;
 import nl.utwente.groove.grammar.aspect.AspectContent.MultiplicityContent;
 import nl.utwente.groove.grammar.aspect.AspectContent.NullContent;
+import nl.utwente.groove.grammar.aspect.AspectContent.TermContent;
 import nl.utwente.groove.grammar.aspect.AspectKind.Category;
 import nl.utwente.groove.grammar.type.TypeLabel;
 import nl.utwente.groove.graph.GraphRole;
@@ -236,7 +235,7 @@ public class Aspect {
             // a user type is declared on an edge only for an attribute of a type graph
             result = hasUserType()
                 ? role == GraphRole.TYPE && getContent() instanceof IdContent
-                : !(getContent() instanceof ConstContent || getContent() instanceof ExprContent);
+                : !(getContent() instanceof TermContent || getContent() instanceof ExprContent);
         }
         return result;
     }
@@ -247,13 +246,13 @@ public class Aspect {
         assert allowedKinds != null; // all graph roles are pre-populated
         boolean result = allowedKinds.contains(getKind());
         if (result && getKind().hasSort()) {
-            // a user type is declared on a node only in a rule: a constant in a
+            // a user type is declared on a node only in a rule: a value in a
             // host graph has its type by itself, and a type graph declares it per attribute
             result = switch (role) {
             case TYPE -> !hasContent() && !hasUserType();
             case RULE -> !hasContent() || (getContent() instanceof ExprContent);
-            case HOST -> (getContent() instanceof ConstContent c) && c.get().isTerm()
-                && !hasUserType();
+            case HOST -> ((getContent() instanceof TermContent c) && c.get().isTerm()
+                || getContent() instanceof ExprContent) && !hasUserType();
             default -> throw Exceptions.unreachable();
             };
         }
@@ -274,15 +273,16 @@ public class Aspect {
         return result;
     }
 
-    /** Creates a new, sorted aspect containing a given expression.
+    /** Creates a new, sorted aspect containing a given closed term: a constant,
+     * or a call of operators on constants (gh #950).
      * This is only valid for host graphs and rule graphs.
      */
-    public static Aspect newAspect(Constant value, GraphRole role) {
+    public static Aspect newAspect(Expression value, GraphRole role) {
         assert role == GraphRole.HOST || role == GraphRole.RULE;
         AspectKind kind = AspectKind.toAspectKind(value.getSort());
         try {
             var content = switch (role) {
-            case HOST -> new ConstContent(kind.getContentKind(), value);
+            case HOST -> new TermContent(kind.getContentKind(), value);
             case RULE -> new ExprContent(kind.getContentKind(),
                 Expression.parse(value.toParseString()));
             default -> throw Exceptions.unreachable();

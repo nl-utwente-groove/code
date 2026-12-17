@@ -435,7 +435,7 @@ public class Simulator implements SimulatorListener {
             result.setRightComponent(getDisplaysPanel().getInfoPanel());
             result.setOneTouchExpandable(true);
             result.setResizeWeight(1);
-            result.setDividerLocation(0.8);
+            // the divider location is set in UserSettings, once the frame is open
             result.setContinuousLayout(true);
             result.setBorder(null);
             ToolTipManager.sharedInstance().registerComponent(result);

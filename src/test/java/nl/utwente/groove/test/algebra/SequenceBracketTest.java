@@ -394,20 +394,22 @@ public class SequenceBracketTest {
     }
 
     /**
-     * A host graph has sequence constants only: a bracket expression is rejected
-     * there with an error, as every expression that is not a constant is.
+     * In a host graph, a bracket expression is allowed as the value of an attribute
+     * and as the label of a value node if its elements can be evaluated by themselves
+     * (gh #950); it is rejected with an error if it has a field.
      */
     @Test
     public void testHostGraph() throws Exception {
         var grammar = getGrammar(AlgebraFamily.DEFAULT);
-        for (var value : List
-            .of("intseq:[1 + 1, 3]", "let:xs = [1 + 1, 3]", "let:xs = [x]", "let:xs = intseq:[x]",
-                "let:xs = append([], 1)")) {
+        for (var value : List.of("intseq:[x]", "let:xs = [x]", "let:xs = intseq:[x]")) {
             var graph = hostGraph(value, "5");
             assertTrue(graph.hasErrors() || new HostModel(grammar, graph).hasErrors(), value);
         }
-        var graph = hostGraph("let:xs = [1, 3]", "5");
-        assertFalse(new HostModel(grammar, graph).hasErrors());
+        for (var value : List.of("let:xs = [1, 3]", "let:xs = [1 + 1, 3]", "intseq:[1 + 1, 3]",
+                                 "let:xs = append([], 1)")) {
+            var graph = hostGraph(value, "5");
+            assertFalse(graph.hasErrors() || new HostModel(grammar, graph).hasErrors(), value);
+        }
     }
 
     /**

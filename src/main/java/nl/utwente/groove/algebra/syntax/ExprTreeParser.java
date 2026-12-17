@@ -32,9 +32,11 @@ import org.eclipse.jdt.annotation.NonNull;
 import nl.utwente.groove.algebra.Constant;
 import nl.utwente.groove.algebra.Operator;
 import nl.utwente.groove.algebra.Sort;
+import nl.utwente.groove.algebra.UserSignature;
 import nl.utwente.groove.algebra.syntax.ExprTree.ExprOp;
 import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.Factory;
+import nl.utwente.groove.util.Keywords;
 import nl.utwente.groove.util.QualName;
 import nl.utwente.groove.util.parse.FormatError;
 import nl.utwente.groove.util.parse.FormatErrorSet;
@@ -242,14 +244,153 @@ public class ExprTreeParser extends ATermTreeParser<ExprTree.ExprOp,ExprTree> {
         return result;
     }
 
+    /**
+     * Parses the call of a qualified identifier as a call in method form (gh #951):
+     * the last name of the identifier is the operation, and the names before it
+     * are the receiver, as in {@code s.pop()} or {@code n.stack.push(1)}.
+     * The name of a user class is no receiver: it is kept for qualifying
+     * the name of an operation (gh #940).
+     */
+    @Override
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    protected @NonNull ExprTree parseNameCall(ExprTree name, Token token) throws FormatException {
+        var id = name.getId();
+        if (id == null || id.size() < 2 || name.hasDeclaredSort()) {
+            // an unqualified name is not a known operator, or it would not have been parsed as a name
+            return super.parseNameCall(name, token);
+        }
+        var names = id.tokens();
+        int last = names.size() - 1;
+        if (last == 1 && UserSignature.isUserClassName(names.get(0))) {
+            throw new ParseException(
+                "'%s' in '%s' is the name of a user class, which cannot be called upon"
+                    + " (write '%s.%s' for the field of that name)",
+                names.get(0), id, Keywords.SELF, names.get(0));
+        }
+        var receiverId = new QualName(names.subList(0, last));
+        ExprTree receiver = createTree(ExprOp.atom());
+        receiver.setId(receiverId);
+        receiver.setParseString(receiverId.toString());
+        return parseMethodCall(receiver, names.get(last), token);
+    }
+
+    /**
+     * Parses the calls in method form that follow a term (gh #951),
+     * each of which has all that precedes it as its receiver:
+     * {@code Stack().push(1).pop()}. A name without an argument list is
+     * a field of the value: {@code Point(1,2).x}.
+     */
+    @Override
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    protected @NonNull ExprTree parseSuffixes(@NonNull ExprTree tree,
+                                              Token start) throws FormatException {
+        var result = tree;
+        while (has(TokenClaz.QUAL_SEP)) {
+            // the receiver is what was parsed up to here
+            setParseString(result, start);
+            consume(TokenClaz.QUAL_SEP);
+            Token nameToken = consume(NAME);
+            if (nameToken == null) {
+                throw expectedToken(NAME, next());
+            }
+            result = has(TokenClaz.LPAR)
+                ? parseMethodCall(result, nameToken.substring(), nameToken)
+                : createFieldAccess(result, nameToken.substring());
+        }
+        return result;
+    }
+
+    /**
+     * Returns the access of a field of a user value (gh #951): a name that follows
+     * a term without an argument list, as in {@code Point(1,2).x}.
+     * @param receiver the tree of the value that has the field
+     * @param name the name of the field
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private @NonNull ExprTree createFieldAccess(ExprTree receiver,
+                                                String name) throws FormatException {
+        ExprOp op = getCallOp(name);
+        ExprTree result = op == null
+            ? null
+            : createTree(op);
+        if (result != null) {
+            result.setFieldAccess();
+        }
+        if (result == null || result.getCandidates().isEmpty()) {
+            var hint = op == null
+                ? ""
+                : op
+                    .getOperators()
+                    .stream()
+                    .map(UserSignature::getNoFieldHint)
+                    .filter(h -> !h.isEmpty())
+                    .findFirst()
+                    .orElse("");
+            throw new ParseException("'%s' is not a field of a user type%s", name, hint);
+        }
+        result.addArg(receiver);
+        return result;
+    }
+
+    /**
+     * Parses the arguments of a call in method form (gh #951), and returns the call.
+     * The operation has to be one with a receiver: an operation or field of
+     * a user type or user interface.
+     * The next token is known to be a left parenthesis.
+     * @param receiver the tree of the value that the operation is called on
+     * @param name the name of the operation
+     * @param token the token at which the call is reported if it is in error
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private @NonNull ExprTree parseMethodCall(ExprTree receiver, String name,
+                                              Token token) throws FormatException {
+        ExprOp op = getCallOp(name);
+        if (op == null) {
+            throw new ParseException("'%s' is not a known operator", name);
+        }
+        ExprTree result = createTree(op);
+        result.setMethodCall();
+        if (result.getCandidates().isEmpty()) {
+            throw new ParseException(
+                "Operator '%1$s' is not an operation of a user type and cannot be called on a value:"
+                    + " write '%1$s(...)'",
+                name);
+        }
+        result.addArg(receiver);
+        Token lparToken = consume(TokenClaz.LPAR);
+        assert lparToken != null;
+        if (consume(TokenClaz.RPAR) == null) {
+            result.addArg(parse(OpKind.NONE));
+            while (consume(TokenClaz.COMMA) != null) {
+                result.addArg(parse(OpKind.NONE));
+            }
+            if (consume(TokenClaz.RPAR) == null) {
+                throw expectedToken(TokenClaz.RPAR, next());
+            }
+        }
+        checkCall(result, token);
+        return result;
+    }
+
     @Override
     protected void checkCall(ExprTree tree, Token token) throws FormatException {
+        ExprOp exprOp = tree.getOp();
+        int callArgCount = tree.getArgs().size();
+        if (tree.isMethodCall() && !exprOp.allowsArgCount(callArgCount)) {
+            // the receiver does not count as an argument in this form
+            throw new ParseException(exprOp.hasTail()
+                ? "Operation '%s' expects at least %s arguments but has %s at index %s"
+                : "Operation '%s' expects %s arguments but has %s at index %s",
+                exprOp.getSymbol(), exprOp.getArity() - (exprOp.hasTail()
+                    ? 2
+                    : 1),
+                callArgCount - 1, token.start());
+        }
         super.checkCall(tree, token);
         // now that the super check was passed, we know that the number of arguments is correct
-        ExprOp exprOp = tree.getOp();
         Operator matchingOp = null;
         var sig = tree.getArgs().stream().map(ExprTree::getDerivedSort).toList();
-        for (var op : exprOp.getOperators()) {
+        for (var op : tree.getCandidates()) {
             matchingOp = op;
             // with a variable argument tail there may be fewer or more arguments than parameters
             int argCount = exprOp.hasTail()
