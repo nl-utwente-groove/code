@@ -30,8 +30,11 @@ All six slices of section 7 of the design note in release 8.1.0 (Arend, 2026-12-
   tests in 205 classes, no failures, one skip (`UpdateCheckTest.testSaveLink`, which
   assumes that a symbolic link can be made), run with `groove.samples.dir` and
   `groove.grammars.dir` so that `GrammarsTest` had its corpus; the null check of the
-  whole project at its baseline of 13 task-tag warnings. **The GUI tests are not run
-  yet**, see "Open with Arend".
+  whole project at its baseline of 13 task-tag warnings; the GUI tests, 24 tests in
+  9 classes without failures or skips (`EditorCancelGuiTest` 2, `DisplaySwitchGuiTest`
+  5, `LabelCountGuiTest` 2, `LTSBackgroundGuiTest` 1, `SaveGrammarAsGuiTest` 3,
+  `SimulatorGuiTest` 6, `UserDisplayGuiTest` 2, `UserTypeTabGuiTest` 1,
+  `WarningDisplayGuiTest` 2).
 
 ## Chosen in slice 2, for Arend to see
 
@@ -68,7 +71,9 @@ As in the table of 4.4 and in 4.6 of the note:
   the tree takes the background of its `TitledPanel` through `setEnabledBackground`.
 - `UserTypeTabGuiTest` finds the info panel of a graph tab as the showing tabbed pane
   that has a tab "Labels"; once the state display has such a pane too, that still works
-  as long as the test has the host display in front.
+  as long as the test has the host display in front. `JTabbedPane.indexOfTab` fails
+  on a pane that has a tab without a title, as the rule properties tab is; the test
+  has a lookup of its own for that reason.
 - Gates of slice 3: the suite with slow tests, the null check, the GUI tests (ask Arend
   first if he is at the machine).
 
@@ -87,11 +92,4 @@ As in the table of 4.4 and in 4.6 of the note:
 
 ## Open with Arend
 
-- **The GUI tests of slice 2 are not run.** They open Simulator windows, his console
-  session was active, and the question whether to run them was not answered before
-  the session was interrupted. Command, from the worktree:
-  `mvn -q test "-Dexcluded.test.groups=" "-Dtest=*GuiTest" -DfailIfNoSpecifiedTests=false > gui.log 2>&1`
-  (through PowerShell, for the wildcard); expected are the nine classes of `test/gui`
-  that end in `GuiTest` plus `gui.jgraph.EditorCancelGuiTest`, among them the new
-  `UserTypeTabGuiTest`, which has not run at all yet.
-- The choices listed above under "Chosen in slice 2".
+- The choices listed above under "Chosen in slice 2", which he has not seen.
