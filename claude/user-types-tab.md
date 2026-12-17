@@ -1,179 +1,170 @@
 # User types and operations in the Simulator (gh #945)
 
-*Proposal of 2026-12-14, written against master 0643b3dfc. Nothing is built. The
-decisions in section 8 are open.*
+*Proposal of 2026-12-14, revised 2026-12-17 for Arend's decisions of that day (section 8)
+and for gh #951, which is on master since then (775914d92). Nothing is built. Section 9
+lists what the revision chose on its own and still needs a yes.*
 
 ## 1. The request, and how it is read here
 
 gh #945 asks for a tab "User types" in the upper info panel of the graph tabs, with a
 tree of the user types and user interfaces and their operations. The request for this
-note adds: better visibility for the user operations that are not field accessors.
+note added: better visibility for the user operations that are not field accessors.
 
-The addition is read as follows. The fields of a user type are in plain sight: a value
-is shown as its constructor term (`Stack([1, 2])`), a declared attribute as
-`stack: user<Stack>`, and the constructor names the fields. The operations that are
-*not* accessors (`push`, `pop`, `reverse`, the operations of a user interface, static
-operations in a class that is no type at all) are the ones a reader of a graph cannot
-see anywhere, and they are the reason to write a user class in the first place. The
-proposal therefore treats them as the main content and the accessors as secondary.
+Since gh #951 a field of a user value is written `s.items` and an operation
+`s.push(1)`, so a user type reads like a node type: it has a name, fields that are its
+attributes, and operations on top of that. The tree follows that analogy (Arend,
+2026-12-17): the line of a type is its name, the fields come first below it, the
+operations after them. The operations are what a node type does not have and what a
+reader of a graph cannot find anywhere now; they get a place in every display where
+they can be written or met.
 
 ## 2. What exists
 
-Checked in the code; paths are under `src/main/java/nl/utwente/groove`.
+Checked on master 775914d92; paths are under `src/main/java/nl/utwente/groove`.
 
-- **One listing, in one place.** User operations appear only in the "Ops" tab of the
-  "Label syntax help", which is the lower info panel of the *rule editor*
-  (`gui/display/AspectEditorTab.createSyntaxHelp`: the tabs RegExpr, Expr and Ops are
-  added for `GraphRole.RULE` only). No read-only tab, no host or type editor, not the
-  state display, not the control display (its "Control syntax" tree comes from `CtrlDoc`
-  and knows nothing of user classes).
+- **One listing, in editors only.** User operations appear in the "Ops" tab of the
+  "Label syntax help", the lower info panel of the rule editor and, since gh #950, of
+  the host graph editor (`gui/display/AspectEditorTab.createSyntaxHelp`). No read-only
+  tab has it, nor the state display, nor the control display (its "Control syntax" tree
+  comes from `CtrlDoc`).
 - **The listing is flat and mixed.** "Ops" is a `JList` over the keys of
   `Algebras.getOpDocMap()`, a `TreeMap`: user operations stand alphabetically between
-  the built-in operators, as `[USER:]name(self,p1,...)`. The parameter names come from
-  `Parameter.getName()`, so for classes compiled without `-parameters` they are expected
-  to read `arg0`, `arg1` (not looked at in the running Simulator).
-- **Accessors are the ones missing there.** `Algebras.createUserHelp` makes an entry for
-  a `@UserType` constructor and for a method that carries `@UserOperation`. A record
-  accessor has an operator but no entry, unless the component is annotated or the
-  accessor implements an operation of a user interface. So today the non-accessor
-  operations are listed badly and the accessors are not listed at all.
+  the built-in operators, as `[USER:]self.push(arg0)` or, for a field,
+  `[INTSEQ:]self.items`. The parameter names come from `Parameter.getName()`, so for
+  classes compiled without `-parameters` they are expected to read `arg0`, `arg1` (not
+  looked at in the running Simulator).
+- **Fields are known.** `UserSignature.isField(Operator)` holds for the accessor of a
+  record component that is an operator of its own, and for an operation of a user
+  interface that is declared `@UserOperation(field = true)`, the promise that every
+  implementing user type has the value as a component. A component that implements an
+  interface operation *without* that flag is no field: it is written `v.items()`.
 - **No structured description of the user classes.** `UserSignature` has
   `getImplementations()` (operator to `Impl(executable, receiver)`, in load order) and
-  `getUserTypes(Class)`; the list of user types and of user interfaces is private, and
-  whether an operator is an accessor is known only inside `parseUserClass` (a local set
-  `accessors`, dropped afterwards).
+  `getUserTypes(Class)`; the lists of user types and of user interfaces are private.
 - **Declared types are shown since gh #944.** `Sort.toLine` gives `user<Stack>` in the
   type graph, rule and host views and in the Labels panel (`gui/tree/TypeTree`). The
   issue text predates this: its first argument against the label tree (the type graph
-  does not know the user types) no longer holds, and its "relation to #944" step can
-  now be part of the work.
+  does not know the user types) no longer holds, and its "relation to #944" step can be
+  part of the work.
 - **Info panels.** `AspectTab.getUpperInfoPanel()` builds a `JTabbedPane` per tab
   instance (one shared view tab per display, one tab per edited graph): Labels, plus
-  Properties for rules only (`ResourceKind.hasProperties()` is true for `RULE` alone).
+  Properties for rules only. The lower panel of a view tab is "Nesting levels", for a
+  rule that has them; that of an editor tab is the syntax help.
   `ResourceDisplay.buildInfoPanel()` asks the selected tab for its panels at every
   selection and at every grammar change. The state display has a single `TitledPanel`
   with the label tree, the control display a single `TitledPanel` with the syntax tree.
 - **Reload.** User classes are (re)loaded by `SystemStore.loadProperties()`, at a reload
   and at a change of the properties `userOperations` and `userClassPath`. The GUI hears
-  of it only as `Change.GRAMMAR`; there is no change kind of its own.
-  `AspectEditorTab` rebuilds its help when `Algebras.getOpDocMap()` returns another
-  object, on purpose without a callback through `UserSignature.addUser` (such a
-  callback kept closed editor tabs alive, dc4a15161).
+  of it only as `Change.GRAMMAR`. `AspectEditorTab` rebuilds its help when
+  `Algebras.getOpDocMap()` returns another object, on purpose without a callback
+  through `UserSignature.addUser` (such a callback kept closed editor tabs alive,
+  dc4a15161).
 
 ## 3. Proposal in one paragraph
 
-A read-only catalogue of the loaded user classes in `algebra`, which knows for every
-operation what kind it is; one tree component over it in `gui/tree`; that tree as a tab
-"User types" in every place where a graph or a control program is read or edited; a
-summary of the operations in the tool tips of the cells and label tree entries that
-carry a declared user type; and three repairs of the Ops tab. The neutral view layer is
-touched in one place only (a tool tip, slice 4).
+A read-only catalogue of the loaded user classes in `algebra`; one tree component over
+it in `gui/tree`; that tree as a tab "User types" in the graph tabs, the control
+display and, reduced to names and fields, the state display; the user operations taken
+out of the Ops tab, which becomes a list of the built-in operators and is then also
+shown when a rule is viewed and in the control display; and a summary of the operations
+in the tool tips of the cells and label tree entries that carry a user type. The
+neutral view layer is touched in one place only (a tool tip, slice 5).
 
 ## 4. Design
 
 ### 4.1 The catalogue (`algebra.UserCatalog`)
 
-`UserSignature` is 2100 lines; the catalogue is a class of its own, built from
+`UserSignature` is over 2300 lines; the catalogue is a class of its own, built from
 `getImplementations()` and the lists of types and interfaces (which get package-private
 getters).
 
 ```java
 public record UserCatalog(List<Entry> entries) {
     public enum ClassKind { TYPE, INTERFACE, HOLDER }
-    public enum OpKind { CONSTRUCTOR, ACCESSOR, INSTANCE, INTERFACE, STATIC }
+    public enum OpKind { FIELD, METHOD, STATIC }
 
     /** A loaded user class. */
     public record Entry(Class<?> claz, ClassKind kind,
-        List<Field> fields,            // record components, in declaration order
-        List<Op> ops,                  // operations declared here, sorted by name
+        List<Op> fields,               // TYPE: its components, in declaration order;
+                                       // INTERFACE: its declared fields
+        List<Op> ops,                  // the other operations declared here, by name
         List<Entry> interfaces,        // TYPE: the user interfaces it implements
         List<Entry> implementers,      // INTERFACE: the user types that implement it
-        List<Op> related) {}           // operations declared elsewhere that name this class
-
-    /** A field of a user type; the accessor is null if it implements an interface operation. */
-    public record Field(String name, String type, @Nullable Op accessor, @Nullable Op implemented) {}
+        String toolTip) {}             // HTML; for a TYPE with the constructor call
 
     public record Op(Operator operator, UserSignature.Impl impl, OpKind kind,
-        String signature,              // call form, see 4.2
-        String toolTip,                // HTML, as in the Ops tab
-        @Nullable Sort hidden) {}      // built-in sequence operators it hides (warning of B1)
+        String line,                   // as shown in the tree, see 4.2
+        String toolTip,                // HTML, as in the Ops tab now
+        @Nullable Sort hidden) {}      // built-in sequence operators it hides
 }
 ```
 
 - `UserSignature.getCatalog()` is lazy and reset with the user classes, like
   `getOperators()`. A reload yields another object, so a GUI component tests staleness
-  by identity, as `AspectEditorTab` does with the help map.
+  by identity.
 - `HOLDER` is a class that is neither user type nor user interface and only has static
   `@UserOperation` methods (the `UserOps*` fixtures). The tree of the issue has "one
   node for each user type and each user interface", so these operations would have had
-  no place at all.
-- `Impl` gets `isAccessor()`: the executable is the accessor of a record component of
-  the receiver. That makes the knowledge of `parseUserClass` permanent without a new
-  field.
-- `related`: a static operation declared in class A whose parameters or result name the
-  user type or interface B is also listed under B. Example: `static Stack toStack(Queue)`
-  in a holder `Convert` shows under `Convert`, `Stack` and `Queue`. The types come from
-  the `Profile`s of slice A1 of gh #944, so `UserSeq<Stack>` counts as naming `Stack`.
-- The tool tip text moves from the loop in `Algebras.computeOpDocMap` into a method per
-  operator that both the help map and the catalogue call, extended to accessors
-  ("Field *items* of *Stack*", yields `intseq` value).
+  no place.
+- An operation is listed under its declaring class only (decision 1).
+- The field of a type that implements a declared field of a user interface is the
+  operator of the interface: the entry of the type lists it all the same, since it is a
+  component of the type.
+- The tool tip text of a user operation moves out of the loop in
+  `Algebras.computeOpDocMap` and `createUserHelp` into the catalogue, unchanged in
+  content: the header, the body, "Can also be written `push(self, arg)`", the
+  parameters, the declaring class and implementers.
 
 ### 4.2 The tree (`gui/tree/UserTypeTree`)
 
-For the sample grammar `user-types.gps` (interface `Container`, records `Queue` and
-`Stack`, of which `Stack` adds `reverse`):
+For an interface `Container` that declares `items` a field, records `Queue` and `Stack`
+that implement it, of which `Stack` adds `reverse`, and a holder `UserOps`:
 
 ```
 Container                          italic, as an abstract node type
-    isEmpty(self): bool
-    items(self): intseq
-    peek(self): int
-    pop(self): Container
-    push(self, int): Container
-Queue(items: intseq)               bold, as a node type
-  > Container                      collapsed; the five operations above
-Stack(items: intseq)
-    reverse(self): Stack
+    items: intseq
+    isEmpty(): bool
+    peek(): int
+    pop(): user<Container>
+    push(int): user<Container>
+Queue                              bold, as a node type
+    items: intseq
+  > Container                      collapsed: isEmpty, peek, pop, push
+Stack
+    items: intseq
+    reverse(): user<Stack>
   > Container
-```
-
-and for a record without interface (`UserTypeDocumented` of the tests):
-
-```
-UserTypeDocumented(value: int)
-    plus(self, int): int
-    scaledBy(self, int): int
-    addUp(int, int): int
-    isBetween(int, int, int): bool
-    nought(): int
-    whole(int): int
-    value(self): int               grey: field accessor
+UserOps                            plain
+    addUp(int, int): int           underlined: static
 ```
 
 Rules of the layout:
 
-1. **The line of a user type is its constructor**, `Stack(items: intseq)`. It shows the
-   fields and their sorts and is the syntax of a constant, so the fields need no group
-   of their own. Its tool tip: the Java class, the interfaces, the `@UserDisplay`
-   method if any, and the constructor documentation.
-2. **Below it, in this order:** the instance operations declared in the type, the static
-   operations, the related operations (4.1), one collapsed node per user interface with
-   the operations the type has through it, and last the accessors in grey. An accessor
-   that implements an interface operation (`Queue.items`) has no line of its own.
-3. **Signatures are in the call form of GROOVE, with GROOVE type names**:
-   `push(self, int): Container`. The receiver is `self`, which also tells an instance
-   operation from a static one; a system sort is its keyword (`int`, `intseq`), a user
-   value the simple name of its type or interface (unique since gh #944), a `UserSeq`
-   `userseq<Stack>`, a tail `int*`. The issue proposed the Java form
-   `add(Poly, Poly): Poly`; the call form is what has to be typed. Parameter names are
+1. **The line of a class is its simple name.** A user type in bold and a user interface
+   in italic, as node types and abstract node types are; a holder class in plain style.
+   The tool tip of a user type holds the constructor call (`Stack(items)`), the Java
+   class, the interfaces and the `@UserDisplay` method if any; that of an interface the
+   implementing user types.
+2. **Fields first**, as the attributes of a node type in the Labels panel and rendered
+   by the same method (`Sort.toLine`): `items: intseq`. For a user type these are its
+   components in declaration order, for a user interface its declared fields.
+3. **Then the operations, in method form without the receiver**:
+   `push(int): user<Container>`, which is what is written after `s.`, as a field line
+   is. Instance operations first, by name; then the static ones, underlined (the UML
+   convention), which are called without a receiver: `addUp(1, 2)`. Parameter names are
    left to the tool tip, since they are often not in the class file.
-4. **Top level:** user types and user interfaces together by simple name, holder classes
-   after them in plain style. Types and interfaces are expanded at first, interface
-   sub-nodes collapsed.
-5. **Marks:** an indeterminate operation (`@UserOperation(indeterminate = true)`) and an
-   operation that hides a built-in sequence operator are said so in the tool tip; the
-   second also gets the warning colour.
-6. **No interaction in the first cut** beyond tool tips and expansion. Possible later:
+4. **Types are written as in graphs and control programs**: a system sort by its
+   keyword, a user value as `user<Name>` or `userseq<Name>`, a tail as `int*`.
+5. **Then one collapsed node per user interface** of a user type, with the operations
+   the type has through it, fields left out (they are under rule 2).
+6. **Top level:** user types and user interfaces together by simple name, holder
+   classes after them. Types and interfaces are expanded at first.
+7. **Marks:** an indeterminate operation and an operation that hides a built-in
+   sequence operator are said so in the tool tip; the second also gets the warning
+   colour.
+8. **The reduced form** for the state display (decision 4): the classes with their
+   fields only, so rules 1 and 2; no holder classes.
+9. **No interaction in the first cut** beyond tool tips and expansion. Possible later:
    selecting a type emphasises the cells that declare it (needs the canvas), a double
    click copies a call template.
 
@@ -182,25 +173,39 @@ The component follows the Prolog and control syntax trees: a `JTree` of
 `getToolTipText(MouseEvent)`. The expansion state is kept across a rebuild by class
 name.
 
-### 4.3 Where it is shown
+### 4.3 The Ops tab
 
-| Place | Now | Proposed |
+With the tree in place the user operations leave the Ops tab (decision 6):
+`Algebras.getOpDocMap()` holds the built-in operators only. It then no longer depends
+on the user classes, so its reset through `UserSignature.addUser` and the staleness
+test in `AspectEditorTab` go as well. The tests that read the help of user operations
+from the map (`UserSignatureTest`, `UserSeqOpsTest`) read it from the catalogue; the
+reload test becomes the identity test of the catalogue.
+
+The list and its renderer move out of `AspectEditorTab` into a class of their own, so
+that the Ops tab can also be shown where nothing is edited.
+
+### 4.4 Where each is shown
+
+| Place | Upper panel | Lower panel |
 |---|---|---|
-| Rule, host, type display: view tab and editor tabs | upper panel: Labels (+ Properties for rules) | + tab "User types" (`AspectTab.getUpperInfoPanel`) |
-| State display | one titled panel "Labels" | tabbed: Labels, User types |
-| Control display | one titled panel "Control syntax" | tabbed: Control syntax, User types |
-| LTS, Prolog, Groovy, properties | | unchanged |
+| Rule view | Labels, Properties, **User types** | Nesting levels (if any), **Ops** |
+| Rule editor | Labels, Properties, **User types** | syntax help as now (Nodes, Edges, RegExpr, Expr, Ops) |
+| Host view | Labels, **User types** | **Ops** (section 9, point 4) |
+| Host editor | Labels, **User types** | syntax help as now (Nodes, Edges, Ops) |
+| Type view and editor | Labels, **User types** | as now |
+| State display | Labels, **User types (reduced)** | |
+| Control display | one panel, tabbed: Control syntax, **Ops**, **User types** | |
+| LTS, Prolog, Groovy, properties | unchanged | |
 
-The state display is where user values are met (as display strings, since gh #938), and
-control programs call user operations and declare `user<Name>` variables, so both belong
-in the list although the issue names only the graph tabs. Prolog sees user values as
-Java object terms and cannot call the operations.
+- The lower panel of a rule view becomes a tabbed pane; it is there for every rule,
+  where now it is there only for a rule with nesting levels.
+- The tab "User types" is there only when the catalogue is not empty (decision 7).
+  When the user classes have errors, `setUserClass` installs what it could; the tree
+  shows that, and the errors stay where they are reported now (the grammar property).
+- Prolog sees user values as Java object terms and cannot call the operations.
 
-The tab is there only when the catalogue is not empty, as the issue says. When the user
-classes have errors, `setUserClass` installs what it could; the tree shows that, and
-the errors stay where they are reported now (the grammar property).
-
-### 4.4 Refresh and tab selection
+### 4.5 Refresh and tab selection
 
 - One tree per place, all over the same catalogue object. A Swing component has one
   parent, and moving a single tree between displays at every switch is fragile.
@@ -213,12 +218,12 @@ the errors stay where they are reported now (the grammar property).
   is clamped; "User types" is the last tab, so its coming and going does not shift the
   others.
 
-### 4.5 Operations at the point of use
+### 4.6 Operations at the point of use
 
 The tab answers "what is there"; the question in front of a graph is "what can be done
-with *this*". Two additions, both fed by one method `Entry.getSummary()` (one HTML line:
-`Stack: reverse; through Container: isEmpty, items, peek, pop, push`, accessors left
-out):
+with *this*". Two additions (decision 5), both fed by one method `Entry.getSummary()`
+(one HTML line: `Stack: reverse(); through Container: isEmpty(), peek(), pop(), push()`,
+fields left out since the value shows them):
 
 - **Cell tool tips.** A node that holds or declares a user value gets one summary line
   per distinct user type: a rule node `user=Stack:`, a type node with a field
@@ -230,83 +235,88 @@ out):
   and the node of `Stack`. This is the step the issue set aside under "Relation to
   #944".
 
-### 4.6 Syntax help (Ops tab of the rule editor)
-
-Stays a flat list of everything that can be called, as the issue says. Three repairs:
-
-1. Accessors get an entry (they can be called and are not listed).
-2. A parameter without a name in the class file is shown by its type (`push(self,int)`)
-   instead of `arg0`.
-3. The entry and the tree share one tool tip text (4.1), so they cannot drift apart.
-
-Not proposed: a second tab "User ops" in the syntax help. In the rule editor the tree
-is in the panel right above it.
-
-## 5. What this does for the operations that are not accessors
+## 5. What this does for the operations that are not fields
 
 | | Now | After |
 |---|---|---|
-| Instance operation of a user type | Ops tab, rule editor only | first lines under its type, in every graph tab, the state and the control display; in the tool tip of every cell and label entry of that type |
+| Instance operation of a user type | Ops tab, rule and host editor only | under its type after the fields, in every graph tab and the control display; in the tool tip of every cell and label entry of that type |
 | Operation of a user interface | Ops tab, with "implemented by" in the tool tip | under the interface, and under each implementing type as a sub-node |
-| Static operation in a user type | Ops tab | under its type, and under every type its signature names |
-| Static operation in a holder class | Ops tab | a node for the holder, and under every type its signature names |
-| Constructor | Ops tab | the line of the type |
-| Accessor | nowhere | grey, last under the type; in the Ops tab |
+| Static operation | Ops tab | under its class, underlined; a holder class gets a node of its own |
+| Constructor | Ops tab | the tool tip of the type |
+| Field | Ops tab | first lines under its type, also in the state display |
 
 ## 6. Rejected
 
 - **In the label tree itself.** The issue gives four reasons; the first is gone since
   gh #944, the others stand (no entries for data types, entries stand for cells, the
-  tree belongs to a graph). The link of 4.5 gives the connection without mixing them.
+  tree belongs to a graph). The link of 4.6 gives the connection without mixing them.
 - **A display of its own, next to Prolog and Groovy.** Fits the grammar-level nature,
   but the content is wanted next to a graph or program, and the displays are for
   resources that can be edited.
-- **The lower info panel.** It is the syntax help in editors and the nesting levels in
-  rule view tabs; only the upper panel exists everywhere.
-- **Organising by use alone** (under each type everything that takes or yields it, no
-  node per class). Operations over system sorts only would have no place, and an
-  operation would have no primary position. The `related` lists give the by-use view on
-  top of the by-class one.
+- **The lower info panel for the tree.** It is the syntax help in editors and the
+  nesting levels in rule view tabs; only the upper panel exists everywhere.
+- **The constructor call as the line of a type** (first version of this note). It
+  breaks the analogy with a node type; it is in the tool tip.
+- **Listing an operation under every type its signature names** (first version). Not
+  for now (decision 1).
 
 ## 7. Slices
 
-Each is mergeable on its own; sizes are estimates from reading the code.
+All for release 8.1.0 (decision 8). Each is mergeable on its own; sizes are estimates
+from reading the code.
 
 | # | Content | Touches | Gates beyond suite and null check |
 |---|---|---|---|
-| 1 | `UserCatalog`, `Impl.isAccessor`, tool tip per operator incl. accessors; tests on the fixture classes of `test/algebra/user` | `algebra` (about 300 lines + tests) | |
-| 2 | `UserTypeTree`; tab in the graph tabs; listener and index repair | `gui/tree`, `gui/display` (about 300 lines) | GUI tests, plus a new one: tab present for `junit/samples/user-display.gps`, absent without user classes, rebuilt after a change of `userOperations` |
-| 3 | State and control display | `gui/display` (under 100 lines) | GUI tests |
-| 4 | Summary in cell tool tips; Labels panel tool tip and "Show user type" | `gui/view/cell`, `gui/tree` (about 100 lines) | GUI tests, yFiles backend |
-| 5 | Ops tab repairs | `algebra`, `annotation` (about 50 lines); `AlgebrasTest` | |
-| 6 | CHANGES line; an entry on the list of web manual updates | | |
+| 1 | `UserCatalog` with lines and tool tips; tests on the fixture classes of `test/algebra/user`. The help map still holds the user operations, built by the same code | `algebra` (about 300 lines + tests) | |
+| 2 | `UserTypeTree`; the tab in the graph tabs; listener and index repair; user operations out of the help map and the Ops tab, tests moved | `gui/tree`, `gui/display`, `algebra` (about 350 lines) | GUI tests, plus a new one: tab present for `junit/samples/user-display.gps`, absent without user classes, rebuilt after a change of `userOperations` |
+| 3 | State display (reduced form) and control display | `gui/display` (about 100 lines) | GUI tests |
+| 4 | The Ops list as a class of its own; in the rule and host view and the control display | `gui/display` (about 150 lines) | GUI tests |
+| 5 | Summary in cell tool tips; Labels panel tool tip and "Show user type" | `gui/view/cell`, `gui/tree` (about 100 lines) | GUI tests, yFiles backend |
+| 6 | CHANGES; the list of web manual updates (the manual text of gh #951 that sends the reader to the Ops tab for user operations, if any, changes with it) | | |
 
-Slices 1 and 2 are the issue as written, with the non-accessor operations in front.
-Slice 4 is where a reader of a graph gains most; slice 3 is cheap once 2 exists.
+Slice 2 removes the user operations from the Ops tab in the same change that adds the
+tree, so that no state of master is without a listing.
 
-## 8. Decisions
+## 8. Decisions (Arend, 2026-12-17)
 
-1. **Placement** (4.1, 4.2): by declaring class, plus the related operations under every
-   type they name. Recommended; the alternative is the declaring class only.
-2. **Signature form** (4.2 rule 3): call form with GROOVE type names,
-   `push(self, int): Container`. Recommended over the Java form of the issue.
-3. **Accessors** (4.2 rule 2): in the constructor line, and as grey lines at the end.
-   Alternative: the constructor line only, with the call syntax in its tool tip.
-4. **Scope** (4.3): state and control display too. Recommended.
-5. **Point of use** (4.5): cell tool tips and the Labels panel link. Recommended; it is
-   the only slice with the yFiles gate.
-6. **Ops tab** (4.6): the three repairs, among them entries for accessors.
-7. **Presence**: the tab only when user classes are loaded, as in the issue. The
-   alternative, always present and disabled, would advertise the feature to grammars
-   that do not use it.
-8. **Release**: 8.1.0 already carries gh #942 and gh #944, which this makes visible;
-   slices 1 to 3 would fit it. Or after it.
+1. **Placement:** by declaring class only, for now.
+2. **Signature form:** the form of GROOVE, not the Java form. Since gh #951 that is
+   the method form; see section 9, point 1.
+3. **Fields:** first under the type, as attributes under a node type; the line of a
+   type is its name, the constructor call is in the tool tip.
+4. **Scope:** state and control display too; in the state display only the type names
+   and the fields.
+5. **Point of use:** as proposed (4.6).
+6. **Ops tab:** the user operations are no longer in it. The tab itself is also shown
+   when a rule is viewed and in the control display.
+7. **Presence:** the tab "User types" only when user classes are loaded.
+8. **Release:** all of it in 8.1.0.
 
-## 9. Related open issues
+## 9. Chosen in the revision, to confirm
 
-- gh #951 (method-call syntax `s.pop()`): changes rule 3 of 4.2 to `self.push(int)`, in
-  the one method that renders a signature.
-- gh #940 (qualified names, overloading): several operations of one name would be told
-  apart by exactly this tree; the catalogue is keyed by `Operator`, so it follows
-  whatever identity that issue gives an operator.
-- gh #949 (deferred operations): one more mark in rule 5 of 4.2.
+1. **Operations in method form without the receiver**, `push(int): user<Container>`,
+   static ones underlined. The decision "call form" was taken on a note that showed
+   `push(self, int): Container` and predates gh #951 on master; with fields as
+   `items: intseq` the receiver is left out of both, and something has to tell
+   `v.plus(1)` from `whole(1)`. Alternative: `self.push(int)` and `whole(int)`.
+2. **`user<Container>` in the lines**, not the bare name. It is what `Sort.toLine`
+   gives for the fields, and what graphs and control programs show.
+3. **A component that implements an operation of a user interface that is not declared
+   a field** stands with the fields of its type, since the constructor term shows it,
+   but with parentheses: `items(): intseq`, as it has to be written. The state display
+   would otherwise show such a type without fields.
+4. **Ops in the host view too.** Not asked for; the host editor has the tab since
+   gh #950, and the rule is then "where the editor has it, the view has it". Easy to
+   leave out.
+5. **The other help tabs** (Nodes, Edges, RegExpr, Expr) stay with the editors, as
+   asked.
+6. **State display:** user interfaces are listed (name and declared fields), since a
+   declared attribute type can be one; holder classes are not.
+
+## 10. Related issues
+
+- gh #951 (method form, fields): on master, worked into this revision.
+- gh #940 (qualified names, overloading), open: several operations of one name would
+  be told apart by exactly this tree; the catalogue is keyed by `Operator`, so it
+  follows whatever identity that issue gives an operator.
+- gh #949 (deferred operations), open: one more mark in rule 7 of 4.2.
