@@ -153,7 +153,7 @@ public class UserTypeTabGuiTest {
             }
             var result = new ArrayList<String>();
             for (int i = 0; i < pane.getTabCount(); i++) {
-                result.add(pane.getTitleAt(i));
+                result.add(String.valueOf(pane.getTitleAt(i)));
             }
             return result;
         });
@@ -193,7 +193,7 @@ public class UserTypeTabGuiTest {
         var pane = findInfoPane(frame().getSource());
         int index = pane == null
             ? -1
-            : pane.indexOfTab(Options.USER_TYPE_PANE_TITLE);
+            : indexOfTab(pane, Options.USER_TYPE_PANE_TITLE);
         return pane == null || index < 0
             ? null
             : findTree(pane.getComponentAt(index));
@@ -219,7 +219,7 @@ public class UserTypeTabGuiTest {
      * that is showing: the tabbed pane with the label tree. */
     private @Nullable JTabbedPane findInfoPane(Component comp) {
         if (comp instanceof JTabbedPane result && result.isShowing()
-            && result.indexOfTab(Options.LABEL_PANE_TITLE) >= 0) {
+            && indexOfTab(result, Options.LABEL_PANE_TITLE) >= 0) {
             return result;
         }
         if (comp instanceof Container container) {
@@ -231,6 +231,19 @@ public class UserTypeTabGuiTest {
             }
         }
         return null;
+    }
+
+    /** Returns the index of the tab of a given title in a tabbed pane, or -1 if there is none.
+     * Unlike {@link JTabbedPane#indexOfTab(String)}, this allows for tabs without a title,
+     * such as the one of the rule properties.
+     */
+    private int indexOfTab(JTabbedPane pane, String title) {
+        for (int i = 0; i < pane.getTabCount(); i++) {
+            if (title.equals(pane.getTitleAt(i))) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     /** Computes a value on the event dispatch thread. */
