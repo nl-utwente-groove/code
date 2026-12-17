@@ -1,8 +1,9 @@
 # User types and operations in the Simulator (gh #945)
 
 *Proposal of 2026-12-14, revised 2026-12-17 for Arend's decisions of that day (section 8)
-and for gh #951, which is on master since then (775914d92). Slice 1, the catalogue, is
-built (section 4.1 describes it as built); the rest is not. Section 9 lists what the
+and for gh #951, which is on master since then (775914d92). Slice 1, the catalogue, and
+slice 2, the tree and the tab in the graph tabs, are built (sections 4.1 to 4.3 and 4.6
+say how); the rest is not. Section 9 lists what the
 revision chose on its own and what Arend said to it. The panel of the Ops tab is
 decided: the lower one (section 4.5).*
 
@@ -217,6 +218,24 @@ The component follows the Prolog and control syntax trees: a `JTree` of
 `getToolTipText(MouseEvent)`. The expansion state is kept across a rebuild by class
 name.
 
+As built in slice 2 (`UserTypeTree`, tested without a display by `UserTypeTreeTest`),
+where the rules above leave a choice:
+
+- **A user interface that extends another has a node for it too**, collapsed, as a
+  user type has for the interfaces it implements. Under a user interface that node
+  also has the fields of the extended interface, since the entry of the extending
+  interface lists only the fields it declares itself; under a user type it has not
+  (rule 5).
+- **No node for an interface through which a type has nothing but fields**: the node
+  would be an empty one. The tool tip of the type names the interface.
+- **Holder classes are collapsed at first** (rule 6 read to the letter); a class with
+  many static operations then does not push the types out of sight.
+- **Nothing can be selected**: the tree has no selection model, so a click does not
+  paint a row as selected.
+- The tree shows the catalogue it is given (`setCatalog`, or `refresh()` for the
+  current one) and does nothing when that is the one it shows. The reduced form of
+  rule 8 is not built yet (slice 3).
+
 ### 4.3 The Ops tab
 
 With the tree in place the user operations leave the Ops tab (decision 6):
@@ -227,7 +246,13 @@ from the map (`UserSignatureTest`, `UserSeqOpsTest`) read it from the catalogue;
 reload test becomes the identity test of the catalogue.
 
 The list and its renderer move out of `AspectEditorTab` into a class of their own, so
-that the Ops tab can also be shown where nothing is edited.
+that the Ops tab can also be shown where nothing is edited (slice 4).
+
+As built in slice 2: the syntax help of an editor is built once again, so the removal
+of the listener of a superseded help (80ecb49ed) went with the staleness test. The
+catalogue has no syntax item (`[int:]self.intField`), and nothing shows one any more;
+the tests that asserted it now assert `Op.form()` and `Op.line()` (`intField: int`,
+form `FIELD`). `testOpDocReload` went, `UserCatalogTest.testReload` covers it.
 
 ### 4.4 Where each is shown
 
@@ -292,6 +317,9 @@ tabs of its lower half. The control display has one panel either way.
   installed only for rules. The listener becomes unconditional and the restored index
   is clamped; "User types" is the last tab, so its coming and going does not shift the
   others.
+- As built in slice 2, all of this is in `AspectTab.getUpperInfoPanel()`, where the
+  listener was installed; `ResourceDisplay` did not change. When the tab goes while it
+  is selected, the tab before it is selected and remembered.
 
 ### 4.7 Operations at the point of use
 

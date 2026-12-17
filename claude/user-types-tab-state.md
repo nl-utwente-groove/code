@@ -1,6 +1,6 @@
 # gh #945, user types and operations in the Simulator: handoff state
 
-*State of 2026-12-17, after slice 1. The design is `claude/user-types-tab.md`; read that
+*State of 2026-12-17, after slice 2. The design is `claude/user-types-tab.md`; read that
 first. This file only says where the work stands.*
 
 ## Goal
@@ -13,83 +13,85 @@ All six slices of section 7 of the design note in release 8.1.0 (Arend, 2026-12-
   the choices of the revision (section 9).
 - **Slice 1, the catalogue**: `algebra.UserCatalog`, reached through
   `UserSignature.getCatalog()`, with `UserCatalogTest` on the fixture classes. Section
-  4.1 of the note describes it as built. No GUI uses it yet.
+  4.1 of the note describes it as built.
+- **Slice 2, the tree and the tab**: `gui/tree/UserTypeTree` over the catalogue; the tab
+  "User types" as the last tab of the upper info panel of the graph tabs
+  (`AspectTab.getUpperInfoPanel`), there only while the catalogue is not empty; the
+  listener on that panel for every resource kind and the restored index clamped; the
+  user operations out of `Algebras.getOpDocMap()` and so out of the Ops tab, with the
+  reset through `UserSignature.addUser` and the staleness test in `AspectEditorTab`
+  gone. Sections 4.2, 4.3 and 4.6 of the note say what was chosen where the design left
+  a choice. Tests: `UserTypeTreeTest` (no display needed, in the default suite) and
+  `UserTypeTabGuiTest` (the GUI test of section 7).
 - Arend's decision on the panel of the Ops tab (2026-12-17, "Keep Ops in the lower
   panel"): the lower info panel, as in the table of section 4.4 of the note. Slice 4
   is built to that.
-- Gates of slice 1: the suite with the slow tests and without the GUI tests, 1308
-  tests in 204 classes, no failures, one skip (`UpdateCheckTest.testSaveLink`, which
-  assumes that a symbolic link can be made); the null check of the whole project at
-  its baseline of 13 task-tag warnings.
-- Branch `gh945-user-types-tab`, with master merged in (775914d92, which has gh #951).
-  Not pushed.
+- Gates of slice 2: the suite with the slow tests and without the GUI tests, 1312
+  tests in 205 classes, no failures, one skip (`UpdateCheckTest.testSaveLink`, which
+  assumes that a symbolic link can be made), run with `groove.samples.dir` and
+  `groove.grammars.dir` so that `GrammarsTest` had its corpus; the null check of the
+  whole project at its baseline of 13 task-tag warnings. **The GUI tests are not run
+  yet**, see "Open with Arend".
 
-## What slice 1 left as it was
+## Chosen in slice 2, for Arend to see
 
-- `Algebras.getOpDocMap()` still has the user operations, built by
-  `UserCatalog.createHelp`, which the catalogue calls as well; the tool tip of an
-  operation in the catalogue is the one in the help map, plus the two marks of rule 7
-  (indeterminate, hides a built-in sequence operator), which the help map does not have.
-  Slice 2 removes the loop over `UserSignature.getImplementations()` from
-  `computeOpDocMap`, the reset through `UserSignature.addUser` in the static
-  initialiser below it and the staleness test in `AspectEditorTab`.
-- The tests that read the help of user operations from the map (`UserSignatureTest`:
-  `testOpDocMap`, `testOpDocPars`, `testOpDocFormat`, `testOpDocMethodForm`,
-  `testDeclaredField`, `testOpDocReload` and, going by the lines that call the map,
-  `testInterfaceOperators` and `testSequenceTail`; `UserSeqOpsTest.testHelp`) are
-  unchanged.
-  In slice 2 they read `UserCatalog.Op.toolTip()`, found through `getOp(Operator)`;
-  the ones that test the syntax item (`[int:]self.intField`) need another source, since
-  the catalogue keeps the tool tip and not the item: either `Op` gets the item as a
-  component, or those assertions go, the line of the operation being tested in
-  `UserCatalogTest`. `testOpDocReload` is covered by `UserCatalogTest.testReload`.
+The note has them in 4.2 and 4.3; in short:
 
-## Next: slice 2, the tree and the tab
+- A user interface that extends another has a collapsed node for it, as a type has for
+  the interfaces it implements (the proposal of the previous state file), and under an
+  interface that node also has the fields of the extended one.
+- No node for an interface through which a type has only fields.
+- Holder classes are collapsed at first; types and interfaces are expanded.
+- Nothing can be selected in the tree.
+- The tests that asserted the syntax item of a user operation (`[int:]self.intField`)
+  assert the form and the line of the operation in the catalogue instead; the catalogue
+  did not get the item, since nothing shows it any more.
 
-As in sections 4.2, 4.3, 4.4 and 4.6 of the note: `gui/tree/UserTypeTree` over the
-catalogue; the tab "User types" in the upper info panel of the graph tabs, present
-only when the catalogue is not empty; the listener and index repair in
-`ResourceDisplay`; the user operations out of the help map and the Ops tab, with the
-tests moved. Points that the catalogue settles or leaves to the tree:
+## Next: slice 3, the state display and the control display
 
-- `Entry.getLine()` is the name in bold, italic or plain; `Op.line()` is a
-  `util.line.Line`, to be turned into HTML with `toHTMLString()`. A static operation is
-  not underlined in the line: the tree does that, from `Op.isStatic()`.
-- `Entry.getOps()` has the instance operations by name and then the static ones by
-  name; the collapsed nodes of the interfaces go in between (rule 5), from
-  `Entry.getInterfaces()` and the `getOps()` of each of those that are not static.
-- `Entry.getInterfaces()` of a user type has all user interfaces it implements, also
-  through other interfaces, so `UserTypeStack` has both `UserContainer` and `UserNamed`
-  and no operation is shown twice if each interface node shows its own operations only.
-  A user interface has the interfaces it extends in the same way; the note does not say
-  whether the tree shows a node for them under an interface (4.2 has no example).
-  Proposed: yes, as under a type.
-- Under a type, the node of an interface shows the lines of the interface
-  (`push(int): user<UserContainer>`), not those of the overriding methods of the type
-  (`push(int): user<UserTypeStack>`). The catalogue has no line for the latter;
-  `Impl.refine(Class)` yields the overriding method if that is wanted.
-- The warning colour for an operation with `Op.hidden() != null` (rule 7) is for the
-  tree.
-- Gates of slice 2: the suite with slow tests, the null check, the GUI tests (ask
-  Arend first if he is at the machine), and the new GUI test of section 7.
+As in the table of 4.4 and in 4.6 of the note:
+
+- **State display**: its info panel is a single `TitledPanel` with the label tree
+  (`StateDisplay.createInfoPanel`); it becomes a tabbed pane with "Labels" and "User
+  types (reduced)". The reduced form is rule 8 of 4.2: the classes with their fields
+  only, no holder classes; user interfaces are listed (section 9, point 6).
+  `UserTypeTree` has no reduced form yet: a constructor flag, `createNode(Entry)`
+  leaving out the operations, the interface nodes and the holders. A catalogue with
+  holders only is then empty for the state display, so "present only when not empty"
+  has to be asked of the reduced tree, not of the catalogue.
+- **Control display**: one panel, tabbed: "Control syntax", "Ops" (slice 4), "User
+  types". `ControlDisplay.createInfoPanel` is a single `TitledPanel` now and
+  `buildInfoPanel` does nothing.
+- Both refresh at `Change.GRAMMAR`, by `UserTypeTree.refresh()`; the adding and removing
+  of the tab is as in `AspectTab.updateUserTypePanel`, which may be worth sharing.
+- `StateDisplay` sets the background of its label panel to `Values.STATE_BACKGROUND`;
+  the tree takes the background of its `TitledPanel` through `setEnabledBackground`.
+- `UserTypeTabGuiTest` finds the info panel of a graph tab as the showing tabbed pane
+  that has a tab "Labels"; once the state display has such a pane too, that still works
+  as long as the test has the host display in front.
+- Gates of slice 3: the suite with slow tests, the null check, the GUI tests (ask Arend
+  first if he is at the machine).
 
 ## Key files
 
 - `src/main/java/nl/utwente/groove/algebra/UserCatalog.java` and
   `src/test/java/nl/utwente/groove/test/algebra/UserCatalogTest.java`.
-- `src/main/java/nl/utwente/groove/algebra/UserSignature.java`: `getCatalog`,
-  `getUserClasses`, `getUserTypes()`, `getImplementations`, `isField`, `Impl`.
-- `src/main/java/nl/utwente/groove/algebra/Algebras.java`: `computeOpDocMap`,
-  `newOpTokenMap`.
-- For slice 2 and later: `gui/display/AspectTab.java` (upper info panel),
-  `AspectEditorTab.java` (syntax help, lines 409 to 531 use the help map),
-  `ResourceDisplay.java` (info tab index), `StateDisplay.java`, `ControlDisplay.java`,
+- `src/main/java/nl/utwente/groove/gui/tree/UserTypeTree.java`,
+  `src/test/java/nl/utwente/groove/test/gui/UserTypeTreeTest.java` and
+  `UserTypeTabGuiTest.java` next to it.
+- `src/main/java/nl/utwente/groove/gui/display/AspectTab.java`: `getUpperInfoPanel`,
+  `updateUserTypePanel`.
+- For slice 3 and later: `gui/display/StateDisplay.java`, `ControlDisplay.java`,
+  `AspectEditorTab.java` (the syntax help and its list, which slice 4 moves out),
   `gui/tree/TypeTree.java`, `gui/view/cell/AspectVertexCell.java`.
 
 ## Open with Arend
 
-Nothing. The reading by which a component that implements an operation of a user
-interface which is not declared a field stands in the node of that interface, which he
-had not seen, he accepted on 2026-12-17 ("The interface node reading is fine, go ahead
-with slice 2"); that is also the go-ahead for slice 2. Both of his answers of that day
-reached the session that built slice 1 through the session that wrote the design.
+- **The GUI tests of slice 2 are not run.** They open Simulator windows, his console
+  session was active, and the question whether to run them was not answered before
+  the session was interrupted. Command, from the worktree:
+  `mvn -q test "-Dexcluded.test.groups=" "-Dtest=*GuiTest" -DfailIfNoSpecifiedTests=false > gui.log 2>&1`
+  (through PowerShell, for the wildcard); expected are the nine classes of `test/gui`
+  that end in `GuiTest` plus `gui.jgraph.EditorCancelGuiTest`, among them the new
+  `UserTypeTabGuiTest`, which has not run at all yet.
+- The choices listed above under "Chosen in slice 2".
