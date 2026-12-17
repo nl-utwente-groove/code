@@ -371,8 +371,8 @@ public final class UserCatalog {
         for (var e : UserSignature.getImplementations().entrySet()) {
             var operator = e.getKey();
             var impl = e.getValue();
-            // the tokens are those of the operator documentation at the time it had
-            // the user operations, so that the texts are the same (see Algebras#getOpDocMap)
+            // the tokens are those of the documentation of the built-in operators
+            // (see Algebras#getOpDocMap), which had the user operations before gh #945
             tokenMap.put("Q" + operator.getName(), operator.getName());
             var help = createHelp(operator, impl, tokenMap);
             var hidden = UserSignature.getHiddenSeqSort(operator);
@@ -549,7 +549,7 @@ public final class UserCatalog {
      * what is shown for them, which has to hold the name of the operator
      * prefixed by {@code Q}
      */
-    static Help createHelp(Operator op, Impl impl, Map<String,String> tokenMap) {
+    private static Help createHelp(Operator op, Impl impl, Map<String,String> tokenMap) {
         var exec = impl.executable();
         boolean isField = UserSignature.isField(op);
         boolean hasReceiver = exec instanceof Method m && !Modifier.isStatic(m.getModifiers());

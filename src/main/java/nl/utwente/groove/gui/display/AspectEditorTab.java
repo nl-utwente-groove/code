@@ -401,14 +401,7 @@ final public class AspectEditorTab extends AspectTab
     @Override
     protected JComponent getLowerInfoPanel() {
         JComponent result = this.syntaxHelp;
-        // the syntax help lists the user operations, hence it is out of date once
-        // new user classes have been loaded; this shows in the operator
-        // documentation, which is then computed anew. Testing for that here,
-        // rather than registering for a reset at the user signature, avoids a
-        // registration that outlives this tab
-        var opDocs = Algebras.getOpDocMap();
-        if (result == null || opDocs != this.syntaxHelpOps) {
-            this.syntaxHelpOps = opDocs;
+        if (result == null) {
             this.syntaxHelp = result = createSyntaxHelp();
         }
         return result;
@@ -416,9 +409,6 @@ final public class AspectEditorTab extends AspectTab
 
     /** Syntax help panel. */
     private JComponent syntaxHelp;
-
-    /** The operator documentation from which {@link #syntaxHelp} was built. */
-    private HelpMap syntaxHelpOps;
 
     /** Creates and returns a panel for the syntax descriptions. */
     private JComponent createSyntaxHelp() {
@@ -461,18 +451,9 @@ final public class AspectEditorTab extends AspectTab
                 tabbedPane.setSelectedIndex(index);
             }
         };
-        // the listener of a superseded syntax help has to make way
-        var oldListener = this.syntaxHelpListener;
-        if (oldListener != null) {
-            getCanvas().removeCanvasListener(oldListener);
-        }
         getCanvas().addCanvasListener(listener);
-        this.syntaxHelpListener = listener;
         return result;
     }
-
-    /** The listener that switches the tabs of {@link #syntaxHelp}. */
-    private GraphCanvasListener<@NonNull AspectGraph> syntaxHelpListener;
 
     /**
      * Creates and returns a list of aspect descriptions.

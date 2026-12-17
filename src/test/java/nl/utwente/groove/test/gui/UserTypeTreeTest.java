@@ -1,0 +1,290 @@
+/* GROOVE: GRaphs for Object Oriented VErification
+ * Copyright 2003--2023 University of Twente
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND,
+ * either express or implied. See the License for the specific
+ * language governing permissions and limitations under the License.
+ *
+ * $Id$
+ */
+package nl.utwente.groove.test.gui;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.awt.event.MouseEvent;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+
+import javax.swing.tree.TreeNode;
+import javax.swing.tree.TreePath;
+
+import org.eclipse.jdt.annotation.NonNullByDefault;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+
+import nl.utwente.groove.algebra.UserSignature;
+import nl.utwente.groove.gui.tree.UserTypeTree;
+import nl.utwente.groove.util.AIGenerated;
+import nl.utwente.groove.util.QualName;
+import nl.utwente.groove.util.parse.FormatException;
+
+/**
+ * Tests the tree of the user classes (gh #945) on the fixture classes of
+ * {@code nl.utwente.groove.test.algebra.user}: the nodes and their order,
+ * which of them are expanded, and that the expansion survives the loading of
+ * the user classes.
+ * The tree is not shown, so this test does not need a display.
+ * @author Arend Rensink
+ * @version $Revision$
+ */
+@NonNullByDefault
+@AIGenerated("Claude Fable 5.2, 2026-12")
+public class UserTypeTreeTest {
+    /** Unloads the user classes. */
+    @AfterEach
+    public void tearDown() {
+        UserSignature.setUserClass(Collections.emptyList());
+    }
+
+    /** The nodes of the user classes, in the order and with the lines of the design. */
+    @Test
+    public void testNodes() {
+        load("UserOps", "UserTypeIntString", "UserTypeDocumented", "UserTypeStack");
+        var tree = new UserTypeTree();
+        assertNull(tree.getCatalog());
+        assertEquals(List.of(), texts(root(tree)));
+        assertSame(UserSignature.getCatalog(), tree.refresh());
+        assertSame(UserSignature.getCatalog(), tree.getCatalog());
+        // user types and user interfaces by name, then the other classes
+        assertEquals(List
+            .of("UserContainer", "UserNamed", "UserTypeDocumented", "UserTypeIntString",
+                "UserTypeStack", "UserOps"),
+                     texts(root(tree)));
+        // a user interface: fields, operations, the user interfaces that it extends
+        var container = child(root(tree), "UserContainer");
+        assertEquals(List
+            .of("items: intseq", "isEmpty(): bool", "next(): int", "push(int): user<UserContainer>",
+                "sameItems(user<UserContainer>): bool", "UserNamed"),
+                     texts(container));
+        assertEquals(List.of("name(): string"), texts(child(container, "UserNamed")));
+        assertEquals(List.of("name(): string"), texts(child(root(tree), "UserNamed")));
+        // a user type: fields, operations on a value, static operations
+        var documented = child(root(tree), "UserTypeDocumented");
+        assertEquals(List
+            .of("value: int", "plus(int): int", "scaledBy(int): int", "addUp(int, int): int",
+                "isBetween(int, int, int): bool", "nought(): int", "whole(int): int"),
+                     texts(documented));
+        // only the static operations are underlined
+        assertEquals(List.of(false, false, false, true, true, true, true),
+                     children(documented).stream().map(n -> n.toString().contains("<u>")).toList());
+        // a user type has the operations of a user interface in the node of that interface,
+        // without the fields, which are its own
+        var stack = child(root(tree), "UserTypeStack");
+        assertEquals(List.of("items: intseq", "UserContainer", "UserNamed"), texts(stack));
+        assertEquals(List
+            .of("isEmpty(): bool", "next(): int", "push(int): user<UserContainer>",
+                "sameItems(user<UserContainer>): bool"),
+                     texts(child(stack, "UserContainer")));
+        assertEquals(List.of("name(): string"), texts(child(stack, "UserNamed")));
+        // the line of a class is in bold for a user type and in italic for a user interface
+        assertEquals("<html><strong>UserTypeStack</strong></html>", stack.toString());
+        assertEquals("<html><i>UserContainer</i></html>", container.toString());
+        var ops = child(root(tree), "UserOps");
+        assertEquals("<html>UserOps</html>", ops.toString());
+        assertTrue(children(ops).stream().allMatch(n -> n.toString().contains("<u>")));
+    }
+
+    /** A user interface without operations on a value has no node under a user type
+     * that implements it: the fields are those of the user type.
+     */
+    @Test
+    public void testFieldInterface() {
+        load("UserTypeBox", "UserTypeCrate");
+        var tree = new UserTypeTree();
+        tree.refresh();
+        // the component volume implements an operation that is no field
+        var box = child(root(tree), "UserTypeBox");
+        assertEquals(List.of("weight: int", "label: int", "UserSized"), texts(box));
+        assertEquals(List.of("volume(): int"), texts(child(box, "UserSized")));
+    }
+
+    /** An operation that hides a built-in operator on sequences has a colour. */
+    @Test
+    public void testHidden() {
+        load("UserOpsSeqName", "UserOps", "UserTypeIntString");
+        var tree = new UserTypeTree();
+        tree.refresh();
+        var elems = children(child(root(tree), "UserOpsSeqName"))
+            .stream()
+            .filter(n -> toText(n).startsWith("elems("))
+            .findFirst()
+            .orElseThrow();
+        assertTrue(elems.toString().contains("color"), elems.toString());
+        assertTrue(children(child(root(tree), "UserOps"))
+            .stream()
+            .noneMatch(n -> n.toString().contains("color")));
+    }
+
+    /** User types and user interfaces are expanded at first, the nodes below them
+     * and the other classes are not; the expansion is kept when the user classes
+     * are loaded anew.
+     */
+    @Test
+    public void testExpansion() {
+        load("UserOps", "UserTypeIntString", "UserTypeDocumented", "UserTypeStack");
+        var tree = new UserTypeTree();
+        tree.refresh();
+        assertEquals(List
+            .of("UserContainer", "UserNamed", "UserTypeDocumented", "UserTypeIntString",
+                "UserTypeStack"),
+                     expanded(tree));
+        // collapse a type, expand a class of static operations and an interface under a type
+        tree.collapsePath(path(tree, "UserTypeDocumented"));
+        tree.expandPath(path(tree, "UserOps"));
+        tree.expandPath(path(tree, "UserTypeStack", "UserNamed"));
+        var expected = List
+            .of("UserContainer", "UserNamed", "UserTypeIntString", "UserTypeStack",
+                "UserTypeStack/UserNamed", "UserOps");
+        assertEquals(expected, expanded(tree));
+        // the same catalogue leaves the tree as it is
+        var root = root(tree);
+        tree.refresh();
+        assertSame(root, root(tree));
+        // the same classes, loaded anew
+        load("UserOps", "UserTypeIntString", "UserTypeDocumented", "UserTypeStack");
+        tree.refresh();
+        assertEquals(expected, expanded(tree));
+        // a class that was not there before is expanded as at first
+        load("UserOps", "UserTypeIntString", "UserTypeDocumented", "UserTypeStack",
+             "UserTypeCounter");
+        tree.refresh();
+        assertEquals(List
+            .of("UserContainer", "UserNamed", "UserTypeCounter", "UserTypeIntString",
+                "UserTypeStack", "UserTypeStack/UserNamed", "UserOps"),
+                     expanded(tree));
+        // without user classes the tree is empty
+        tearDown();
+        assertTrue(tree.refresh().isEmpty());
+        assertEquals(List.of(), texts(root(tree)));
+    }
+
+    /** The tool tip of a node is the documentation of its class or operation. */
+    @Test
+    public void testToolTips() {
+        load("UserTypeDocumented");
+        var tree = new UserTypeTree();
+        var catalog = tree.refresh();
+        var entry = catalog.getEntries().get(0);
+        // row 0 is the class, row 1 its field
+        assertEquals(entry.getToolTip(), toolTip(tree, 0));
+        assertEquals(entry.getFields().get(0).toolTip(), toolTip(tree, 1));
+        assertEquals(entry.getOps().get(0).toolTip(), toolTip(tree, 2));
+        var bounds = tree.getRowBounds(tree.getRowCount() - 1);
+        assertNull(tree
+            .getToolTipText(new MouseEvent(tree, MouseEvent.MOUSE_MOVED, 0, 0, bounds.x,
+                bounds.y + 2 * bounds.height, 0, false)));
+    }
+
+    /** Returns the tool tip that a tree shows for the mouse over a given row. */
+    private String toolTip(UserTypeTree tree, int row) {
+        var bounds = tree.getRowBounds(row);
+        var result = tree
+            .getToolTipText(new MouseEvent(tree, MouseEvent.MOUSE_MOVED, 0, 0, bounds.x + 1,
+                bounds.y + 1, 0, false));
+        if (result == null) {
+            throw new AssertionError("No tool tip at row " + row);
+        }
+        return result;
+    }
+
+    /** Returns the paths of the inner nodes of a tree that show expanded,
+     * each as the texts of its nodes separated by slashes.
+     */
+    private List<String> expanded(UserTypeTree tree) {
+        var result = new ArrayList<String>();
+        for (var classNode : children(root(tree))) {
+            if (tree.isExpanded(path(tree, toText(classNode)))) {
+                result.add(toText(classNode));
+            }
+            for (var node : children(classNode)) {
+                if (!node.isLeaf() && tree.isExpanded(path(tree, toText(classNode), toText(node)))) {
+                    result.add(toText(classNode) + "/" + toText(node));
+                }
+            }
+        }
+        return result;
+    }
+
+    /** Returns the path in a tree to the node reached from the root through the nodes
+     * of given texts.
+     */
+    private TreePath path(UserTypeTree tree, String... texts) {
+        var result = new TreePath(root(tree));
+        for (var text : texts) {
+            result = result.pathByAddingChild(child((TreeNode) result.getLastPathComponent(), text));
+        }
+        return result;
+    }
+
+    /** Returns the root of a tree. */
+    private TreeNode root(UserTypeTree tree) {
+        return (TreeNode) tree.getModel().getRoot();
+    }
+
+    /** Returns the node of a given text below a given node. */
+    private TreeNode child(TreeNode parent, String text) {
+        return children(parent)
+            .stream()
+            .filter(n -> toText(n).equals(text))
+            .findFirst()
+            .orElseThrow(() -> new AssertionError("No node " + text + " in " + texts(parent)));
+    }
+
+    /** Returns the nodes below a given node. */
+    private List<TreeNode> children(TreeNode parent) {
+        var result = new ArrayList<TreeNode>();
+        for (int i = 0; i < parent.getChildCount(); i++) {
+            result.add(parent.getChildAt(i));
+        }
+        return result;
+    }
+
+    /** Returns the texts of the nodes below a given node, without their formatting. */
+    private List<String> texts(TreeNode parent) {
+        return children(parent).stream().map(this::toText).toList();
+    }
+
+    /** Returns the text of a node, which is HTML, without its formatting. */
+    private String toText(TreeNode node) {
+        return node
+            .toString()
+            .replaceAll("<[^>]*>", "")
+            .replace("&#60;", "<")
+            .replace("&#62;", ">");
+    }
+
+    private void load(String... classNames) {
+        var qualClassNames = Arrays.stream(classNames).map(PACKAGE_NAME::extend).toList();
+        try {
+            UserSignature.checkUserClass(qualClassNames).throwException();
+        } catch (FormatException exc) {
+            throw new AssertionError(exc.getMessage(), exc);
+        }
+        UserSignature.setUserClass(qualClassNames);
+    }
+
+    static private final QualName PACKAGE_NAME
+        = QualName.name("nl.utwente.groove.test.algebra.user");
+}

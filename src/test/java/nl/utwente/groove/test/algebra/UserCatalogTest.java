@@ -282,9 +282,9 @@ public class UserCatalogTest {
         }
     }
 
-    /** The documentation of an operation is that of the operator documentation,
-     * with an addition for an indeterminate operation and for one that hides
-     * a built-in operator on sequences.
+    /** Every operation has its documentation, with an addition for an indeterminate
+     * operation and for one that hides a built-in operator on sequences;
+     * the documentation of the built-in operators has none of the user operations.
      */
     @Test
     public void testOpToolTips() {
@@ -295,9 +295,7 @@ public class UserCatalogTest {
             var op = op(operator.getName());
             assertSame(op, catalog.getOp(operator));
             assertNull(op.hidden());
-            if (!operator.isIndeterminate()) {
-                assertTrue(docMap.containsValue(op.toolTip()), op.name());
-            }
+            assertFalse(docMap.containsValue(op.toolTip()), op.name());
         }
         var randomInt = op("randomInt");
         assertTrue(randomInt.operator().isIndeterminate());

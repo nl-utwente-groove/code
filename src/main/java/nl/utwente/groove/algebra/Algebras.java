@@ -74,7 +74,9 @@ public class Algebras {
     }
 
     /**
-     * Returns a syntax helper mapping for all operators.
+     * Returns a syntax helper mapping for all built-in operators.
+     * The user operations are documented by the catalogue of the user classes
+     * (see {@link UserSignature#getCatalog()}).
      */
     public static HelpMap getOpDocMap() {
         return opDocMap.get();
@@ -140,12 +142,6 @@ public class Algebras {
                 result.add(help);
             }
         }
-        // the user operations, documented as the catalogue of the user classes has them
-        for (var e : UserSignature.getImplementations().entrySet()) {
-            var name = e.getKey().getName();
-            sigMap.put("Q" + name, name);
-            result.add(UserCatalog.createHelp(e.getKey(), e.getValue(), sigMap));
-        }
         return result;
     }
 
@@ -167,11 +163,6 @@ public class Algebras {
 
     /** Syntax helper map for operators, from syntax items to associated tool tips. */
     private static final Factory<HelpMap> opDocMap = lazy(Algebras::computeOpDocMap);
-    static {
-        // the operator documentation includes the user operations. The reset is
-        // registered once, here, rather than upon every computation
-        UserSignature.addUser(() -> opDocMap.reset());
-    }
 
     /**
      * Returns a syntax helper mapping for all operators.
