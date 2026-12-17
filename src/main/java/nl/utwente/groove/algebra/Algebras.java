@@ -18,18 +18,13 @@ package nl.utwente.groove.algebra;
 
 import static nl.utwente.groove.util.Factory.lazy;
 
-import java.lang.reflect.Constructor;
-import java.lang.reflect.Executable;
 import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
-import java.lang.reflect.Parameter;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.TypeVariable;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
-import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -39,9 +34,6 @@ import nl.utwente.groove.annotation.HelpMap;
 import nl.utwente.groove.annotation.OpSymbol;
 import nl.utwente.groove.annotation.ToolTipBody;
 import nl.utwente.groove.annotation.ToolTipHeader;
-import nl.utwente.groove.annotation.ToolTipPars;
-import nl.utwente.groove.annotation.UserOperation;
-import nl.utwente.groove.annotation.UserType;
 import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.Exceptions;
 import nl.utwente.groove.util.Factory;
@@ -148,137 +140,30 @@ public class Algebras {
                 result.add(help);
             }
         }
+        // the user operations, documented as the catalogue of the user classes has them
         for (var e : UserSignature.getImplementations().entrySet()) {
             var name = e.getKey().getName();
             sigMap.put("Q" + name, name);
-            var impl = e.getValue();
-            var exec = impl.executable();
-            Help help = createUserHelp(exec, UserSignature.isField(e.getKey()), sigMap);
-            if (help != null) {
-                var sources = new StringBuilder("Declared in ");
-                sources.append(Help.source(exec.getDeclaringClass().getCanonicalName()));
-                // an operation of a user interface lists the user types that implement it
-                var receiver = impl.receiver();
-                if (receiver != null && receiver.isInterface()) {
-                    var userTypes = UserSignature.getUserTypes(receiver);
-                    for (int i = 0; i < userTypes.size(); i++) {
-                        sources.append(i == 0
-                            ? "; implemented by "
-                            : ", ");
-                        sources.append(Help.source(userTypes.get(i).getCanonicalName()));
-                    }
-                }
-                help.addBody("<p style=\"margin-top:5;\"/>" + sources);
-                // parameter documentation, for the operands rather than the
-                // Java parameters: a non-static operation has its receiving
-                // object as additional first operand
-                var parSorts = e.getKey().getParamSorts();
-                // the lines provided by the user are for the Java parameters;
-                // they may be too few or too many, which should not be fatal
-                var pars = exec.getAnnotation(ToolTipPars.class);
-                var userDocs = pars == null
-                    ? new String[0]
-                    : pars.value();
-                int receiverCount = parSorts.size() - exec.getParameterCount();
-                for (int i = 0; i < parSorts.size(); i++) {
-                    int userIx = i - receiverCount;
-                    boolean isTail = e.getKey().hasTail() && i == parSorts.size() - 1;
-                    // a tail of system values may also be given as one sequence
-                    var seqSort = e.getKey().getTailSeqSort();
-                    help
-                        .addPar(0 <= userIx && userIx < userDocs.length
-                            ? userDocs[userIx]
-                            : isTail
-                                ? "any number of " + parSorts.get(i).name() + "-typed expressions"
-                                    + (seqSort == null
-                                        ? ""
-                                        : ", or one " + seqSort.name() + "-typed expression")
-                                : parSorts.get(i).name() + "-typed expression");
-                }
-                result.add(help);
-            }
+            result.add(UserCatalog.createHelp(e.getKey(), e.getValue(), sigMap));
         }
         return result;
     }
 
-    /**
-     * Creates a syntax help object for a user-defined operation, being either
-     * a {@link UserType}-annotated record constructor or a
-     * {@link UserOperation}-annotated method. The syntax line is derived from
-     * the signature, with the {@link Sort#USER} sort as optional prefix.
-     * An operation that has a receiving object is shown in method form, which is
-     * how a call of it is displayed (gh #951); the call form, with the receiving
-     * object as first argument, is named in the body. A field of a user type is
-     * an operation of that kind without arguments, shown without parentheses and
-     * with its own sort as optional prefix.
-     * Returns {@code null} if the executable is neither of the above.
-     * @param exec the constructor or method that implements the operation
-     * @param isField flag indicating that the operation is a field of a user type
+    /** Returns a fresh mapping from the tokens in the documentation of an operator
+     * to the text shown for them: the tokens of the syntax descriptions,
+     * and the names of the built-in operators prefixed by {@code Q}.
      */
-    private static Help createUserHelp(Executable exec, boolean isField,
-                                       Map<String,String> tokenMap) {
-        String opName = null;
-        String resultSort = null;
-        var parNames = new LinkedList<String>();
-        switch (exec) {
-        case Constructor<?> c:
-            var claz = c.getDeclaringClass();
-            if (claz.getAnnotation(UserType.class) != null) {
-                opName = claz.getSimpleName();
-                resultSort = Sort.USER.name();
-            }
-            break;
-        case Method m:
-            if (isField || m.getAnnotation(UserOperation.class) != null) {
-                opName = m.getName();
-                if (!Modifier.isStatic(m.getModifiers())) {
-                    parNames.add(SELF_NAME);
-                }
-                var sort = Sort.toSort(m.getReturnType());
-                assert sort != null; // guaranteed by the UserSignature validation
-                resultSort = sort.name();
-            }
-        }
-        Help result = null;
-        if (opName != null) {
-            Arrays.stream(exec.getParameters()).map(Parameter::getName).forEach(parNames::add);
-            if (Operator.getTailType(exec) != null) {
-                // the last parameter stands for any number of arguments; this is marked by
-                // a star, as the syntax text of the help cannot hold dots
-                parNames.add(parNames.removeLast() + "*");
-            }
-            String syntaxText = "[" + (isField
-                ? resultSort
-                : Sort.USER.name()) + ":]";
-            // the syntax line of the call form; the dots are for the concatenation
-            String callText = "Q" + opName + Strings.toString(parNames.toArray(), "(", ")", ",");
-            boolean hasReceiver = SELF_NAME.equals(parNames.peekFirst())
-                && exec instanceof Method m && !Modifier.isStatic(m.getModifiers());
-            if (hasReceiver) {
-                var argNames = parNames.subList(1, parNames.size());
-                syntaxText += SELF_NAME + ".DOT.Q" + opName;
-                if (!isField) {
-                    syntaxText += Strings.toString(argNames.toArray(), "(", ")", ",");
-                }
-            } else {
-                syntaxText += callText;
-            }
-            result = Help.createOpHelp(exec, opName, syntaxText, resultSort, tokenMap);
-            if (isField && exec.getAnnotation(ToolTipHeader.class) == null) {
-                result.setHeader("Field " + Help.source(opName));
-            }
-            if (hasReceiver) {
-                result.addBody("Can also be written " + Help.source(callText) + ".");
-            }
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    static Map<String,String> newOpTokenMap() {
+        Map<String,String> result = new HashMap<>(tokenMap);
+        for (Method method : GSignature.class.getMethods()) {
+            result.put("Q" + method.getName(), method.getName());
         }
         return result;
     }
 
     /** Name of the type variable of {@link GSignature} for the elements of a sequence. */
     static private final String ELEM_NAME = "ELEM";
-
-    /** Parameter name for the receiving object of a non-static user operation. */
-    static private final String SELF_NAME = "self";
 
     /** Syntax helper map for operators, from syntax items to associated tool tips. */
     private static final Factory<HelpMap> opDocMap = lazy(Algebras::computeOpDocMap);

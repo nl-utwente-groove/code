@@ -122,7 +122,9 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
         userTypes.clear();
         typeNames.clear();
         userClassNames.clear();
+        userClasses.clear();
         operators.reset();
+        catalog.reset();
         var classes = toClasses(classNames);
         var result = new FallibleObject<>(new LinkedHashMap<Operator,Impl>());
         parseUserClasses(result, classes.get());
@@ -140,6 +142,7 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
             addUserInterfaces(all, claz);
             all.add(claz);
         }
+        userClasses.addAll(all);
         for (var claz : all) {
             userClassNames.add(claz.getSimpleName());
             if (claz.getAnnotation(UserInterface.class) != null) {
@@ -907,7 +910,7 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
      * which is one with arguments of unknown sort (see {@code ExprTree.toCallExprs}; gh #942).
      */
     @AIGenerated("Claude Fable 5.2, 2026-12")
-    static private @Nullable Sort getHiddenSeqSort(Operator op) {
+    static @Nullable Sort getHiddenSeqSort(Operator op) {
         for (var sort : Sort.values()) {
             if (sort.isSequence() && sort.getOperator(op.getName()) != null) {
                 return sort;
@@ -1757,6 +1760,19 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
     /** The simple names of the currently loaded user classes. */
     static private final Set<String> userClassNames = new LinkedHashSet<>();
 
+    /** Returns the currently loaded user classes, in the order in which they were loaded:
+     * the user types, the classes that hold static user operations and the user interfaces,
+     * including the user interfaces that were not named but are implemented
+     * or extended by a class that was (see {@link #addUserInterfaces}).
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    static List<Class<?>> getUserClasses() {
+        return Collections.unmodifiableList(userClasses);
+    }
+
+    /** The currently loaded user classes. */
+    static private final List<Class<?>> userClasses = new ArrayList<>();
+
     /** Returns the user types that the values of a given expression without
      * declared variables can have (see {@link #getTypeSet(Expression, SortMap)}).
      */
@@ -2235,6 +2251,12 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
         return userTypes.stream().filter(type::isAssignableFrom).toList();
     }
 
+    /** Returns the currently loaded user types, in the order in which they were loaded. */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    static List<Class<?>> getUserTypes() {
+        return Collections.unmodifiableList(userTypes);
+    }
+
     /** Returns a description of a user type or user interface for messages:
      * its name, followed for a user interface by the names of the user types
      * that implement it (see {@link #getUserTypes}).
@@ -2333,6 +2355,18 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
         }
         return result;
     }
+
+    /** Returns the catalogue of the currently loaded user classes (gh #945).
+     * The catalogue is another object after the user classes have been loaded anew,
+     * also if they are the same classes.
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public static UserCatalog getCatalog() {
+        return catalog.get();
+    }
+
+    /** Lazily computed catalogue of the user classes. */
+    static private final Factory<UserCatalog> catalog = Factory.lazy(UserCatalog::compute);
 
     /** Adds a reset method of a user that needs to be invoked when a new user class is loaded. */
     static public void addUser(Callback user) {
