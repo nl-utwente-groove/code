@@ -2,7 +2,8 @@
 
 *Proposal of 2026-12-14, revised 2026-12-17 for Arend's decisions of that day (section 8)
 and for gh #951, which is on master since then (775914d92). Nothing is built. Section 9
-lists what the revision chose on its own and still needs a yes.*
+lists what the revision chose on its own and what Arend said to it; one point is open,
+the panel of the Ops tab (section 4.5).*
 
 ## 1. The request, and how it is read here
 
@@ -85,7 +86,7 @@ public record UserCatalog(List<Entry> entries) {
 
     /** A loaded user class. */
     public record Entry(Class<?> claz, ClassKind kind,
-        List<Op> fields,               // TYPE: its components, in declaration order;
+        List<Op> fields,               // TYPE: its fields, in declaration order;
                                        // INTERFACE: its declared fields
         List<Op> ops,                  // the other operations declared here, by name
         List<Entry> interfaces,        // TYPE: the user interfaces it implements
@@ -134,9 +135,12 @@ Stack
     items: intseq
     reverse(): user<Stack>
   > Container
+    ofSize(int): user<Stack>       underlined: static
 UserOps                            plain
     addUp(int, int): int           underlined: static
 ```
+
+(`ofSize` is made up for the example, to show where a static operation of a type goes.)
 
 Rules of the layout:
 
@@ -146,17 +150,22 @@ Rules of the layout:
    class, the interfaces and the `@UserDisplay` method if any; that of an interface the
    implementing user types.
 2. **Fields first**, as the attributes of a node type in the Labels panel and rendered
-   by the same method (`Sort.toLine`): `items: intseq`. For a user type these are its
-   components in declaration order, for a user interface its declared fields.
-3. **Then the operations, in method form without the receiver**:
-   `push(int): user<Container>`, which is what is written after `s.`, as a field line
-   is. Instance operations first, by name; then the static ones, underlined (the UML
-   convention), which are called without a receiver: `addUp(1, 2)`. Parameter names are
+   by the same method (`Sort.toLine`): `items: intseq`. A field is what is written as
+   one (`UserSignature.isField`): for a user type its components in declaration order,
+   for a user interface its declared fields. A component that implements an operation
+   of a user interface that is not declared a field is written `v.items()` and is
+   therefore no field here: it is one of the instance operations, `items(): intseq`,
+   in the node of that interface (rule 5).
+3. **Then all instance operations, then the static ones, both by name**, in method
+   form without the receiver: `push(int): user<Container>`, which is what is written
+   after `s.`, as a field line is. A static operation is underlined (the UML
+   convention) and is called without a receiver: `addUp(1, 2)`. Parameter names are
    left to the tool tip, since they are often not in the class file.
 4. **Types are written as in graphs and control programs**: a system sort by its
    keyword, a user value as `user<Name>` or `userseq<Name>`, a tail as `int*`.
-5. **Then one collapsed node per user interface** of a user type, with the operations
-   the type has through it, fields left out (they are under rule 2).
+5. **The instance operations of a user type** are its own, followed by one collapsed
+   node per user interface with the operations the type has through it, fields left
+   out (they are under rule 2). The static operations come after these nodes.
 6. **Top level:** user types and user interfaces together by simple name, holder
    classes after them. Types and interfaces are expanded at first.
 7. **Marks:** an indeterminate operation and an operation that hides a built-in
@@ -205,7 +214,36 @@ that the Ops tab can also be shown where nothing is edited.
   shows that, and the errors stay where they are reported now (the grammar property).
 - Prolog sees user values as Java object terms and cannot call the operations.
 
-### 4.5 Refresh and tab selection
+### 4.5 Open: the Ops tab in the upper panel instead?
+
+Arend's question of 2026-12-17. The table of 4.4 has the Ops tab in the lower panel.
+The alternative: a tab "Ops" in the upper panel of the rule and host tabs, next to
+"User types", and out of the syntax help of the editors.
+
+For the upper panel:
+
+- Built-in and user operations stand side by side, as two tabs of one pane.
+- The upper panel exists in every tab, so view and editor are alike without further
+  work, and the lower panel of a rule view stays what it is: the nesting levels, and
+  nothing for a rule without them.
+
+For the lower panel:
+
+- The two panels have different subjects now: the upper one is about this grammar and
+  this graph (its labels, its properties, its user types), the lower one about the
+  language (the syntax help). The built-in operators are language.
+- In an editor the two can be seen at once: the user types above, the built-in
+  operators below, with the Expr tab that explains how they are combined next to the
+  Ops tab. In one tabbed pane only one of them shows at a time.
+- A rule tab would get four upper tabs (Labels, Properties, User types, Ops) in a
+  narrow panel.
+
+Advice: the lower panel, mainly for the second point; what it costs is that a rule
+view always has a split info panel, with the nesting levels and the operators as two
+tabs of its lower half. The control display has one panel either way. Slices 1 to 3
+do not depend on the answer; slice 4 does.
+
+### 4.6 Refresh and tab selection
 
 - One tree per place, all over the same catalogue object. A Swing component has one
   parent, and moving a single tree between displays at every switch is fragile.
@@ -218,7 +256,7 @@ that the Ops tab can also be shown where nothing is edited.
   is clamped; "User types" is the last tab, so its coming and going does not shift the
   others.
 
-### 4.6 Operations at the point of use
+### 4.7 Operations at the point of use
 
 The tab answers "what is there"; the question in front of a graph is "what can be done
 with *this*". Two additions (decision 5), both fed by one method `Entry.getSummary()`
@@ -249,7 +287,7 @@ fields left out since the value shows them):
 
 - **In the label tree itself.** The issue gives four reasons; the first is gone since
   gh #944, the others stand (no entries for data types, entries stand for cells, the
-  tree belongs to a graph). The link of 4.6 gives the connection without mixing them.
+  tree belongs to a graph). The link of 4.7 gives the connection without mixing them.
 - **A display of its own, next to Prolog and Groovy.** Fits the grammar-level nature,
   but the content is wanted next to a graph or program, and the displays are for
   resources that can be edited.
@@ -286,30 +324,32 @@ tree, so that no state of master is without a listing.
    type is its name, the constructor call is in the tool tip.
 4. **Scope:** state and control display too; in the state display only the type names
    and the fields.
-5. **Point of use:** as proposed (4.6).
+5. **Point of use:** as proposed (4.7).
 6. **Ops tab:** the user operations are no longer in it. The tab itself is also shown
    when a rule is viewed and in the control display.
 7. **Presence:** the tab "User types" only when user classes are loaded.
 8. **Release:** all of it in 8.1.0.
 
-## 9. Chosen in the revision, to confirm
+## 9. Chosen in the revision, and what Arend said to it (2026-12-17)
+
+He commented on points 1 and 3; the others stood without comment and are taken as
+accepted.
 
 1. **Operations in method form without the receiver**, `push(int): user<Container>`,
    static ones underlined. The decision "call form" was taken on a note that showed
-   `push(self, int): Container` and predates gh #951 on master; with fields as
-   `items: intseq` the receiver is left out of both, and something has to tell
-   `v.plus(1)` from `whole(1)`. Alternative: `self.push(int)` and `whole(int)`.
+   `push(self, int): Container` and predates gh #951 on master. Arend: instance
+   operations first, static ones next, both by name. So it is in rule 3 of 4.2.
 2. **`user<Container>` in the lines**, not the bare name. It is what `Sort.toLine`
    gives for the fields, and what graphs and control programs show.
 3. **A component that implements an operation of a user interface that is not declared
-   a field** stands with the fields of its type, since the constructor term shows it,
-   but with parentheses: `items(): intseq`, as it has to be written. The state display
-   would otherwise show such a type without fields.
+   a field.** The revision put it with the fields, with parentheses. Arend: fields
+   first, all instance operations next; so it is an instance operation and stands with
+   those (rule 2 of 4.2). Read here as: in the node of its interface, where the other
+   operations of that interface are, since it is one of them. In the state display
+   such a type shows without that component.
 4. **Ops in the host view too.** Not asked for; the host editor has the tab since
-   gh #950, and the rule is then "where the editor has it, the view has it". Easy to
-   leave out.
-5. **The other help tabs** (Nodes, Edges, RegExpr, Expr) stay with the editors, as
-   asked.
+   gh #950, and the rule is then "where the editor has it, the view has it".
+5. **The other help tabs** (Nodes, Edges, RegExpr, Expr) stay with the editors.
 6. **State display:** user interfaces are listed (name and declared fields), since a
    declared attribute type can be one; holder classes are not.
 
