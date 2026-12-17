@@ -1,9 +1,10 @@
 # User types and operations in the Simulator (gh #945)
 
 *Proposal of 2026-12-14, revised 2026-12-17 for Arend's decisions of that day (section 8)
-and for gh #951, which is on master since then (775914d92). Nothing is built. Section 9
-lists what the revision chose on its own and what Arend said to it; one point is open,
-the panel of the Ops tab (section 4.5).*
+and for gh #951, which is on master since then (775914d92). Slice 1, the catalogue, is
+built (section 4.1 describes it as built); the rest is not. Section 9 lists what the
+revision chose on its own and what Arend said to it. The panel of the Ops tab is
+decided: the lower one (section 4.5).*
 
 ## 1. The request, and how it is read here
 
@@ -76,29 +77,60 @@ neutral view layer is touched in one place only (a tool tip, slice 5).
 ### 4.1 The catalogue (`algebra.UserCatalog`)
 
 `UserSignature` is over 2300 lines; the catalogue is a class of its own, built from
-`getImplementations()` and the lists of types and interfaces (which get package-private
-getters).
+`getImplementations()` and the lists of user types and of all user classes (which have
+package-private getters). As built in slice 1:
 
 ```java
-public record UserCatalog(List<Entry> entries) {
+public final class UserCatalog {
+    public List<Entry> getEntries();          // types and interfaces by name, then holders
+    public boolean isEmpty();
+    public @Nullable Entry getEntry(Class<?> userClass);
+    public @Nullable Entry getEntry(String name);   // a type or interface, as in user<Name>
+    public @Nullable Op getOp(Operator operator);
+
     public enum ClassKind { TYPE, INTERFACE, HOLDER }
-    public enum OpKind { FIELD, METHOD, STATIC }
+    public enum OpForm { CONSTRUCTOR, FIELD, METHOD, STATIC }
 
     /** A loaded user class. */
-    public record Entry(Class<?> claz, ClassKind kind,
-        List<Op> fields,               // TYPE: its fields, in declaration order;
-                                       // INTERFACE: its declared fields
-        List<Op> ops,                  // the other operations declared here, by name
-        List<Entry> interfaces,        // TYPE: the user interfaces it implements
-        List<Entry> implementers,      // INTERFACE: the user types that implement it
-        String toolTip) {}             // HTML; for a TYPE with the constructor call
+    public static final class Entry {
+        Class<?> getUserClass(); String getName(); ClassKind getKind();
+        Line getLine();                // the name; bold for a TYPE, italic for an INTERFACE
+        @Nullable Op getConstructor(); // TYPE only
+        List<Op> getFields();          // TYPE: its fields, in declaration order;
+                                       // INTERFACE: its declared fields, by name
+        List<Op> getOps();             // the other operations declared here: the ones
+                                       // on a value by name, then the static ones by name
+        List<Entry> getInterfaces();   // the user interfaces it implements or extends
+        List<Entry> getImplementers(); // INTERFACE: the user types that implement it
+        String getToolTip();           // HTML; for a TYPE with the constructor call
+    }
 
-    public record Op(Operator operator, UserSignature.Impl impl, OpKind kind,
-        String line,                   // as shown in the tree, see 4.2
-        String toolTip,                // HTML, as in the Ops tab now
-        @Nullable Sort hidden) {}      // built-in sequence operators it hides
+    public record Op(Operator operator, UserSignature.Impl impl, OpForm form,
+        Line line,                     // as shown in the tree, see 4.2
+        String toolTip,                // HTML, as in the Ops tab, plus the marks of rule 7
+        @Nullable Sort hidden) {}      // a sequence sort whose built-in operator it hides
 }
 ```
+
+Where this differs from the sketch of the proposal, and why:
+
+- **Classes with identity rather than records**, for the catalogue and its entries.
+  Entries refer to each other in both directions (interfaces and implementers), which
+  a record cannot be built with and whose generated `equals`, `hashCode` and `toString`
+  would not end; and a catalogue is tested for being up to date by identity, which the
+  `equals` of a record would blur.
+- **`OpForm` rather than `OpKind`**: `Operator.getKind()` yields a
+  `util.parse.OpKind`, which is something else.
+- **The constructor is an operation of the entry**, with form `CONSTRUCTOR`, so that
+  every operator of `getImplementations()` has exactly one `Op` (`getOp`) and the tests
+  of the constructor documentation have a place to read it from in slice 2.
+- **A line is a `util.line.Line`**, as `Sort.toLine` yields, which the tree turns into
+  HTML; whether an operation is static is not in the line (`Op.isStatic()`).
+- **The order of the top level is that of `getEntries()`** (rule 6 of 4.2), so that
+  the full and the reduced tree have it from one place.
+- **A user interface has `getInterfaces()` too**: the ones it extends.
+
+Further:
 
 - `UserSignature.getCatalog()` is lazy and reset with the user classes, like
   `getOperators()`. A reload yields another object, so a GUI component tests staleness
@@ -112,9 +144,12 @@ public record UserCatalog(List<Entry> entries) {
   operator of the interface: the entry of the type lists it all the same, since it is a
   component of the type.
 - The tool tip text of a user operation moves out of the loop in
-  `Algebras.computeOpDocMap` and `createUserHelp` into the catalogue, unchanged in
-  content: the header, the body, "Can also be written `push(self, arg)`", the
-  parameters, the declaring class and implementers.
+  `Algebras.computeOpDocMap` and `createUserHelp` into the catalogue
+  (`UserCatalog.createHelp`), unchanged in content: the header, the body, "Can also be
+  written `push(self, arg)`", the parameters, the declaring class and implementers.
+  The catalogue adds the two marks of rule 7 of 4.2 to it.
+- A class that is neither user type nor user interface and of which no operation
+  could be installed has no entry.
 
 ### 4.2 The tree (`gui/tree/UserTypeTree`)
 
@@ -214,7 +249,10 @@ that the Ops tab can also be shown where nothing is edited.
   shows that, and the errors stay where they are reported now (the grammar property).
 - Prolog sees user values as Java object terms and cannot call the operations.
 
-### 4.5 Open: the Ops tab in the upper panel instead?
+### 4.5 Decided: the Ops tab stays in the lower panel
+
+*Arend, 2026-12-17, after the advice below: "Keep Ops in the lower panel". The table of
+4.4 stands. The considerations are kept for the record.*
 
 Arend's question of 2026-12-17. The table of 4.4 has the Ops tab in the lower panel.
 The alternative: a tab "Ops" in the upper panel of the rule and host tabs, next to
@@ -240,8 +278,7 @@ For the lower panel:
 
 Advice: the lower panel, mainly for the second point; what it costs is that a rule
 view always has a split info panel, with the nesting levels and the operators as two
-tabs of its lower half. The control display has one panel either way. Slices 1 to 3
-do not depend on the answer; slice 4 does.
+tabs of its lower half. The control display has one panel either way.
 
 ### 4.6 Refresh and tab selection
 
@@ -329,6 +366,7 @@ tree, so that no state of master is without a listing.
    when a rule is viewed and in the control display.
 7. **Presence:** the tab "User types" only when user classes are loaded.
 8. **Release:** all of it in 8.1.0.
+9. **Panel of the Ops tab:** the lower one (section 4.5).
 
 ## 9. Chosen in the revision, and what Arend said to it (2026-12-17)
 
@@ -346,7 +384,8 @@ accepted.
    first, all instance operations next; so it is an instance operation and stands with
    those (rule 2 of 4.2). Read here as: in the node of its interface, where the other
    operations of that interface are, since it is one of them. In the state display
-   such a type shows without that component.
+   such a type shows without that component. Arend, later that day, on this reading:
+   "The interface node reading is fine". The catalogue is built to it.
 4. **Ops in the host view too.** Not asked for; the host editor has the tab since
    gh #950, and the rule is then "where the editor has it, the view has it".
 5. **The other help tabs** (Nodes, Edges, RegExpr, Expr) stay with the editors.
