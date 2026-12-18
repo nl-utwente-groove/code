@@ -23,12 +23,15 @@ import java.util.Map;
 import java.util.Set;
 
 import javax.swing.JComponent;
+import javax.swing.JTabbedPane;
 import javax.swing.JToolBar;
 import javax.swing.JTree;
 import javax.swing.ToolTipManager;
 import javax.swing.tree.DefaultMutableTreeNode;
 import javax.swing.tree.DefaultTreeCellRenderer;
 import javax.swing.tree.TreePath;
+
+import org.eclipse.jdt.annotation.Nullable;
 
 import nl.utwente.groove.control.parse.CtrlDoc;
 import nl.utwente.groove.grammar.model.ResourceKind;
@@ -60,8 +63,24 @@ final public class ControlDisplay extends ResourceDisplay {
 
     @Override
     protected JComponent createInfoPanel() {
-        return new TitledPanel("Control syntax", getDocPane(), null, true);
+        var result = this.infoTabs = new InfoTabbedPane();
+        var syntaxPanel = new TitledPanel(SYNTAX_PANE_TITLE, getDocPane(), null, true);
+        // the title is that of the tab
+        syntaxPanel.setTitled(false);
+        result.add(syntaxPanel);
+        this.userTypePanel.update(result);
+        return result;
     }
+
+    /** The info panel, once it has been created: a tabbed pane with the control syntax
+     * and, while there are user classes, the user types.
+     */
+    private @Nullable JTabbedPane infoTabs;
+
+    /** Panel with the user types (gh #945), which is the last tab
+     * of the info panel while there are user classes.
+     */
+    private final UserTypePanel userTypePanel = new UserTypePanel(false);
 
     @Override
     protected void buildInfoPanel() {
@@ -149,13 +168,23 @@ final public class ControlDisplay extends ResourceDisplay {
     @Override
     public void update(SimulatorModel source, SimulatorModel oldModel, Set<Change> changes) {
         super.update(source, oldModel, changes);
+        var infoTabs = this.infoTabs;
+        if (changes.contains(Change.GRAMMAR) && infoTabs != null) {
+            // the user classes are loaded with the grammar
+            this.userTypePanel.update(infoTabs);
+        }
         if (suspendListening()) {
             QualName selection = source.getSelected(ResourceKind.CONTROL);
-            getDocPane().setBackground(selection == null ? null : Color.WHITE);
+            Color background = selection == null ? null : Color.WHITE;
+            getDocPane().setBackground(background);
+            this.userTypePanel.getTree().setBackground(background);
             activateListening();
         }
     }
 
     /** Documentation tree. */
     private JTree docPane;
+
+    /** Title of the tab with the control syntax in the info panel. */
+    public static final String SYNTAX_PANE_TITLE = "Control syntax";
 }

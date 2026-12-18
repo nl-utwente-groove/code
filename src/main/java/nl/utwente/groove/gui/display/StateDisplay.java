@@ -38,6 +38,7 @@ import java.util.WeakHashMap;
 
 import javax.swing.JComponent;
 import javax.swing.JSplitPane;
+import javax.swing.JTabbedPane;
 import javax.swing.JToolBar;
 import javax.swing.JTree;
 
@@ -136,12 +137,29 @@ public class StateDisplay extends Display
 
     @Override
     protected JComponent createInfoPanel() {
+        var result = this.infoTabs = new InfoTabbedPane();
         TypeTree labelTree = getLabelTree();
-        TitledPanel result
+        TitledPanel labelPanel
             = new TitledPanel(Options.LABEL_PANE_TITLE, labelTree, labelTree.createToolBar(), true);
-        result.setEnabledBackground(Values.STATE_BACKGROUND);
+        // the title is that of the tab
+        labelPanel.setTitled(false);
+        labelPanel.setEnabledBackground(Values.STATE_BACKGROUND);
+        result.add(labelPanel);
+        this.userTypePanel.setEnabledBackground(Values.STATE_BACKGROUND);
+        this.userTypePanel.update(result);
         return result;
     }
+
+    /** The info panel, once it has been created: a tabbed pane with the labels
+     * and, while there are user types or user interfaces, those with their fields.
+     */
+    private @Nullable JTabbedPane infoTabs;
+
+    /** Panel with the user types and their fields (gh #945), which is the last tab
+     * of the info panel while there are any. It is in the reduced form: the operations
+     * on a user value are of no use in a state.
+     */
+    private final UserTypePanel userTypePanel = new UserTypePanel(true);
 
     @Override
     protected void installListeners() {
@@ -353,6 +371,11 @@ public class StateDisplay extends Display
         if (!suspendListening()) {
             return;
         }
+        var infoTabs = this.infoTabs;
+        if (changes.contains(GRAMMAR) && infoTabs != null) {
+            // the user classes are loaded with the grammar
+            this.userTypePanel.update(infoTabs);
+        }
         getCanvas().setOverlay(source.hasAbsentState()
             ? Overlay.HATCHED
             : Overlay.NONE);
@@ -535,6 +558,7 @@ public class StateDisplay extends Display
         Color background = Values.getStateBackground(error, internal);
         getGraphPanel().setEnabledBackground(background);
         getLabelTree().setBackground(background);
+        this.userTypePanel.getTree().setBackground(background);
     }
 
     /**

@@ -27,7 +27,6 @@ import javax.swing.JTabbedPane;
 import org.eclipse.jdt.annotation.NonNull;
 import org.eclipse.jdt.annotation.Nullable;
 
-import nl.utwente.groove.algebra.UserSignature;
 import nl.utwente.groove.grammar.ResourceProperties;
 import nl.utwente.groove.grammar.ResourceProperties.Key;
 import nl.utwente.groove.grammar.aspect.AspectGraph;
@@ -38,7 +37,6 @@ import nl.utwente.groove.gui.list.ErrorEntry;
 import nl.utwente.groove.gui.look.Values;
 import nl.utwente.groove.gui.tree.RuleLevelTree;
 import nl.utwente.groove.gui.tree.TypeTree;
-import nl.utwente.groove.gui.tree.UserTypeTree;
 import nl.utwente.groove.gui.view.AspectGraphCanvas;
 import nl.utwente.groove.gui.view.AspectGraphViewController;
 import nl.utwente.groove.gui.view.AspectGraphViewModel;
@@ -154,7 +152,7 @@ abstract public class AspectTab extends ResourceTab implements GraphDisplay<@Non
             }
             result.addChangeListener(createInfoListener(true));
         }
-        updateUserTypePanel(result);
+        getUserTypePanel().update(result);
         // the tab that was selected in another tab of the display may not exist here
         result
             .setSelectedIndex(Math
@@ -166,43 +164,25 @@ abstract public class AspectTab extends ResourceTab implements GraphDisplay<@Non
     private JTabbedPane upperInfoPanel;
 
     /**
-     * Brings the tab with the user types in the upper info panel up to date with
-     * the loaded user classes (gh #945): the tab is the last one, and is there
-     * only if there are user classes.
-     * This is called whenever the info panel is asked for, which is at every selection
-     * of this tab and at every change of the grammar; the tree itself tests whether
-     * it shows the current user classes, so nothing is registered for their loading
-     * (a registration would outlive this tab).
+     * Lazily creates and returns the panel with the user types (gh #945), which is
+     * the last tab of the upper info panel while there are user classes.
+     * It is brought up to date whenever the info panel is asked for, which is at every
+     * selection of this tab and at every change of the grammar.
      */
     @AIGenerated("Claude Fable 5.2, 2026-12")
-    private void updateUserTypePanel(JTabbedPane infoPanel) {
-        var panel = this.userTypePanel;
-        if (UserSignature.getCatalog().isEmpty()) {
-            if (panel != null) {
-                // this selects the tab before it, if it was the selected one
-                infoPanel.remove(panel);
-            }
-        } else {
-            if (panel == null) {
-                this.userTypePanel = panel = new TitledPanel(Options.USER_TYPE_PANE_TITLE,
-                    this.userTypeTree, null, true);
-                panel.setTitled(false);
-                if (isEditor()) {
-                    panel.setEnabledBackground(Values.EDITOR_BACKGROUND);
-                }
-            }
-            this.userTypeTree.refresh();
-            if (infoPanel.indexOfComponent(panel) < 0) {
-                infoPanel.add(panel);
+    protected final UserTypePanel getUserTypePanel() {
+        var result = this.userTypePanel;
+        if (result == null) {
+            this.userTypePanel = result = new UserTypePanel(false);
+            if (isEditor()) {
+                result.setEnabledBackground(Values.EDITOR_BACKGROUND);
             }
         }
+        return result;
     }
 
-    /** Panel with the user types of the upper info panel, once there have been user classes. */
-    private @Nullable TitledPanel userTypePanel;
-
-    /** The tree in {@link #userTypePanel}. */
-    private final UserTypeTree userTypeTree = new UserTypeTree();
+    /** Panel with the user types of the upper info panel. */
+    private @Nullable UserTypePanel userTypePanel;
 
     private TitledPanel getLabelPanel() {
         TitledPanel result = this.labelPanel;

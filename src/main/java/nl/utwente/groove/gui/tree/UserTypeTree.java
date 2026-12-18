@@ -32,6 +32,7 @@ import javax.swing.plaf.basic.BasicTreeUI;
 import javax.swing.tree.DefaultMutableTreeNode;
 import javax.swing.tree.DefaultTreeCellRenderer;
 import javax.swing.tree.DefaultTreeModel;
+import javax.swing.tree.TreeNode;
 import javax.swing.tree.TreePath;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
@@ -70,15 +71,28 @@ import nl.utwente.groove.util.line.Line.Style;
  * Every node has the documentation of its class or operation as tool tip.
  * The tree offers nothing beyond that and the expansion of its nodes;
  * in particular, nothing can be selected in it.
+ * <p>
+ * In its reduced form, the tree has the user types and user interfaces only,
+ * each with its fields and nothing else: this is what there is to know of
+ * a user value that is not called upon, as in a state.
  * @author Arend Rensink
  * @version $Revision$
  */
 @AIGenerated("Claude Fable 5.2, 2026-12")
 @NonNullByDefault
 public class UserTypeTree extends JTree {
-    /** Constructs a tree that shows no user classes yet. */
+    /** Constructs a tree in the full form that shows no user classes yet. */
     public UserTypeTree() {
+        this(false);
+    }
+
+    /** Constructs a tree that shows no user classes yet.
+     * @param reduced if {@code true}, the tree is in the reduced form: it has the
+     * user types and user interfaces only, with their fields and nothing else
+     */
+    public UserTypeTree(boolean reduced) {
         super(new DefaultMutableTreeNode());
+        this.reduced = reduced;
         setRootVisible(false);
         setShowsRootHandles(true);
         // the label tree has this user interface rather than that of the look-and-feel
@@ -118,6 +132,24 @@ public class UserTypeTree extends JTree {
     /** The last background colour that was set and is not {@code null}. */
     private @Nullable Color enabledBackground;
 
+    /** Indicates if this tree is in the reduced form: the user types and
+     * user interfaces only, with their fields and nothing else.
+     */
+    public boolean isReduced() {
+        return this.reduced;
+    }
+
+    /** Flag indicating that this tree is in the reduced form. */
+    private final boolean reduced;
+
+    /** Indicates if this tree has no nodes.
+     * That is so if no catalogue has been set or the catalogue is empty; and,
+     * for a tree in the reduced form, if the catalogue has no user types or user interfaces.
+     */
+    public boolean isEmpty() {
+        return ((TreeNode) getModel().getRoot()).getChildCount() == 0;
+    }
+
     /** Returns the catalogue that this tree shows.
      * @return the catalogue; {@code null} if none has been set yet
      */
@@ -149,7 +181,9 @@ public class UserTypeTree extends JTree {
         this.catalog = catalog;
         var root = new DefaultMutableTreeNode();
         for (var entry : catalog.getEntries()) {
-            root.add(createNode(entry));
+            if (!this.reduced || entry.getKind() != ClassKind.HOLDER) {
+                root.add(createNode(entry));
+            }
         }
         // this collapses all nodes below the root
         setModel(new DefaultTreeModel(root));
@@ -202,11 +236,16 @@ public class UserTypeTree extends JTree {
         }
     }
 
-    /** Creates the node of a user class, with the nodes of its fields and operations. */
+    /** Creates the node of a user class, with the nodes of its fields and,
+     * unless the tree is in the reduced form, of its operations.
+     */
     private Node createNode(Entry entry) {
         var result = new Node(entry.getLine(), null, entry.getToolTip(), getKey(entry),
             entry.getKind() != ClassKind.HOLDER);
         entry.getFields().forEach(f -> result.add(createNode(f)));
+        if (this.reduced) {
+            return result;
+        }
         var constructor = entry.getConstructor();
         if (constructor != null) {
             result.add(createNode(constructor));

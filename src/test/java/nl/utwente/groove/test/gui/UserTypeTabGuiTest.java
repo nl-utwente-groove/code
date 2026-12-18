@@ -38,6 +38,7 @@ import java.util.function.Supplier;
 
 import javax.swing.JTabbedPane;
 import javax.swing.SwingUtilities;
+import javax.swing.tree.DefaultMutableTreeNode;
 import javax.swing.tree.TreeNode;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
@@ -51,6 +52,7 @@ import nl.utwente.groove.algebra.UserSignature;
 import nl.utwente.groove.grammar.GrammarKey;
 import nl.utwente.groove.grammar.model.ResourceKind;
 import nl.utwente.groove.gui.Options;
+import nl.utwente.groove.gui.display.ControlDisplay;
 import nl.utwente.groove.gui.display.DisplayKind;
 import nl.utwente.groove.gui.tree.UserTypeTree;
 import nl.utwente.groove.test.GuiTest;
@@ -62,7 +64,8 @@ import nl.utwente.groove.util.io.FileUtils;
 /**
  * Asserts that the upper info panel of a graph tab has a tab with the user types
  * exactly when the grammar has user classes, and that the tree in it follows
- * a change of the user classes (gh #945).
+ * a change of the user classes (gh #945); and the same for the info panels of
+ * the state display, where the tree has the fields only, and of the control display.
  * Uses the user-display sample, which has two user types, and changes
  * its {@code userOperations} property.
  * <p>
@@ -125,6 +128,68 @@ public class UserTypeTabGuiTest {
         assertSame(tree, getTree());
     }
 
+    /**
+     * The state display has the tab with the user types and their fields, and the control
+     * display the one with the user types in full, while the grammar has user classes.
+     */
+    @Test
+    void stateAndControlDisplays() throws Exception {
+        loadGrammar(copyGrammar());
+        var stateTabs = List.of(Options.LABEL_PANE_TITLE, Options.USER_TYPE_PANE_TITLE);
+        var controlTabs = List.of(ControlDisplay.SYNTAX_PANE_TITLE, Options.USER_TYPE_PANE_TITLE);
+        setDisplay(DisplayKind.STATE);
+        waitFor("state display to show its info panel", () -> stateTabs.equals(getInfoTabs()));
+        assertEquals(TYPES, getClassNames());
+        var stateTree = getTree();
+        assertNotNull(stateTree);
+        assertEquals(Boolean.TRUE, onEDT(stateTree::isReduced));
+        // the fields only: no line of the tree is that of an operation
+        assertEquals(Boolean.FALSE, onEDT(() -> hasOperations(stateTree)));
+        setDisplay(DisplayKind.CONTROL);
+        waitFor("control display to show its info panel",
+                () -> controlTabs.equals(getInfoTabs()));
+        assertEquals(TYPES, getClassNames());
+        var controlTree = getTree();
+        assertNotNull(controlTree);
+        assertEquals(Boolean.FALSE, onEDT(controlTree::isReduced));
+        assertEquals(Boolean.TRUE, onEDT(() -> hasOperations(controlTree)));
+        // without user classes the tab is gone, in both displays
+        setUserClasses(List.of());
+        waitFor("user types tab of the control display to go",
+                () -> controlTabs.subList(0, controlTabs.size() - 1).equals(getInfoTabs()));
+        setDisplay(DisplayKind.STATE);
+        waitFor("user types tab of the state display to go",
+                () -> List.of(Options.LABEL_PANE_TITLE).equals(getInfoTabs()));
+        // and it is back when there are user classes again
+        setUserClasses(TYPES);
+        waitFor("user types tab of the state display to come back",
+                () -> stateTabs.equals(getInfoTabs()) && TYPES.equals(getClassNames()));
+        assertSame(stateTree, getTree());
+        setDisplay(DisplayKind.CONTROL);
+        waitFor("user types tab of the control display to come back",
+                () -> controlTabs.equals(getInfoTabs()) && TYPES.equals(getClassNames()));
+        assertSame(controlTree, getTree());
+    }
+
+    /** Indicates if a user types tree has a line of an operation.
+     * To be called on the event dispatch thread.
+     */
+    private boolean hasOperations(UserTypeTree tree) {
+        var nodes = ((DefaultMutableTreeNode) tree.getModel().getRoot()).depthFirstEnumeration();
+        while (nodes.hasMoreElements()) {
+            // the text of a node is HTML, which may have a colour in functional notation
+            if (nodes.nextElement().toString().replaceAll("<[^>]*>", "").contains("(")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Puts a given display in front. */
+    private void setDisplay(DisplayKind kind) throws Exception {
+        SwingUtilities.invokeAndWait(() -> getModel().setDisplay(kind));
+    }
+
     /** Sets the user classes of the grammar, through the same simulator-model
      * action the properties dialog uses.
      * @param names the simple names of the user classes
@@ -142,7 +207,9 @@ public class UserTypeTabGuiTest {
         });
     }
 
-    /** Returns the titles of the tabs in the upper info panel of the graph tab that is showing.
+    /** Returns the titles of the tabs in the info panel that is showing and can have the user
+     * types: the upper info panel of a graph tab, or the info panel of the state display
+     * or the control display.
      * @return the titles; {@code null} if no such info panel is showing
      */
     private @Nullable List<String> getInfoTabs() {
@@ -159,8 +226,8 @@ public class UserTypeTabGuiTest {
         });
     }
 
-    /** Returns the names of the user classes in the user types tree of the upper info panel
-     * of the graph tab that is showing, in the order of the tree.
+    /** Returns the names of the user classes in the user types tree of the info panel
+     * that is showing, in the order of the tree.
      * @return the names; {@code null} if there is no such tree
      */
     private @Nullable List<String> getClassNames() {
@@ -179,14 +246,14 @@ public class UserTypeTabGuiTest {
         });
     }
 
-    /** Returns the user types tree of the upper info panel of the graph tab that is showing.
+    /** Returns the user types tree of the info panel that is showing.
      * @return the tree; {@code null} if there is none
      */
     private @Nullable UserTypeTree getTree() {
         return onEDT(this::findTree);
     }
 
-    /** Looks up the user types tree in the upper info panel of the graph tab that is showing.
+    /** Looks up the user types tree in the info panel that is showing.
      * To be called on the event dispatch thread.
      */
     private @Nullable UserTypeTree findTree() {
@@ -215,11 +282,15 @@ public class UserTypeTabGuiTest {
         return null;
     }
 
-    /** Recursively searches a component tree for the upper info panel of a graph tab
-     * that is showing: the tabbed pane with the label tree. */
+    /** Recursively searches a component tree for the info panel that is showing and
+     * can have the user types: the tabbed pane with the label tree or the control syntax.
+     * There is at most one, as the info panels of the displays that are not in front
+     * do not show.
+     */
     private @Nullable JTabbedPane findInfoPane(Component comp) {
         if (comp instanceof JTabbedPane result && result.isShowing()
-            && indexOfTab(result, Options.LABEL_PANE_TITLE) >= 0) {
+            && (indexOfTab(result, Options.LABEL_PANE_TITLE) >= 0
+                || indexOfTab(result, ControlDisplay.SYNTAX_PANE_TITLE) >= 0)) {
             return result;
         }
         if (comp instanceof Container container) {

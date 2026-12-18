@@ -17,6 +17,7 @@
 package nl.utwente.groove.test.gui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -196,6 +197,51 @@ public class UserTypeTreeTest {
         tearDown();
         assertTrue(tree.refresh().isEmpty());
         assertEquals(List.of(), texts(root(tree)));
+    }
+
+    /** The reduced form has the user types and user interfaces with their fields,
+     * and nothing else.
+     */
+    @Test
+    public void testReduced() {
+        load("UserOps", "UserTypeIntString", "UserTypeDocumented", "UserTypeStack");
+        var tree = new UserTypeTree(true);
+        assertTrue(tree.isReduced());
+        assertFalse(new UserTypeTree().isReduced());
+        assertTrue(tree.isEmpty());
+        assertSame(UserSignature.getCatalog(), tree.refresh());
+        assertFalse(tree.isEmpty());
+        // no node for the class that only has static operations
+        assertEquals(List
+            .of("UserContainer", "UserNamed", "UserTypeDocumented", "UserTypeIntString",
+                "UserTypeStack"),
+                     texts(root(tree)));
+        // the fields only: no constructor, no operations, no node of a user interface
+        assertEquals(List.of("items: intseq"), texts(child(root(tree), "UserContainer")));
+        assertEquals(List.of(), texts(child(root(tree), "UserNamed")));
+        assertEquals(List.of("value: int"), texts(child(root(tree), "UserTypeDocumented")));
+        assertEquals(List.of("items: intseq"), texts(child(root(tree), "UserTypeStack")));
+        // the lines and tool tips are those of the full form
+        var full = new UserTypeTree();
+        full.refresh();
+        assertEquals(child(root(full), "UserTypeStack").toString(),
+                     child(root(tree), "UserTypeStack").toString());
+        assertEquals(toolTip(full, full.getRowForPath(path(full, "UserTypeStack"))),
+                     toolTip(tree, tree.getRowForPath(path(tree, "UserTypeStack"))));
+        // the classes that have fields are expanded
+        assertEquals(List.of("UserContainer", "UserTypeDocumented", "UserTypeIntString",
+                             "UserTypeStack"),
+                     expanded(tree));
+        // classes with static operations only: the full form has them, the reduced form is empty
+        load("UserOpsExample");
+        assertFalse(full.refresh().isEmpty());
+        assertFalse(full.isEmpty());
+        assertFalse(tree.refresh().isEmpty());
+        assertTrue(tree.isEmpty());
+        // without user classes both are empty
+        tearDown();
+        full.refresh();
+        assertTrue(full.isEmpty());
     }
 
     /** The tool tip of a node is the documentation of its class or operation. */

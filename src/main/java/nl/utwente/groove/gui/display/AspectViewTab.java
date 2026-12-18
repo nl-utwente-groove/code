@@ -143,6 +143,7 @@ final public class AspectViewTab extends AspectTab {
                 : Values.INACTIVE_BACKGROUND;
             getEditArea().setEnabledBackground(background);
             getLabelTree().setBackground(background);
+            getUserTypePanel().getTree().setBackground(background);
             var levelTree = getLevelTree();
             if (levelTree != null) {
                 levelTree.setBackground(background);
