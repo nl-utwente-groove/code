@@ -1,6 +1,7 @@
 # gh #945, user types and operations in the Simulator: handoff state
 
-*State of 2026-12-18, after slice 5, which Arend has not reviewed yet. The design is
+*State of 2026-12-18: all six slices are built and Arend has reviewed slices 1 to 5
+("all is fine"); what is left is the merge into master. The design is
 `claude/user-types-tab.md`; read that first. This file only says where the work stands.*
 
 ## Goal
@@ -41,7 +42,18 @@ All six slices of section 7 of the design note in release 8.1.0 (Arend, 2026-12-
   the emphasis that stands in for a selection, and that the state display offers the
   item for a user type only. Tests: `UserCatalogTest.testSummary`,
   `UserTypeTreeTest.testReveal` and `testRevealSelectsTab`, `UserOperationToolTipTest`
-  (display-free), `UserTypeLinkGuiTest`. Not reviewed by Arend.
+  (display-free), `UserTypeLinkGuiTest`. Reviewed by Arend on 2026-12-18: "all is
+  fine", apart from the icons (see his review below).
+- **Slice 6, CHANGES and the web manual list**: the entries of gh #945 in
+  `release/include/CHANGES.md`, in place of the line of gh #951 on the Ops tab that
+  no longer holds. The list of web manual updates is not in this repository (the
+  manual text is written in one batch for the release, on branch
+  `prepare-release-8_1_0` of the website repository); what gh #945 adds to it: a
+  description of the tab "User types" and of the tool tips and the item "Show user
+  type" in the section on the user sort of the data chapter, and the sentence of
+  that section (`manual/data.md`, "A user type and its operations are listed in the
+  syntax help panel of the graph editor ...") which sends the reader to the Ops tab
+  and has to send him to the tab "User types".
 
 ## Gates of slices 3 and 4
 
@@ -92,6 +104,10 @@ All six slices of section 7 of the design note in release 8.1.0 (Arend, 2026-12-
   them (one class of `gui/tree` changed, in its painting only).
 - The underline dropped: `UserTypeTreeTest` (8), the null check of the tree and its
   test, and the GUI tests once more (31 in 11 classes, no failures or skips).
+- The icons reworked (black, sharp, a smaller grey letter): `UserTypeTreeTest` (8)
+  and the null check of `UserTypeTree`. **The GUI tests were not run again** for this
+  change, which is in `paintIcon` only: Arend was at the machine and had not been
+  asked a third time.
 
 ## Arend's review of slices 3 and 4 (2026-12-18)
 
@@ -146,6 +162,10 @@ Decided by him on 2026-12-18, after slice 5:
   static operation now that the S says the same. He chose to drop the underline
   (built); he did not object to keeping the order, which therefore stands.
 - **The branch is merged as a whole**, not before slice 6.
+- After he had seen the icons: shapes blacker and sharper, the letter smaller, in
+  dark grey and further from the circle. Built with slice 6; the design note has how
+  (section 4.2). The letter came out plain, not bold, since a bold S of that size
+  cannot be read; he has not seen that version yet.
 
 The choices of slices 3 and 4 that he did not comment on stand: the split info
 panel of every rule and host view, the single-tab panes, the selection rule of the
@@ -155,29 +175,38 @@ view tab.
 
 ## Branches
 
-Slices 1 to 5 are on `gh945-user-types-tab`, which the main checkout holds since
-2026-12-18 (Arend reviews there). What was done after that, the new icons and the
-record of the gates of slice 5, is on the side branch `gh945-icon-review` on top of
-it, for him to fast-forward `gh945-user-types-tab` to. Nothing is pushed. The branch
-is merged into master as a whole, after slice 6.
+Everything is on `gh945-user-types-tab`. The side branch `gh945-icon-review`, which
+the main checkout held when slice 6 was built (Arend reviewed the icons there), is
+two commits behind it and can be deleted once the main checkout is off it. Nothing is
+pushed. The branch is merged into master as a whole.
 
 ## Next
 
-- Arend's review of slice 5 and of the new icons.
-- Slice 6: CHANGES and the list of web manual updates.
-- `@UserField`, below: built, waiting for his review and merge.
+- Arend's look at the reworked icons and at the entries of CHANGES, then the merge
+  into master.
+- After the merge: a status block on the design note, the note to `claude/archive/`,
+  this file deleted, the index updated.
+- `@UserField`, below: built, waiting for his review and merge. Whichever of the two
+  branches lands second has a small conflict in `UserSignature` and possibly in
+  CHANGES, where the entry of gh #951 on the field declaration is a few lines above
+  the entries of gh #945.
 
 ### `@UserField`, on branch `user-field-annotation` off master
 
 Built and committed on 2026-12-18 (7a60eea24, not pushed), with the reference gh #951:
 Arend decided that it gets no issue of its own. Gates: the suite with the slow tests
 (1299 tests, the one known skip) against a changed copy of the samples, and the null
-check of the whole project. **The sample itself is not changed yet**: it has to be
-changed and compiled again (from `<grammar>.gps/classes`: `javac --release 21 -cp
-<checkout>/target/classes -d . user/Container.java user/Queue.java user/Stack.java`,
-the class path being one that has `UserField`) at the moment the branch reaches
-master, since a class file with an annotation that the running code does not know
-loses it silently, on either side.
+check of the whole project. **The sample itself is not changed yet**: it has to
+change at the moment the branch reaches master, since a class file with an annotation
+that the running code does not know loses it silently, on either side. The new
+version is prepared next to it, as `C:/Groove/samples/user-types.gps.next` (a name
+that neither the Simulator nor `GrammarsTest` nor `zip-all.sh` takes for a grammar):
+the sample as it was on 2026-12-18 with `classes/user/Container.java` changed and
+compiled again, which is what the suite ran against. To put it in place, delete
+`user-types.gps` and rename the prepared directory to that name. To build it anew
+(from `<grammar>.gps/classes`): `javac --release 21 -cp <checkout>/target/classes -d .
+user/Container.java user/Queue.java user/Stack.java`, the class path being one that
+has `UserField`.
 
 Not gh #945 but a repair of gh #951, which is on master and not released: the flag
 `field` of `@UserOperation` becomes an annotation `@UserField` for a method of a user

@@ -153,8 +153,31 @@ Release 8.0.1, unreleased
   value is an error. The name of a loaded user class cannot be a receiver, so that
   it stays free for a later qualification of operation names (gh #940); a field of
   a rule node that has such a name is written `self.Name`
-- Syntax help: the Ops tab shows an operation with a receiving object in method
-  form, and lists the fields of the loaded user types
+- Resolved gh #945: the Simulator shows the user classes of the grammar, in a tab
+  "User types" next to the tab "Labels" of every rule, host graph and type graph,
+  and in the control display. A user type is shown as a node type is in the tab
+  "Labels": its name in bold, and below it its fields, its constructor, its
+  operations on a value, one node for every user interface it implements, with
+  the operations it has through that interface, and its static operations. A user
+  interface, in bold italic, and a class that only holds static operations have
+  a node of their own. An operation is written in method form without the
+  receiving object, `push(int): user<Container>`, and a field as an attribute,
+  `items: intseq`. The icon of a line says what it is: a square for a field and a
+  circle for an operation, with a C for the constructor and an S for a static
+  operation. The tool tip of an operation says if it is indeterminate or hides a
+  built-in sequence operator. The tab is there only if the grammar has user
+  classes
+- The state display has the tab "User types" too, with the user types and their
+  fields only
+- The Ops tab of the syntax help lists the built-in operators only: the user
+  operations are in the tab "User types". The Ops tab is now also shown below a
+  rule or host graph that is viewed and not edited, and in the control display
+  (gh #945)
+- The tool tip of a node that holds a user value, or is declared to hold one,
+  lists the operations of its user type, as in "Operations of Stack: reverse();
+  through Container: isEmpty(), push()"; so does the tool tip of an attribute of
+  a user type in the tab "Labels", whose pop-up menu has an item "Show user type"
+  that brings the tab "User types" to the front with that type in view (gh #945)
 
 Release 8.0.0, 24 November 2026
 -------------------------------

@@ -4,7 +4,7 @@
 and for gh #951, which is on master since then (775914d92). Slices 1 to 5 are built:
 the catalogue, the tree and the tab in the graph tabs, the state and control display,
 the Ops list where nothing is edited, and the operations at the point of use (sections
-4.1 to 4.4, 4.6 and 4.7 say how); slice 6 is not. Section 9 lists what the
+4.1 to 4.4, 4.6 and 4.7 say how); slice 6, the change log, is written. Section 9 lists what the
 revision chose on its own and what Arend said to it. The panel of the Ops tab is
 decided: the lower one (section 4.5).*
 
@@ -276,7 +276,12 @@ Changed after Arend's review of slices 3 and 4 (2026-12-18):
   square for a field and an open circle for every operation and for the
   constructor, with a superscript C for a constructor and S for a static
   operation. The shape is at the lower left of the icon for all four, so that the
-  shapes of a column line up whether or not there is a letter.
+  shapes of a column line up whether or not there is a letter. After he had seen
+  them: the shapes in black with an outline that runs through the middle of the
+  pixels (a square whose sides are one pixel of the full colour, a circle with a
+  slightly wider line that stays within the pixels of its bounds), and the letter
+  smaller, in dark grey and two pixels away from the circle. The letter is plain,
+  not bold: at this size a bold S is a blot.
 - **No line is underlined** (his decision of 2026-12-18, on the advice given with
   the new icons): the S of the icon says that an operation is static, and the
   underline next to it made a holder class a block of underlined lines. This
@@ -509,7 +514,7 @@ from reading the code.
 | 3 | State display (reduced form) and control display. Built | `gui/display`, `gui/tree` | GUI tests |
 | 4 | The Ops list as a class of its own; in the rule and host view and the control display. Built | `gui/display` | GUI tests |
 | 5 | Summary in cell tool tips; Labels panel tool tip and "Show user type". Built | `gui/view/cell`, `gui/tree`, `algebra`, `grammar/aspect` | GUI tests, yFiles backend |
-| 6 | CHANGES; the list of web manual updates (the manual text of gh #951 that sends the reader to the Ops tab for user operations, if any, changes with it) | | |
+| 6 | CHANGES; the list of web manual updates (the manual text of gh #951 that sends the reader to the Ops tab for user operations, if any, changes with it). Built: the entries are in CHANGES; the manual has one such sentence, in the section on the user sort of the data chapter | | |
 
 Slice 2 removes the user operations from the Ops tab in the same change that adds the
 tree, so that no state of master is without a listing.
