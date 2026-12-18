@@ -263,6 +263,18 @@ constructor and its interfaces). A class without fields is a line without a hand
 is not what the catalogue says: a grammar with holder classes only has a catalogue
 that is not empty and a reduced tree that is.
 
+Changed after Arend's review of slices 3 and 4 (2026-12-18):
+
+- **Every field and operation has an icon** (`UserTypeTree.getIcon(OpForm)`): a
+  square for a field, a circle for an operation, a diamond for a constructor; filled
+  for what a user value has (a field, an operation on a value), open for what is
+  called without one (a constructor, a static operation). The icons are painted and
+  as large as the supertype icon. A first cut of his proposal, which left open
+  whether constructors and statics get one.
+- **The tool tip of a field** starts with "Field x contains int-typed value", that of
+  **a constructor** with "Constructor Name"; both had the header and the "yields"
+  phrase of an operation.
+
 ### 4.3 The Ops tab
 
 With the tree in place the user operations leave the Ops tab (decision 6):
@@ -328,8 +340,9 @@ As built in slices 3 and 4, where the table leaves a choice:
   view tab that of an active or inactive resource (white or light grey), as the
   label tree and the nesting levels; in the state display that of the state, also
   for an error state and an internal one; in the control display that of the control
-  syntax tree. The user types tree of the state display is not hatched for an absent
-  state as the label tree is: the user types are not content of the state.
+  syntax tree. The user types tree of the state display is hatched for an absent
+  state as the label tree is (since the review of slices 3 and 4; slice 3 had left
+  that out).
 - The remembered index of the lower panel in `ResourceDisplay` is still not used:
   the view tab of a display is one object, so its pane keeps its own selection, and
   the syntax help of an editor follows the cell that is edited.

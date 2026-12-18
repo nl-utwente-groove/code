@@ -1,6 +1,6 @@
 # gh #945, user types and operations in the Simulator: handoff state
 
-*State of 2026-12-18, after slices 3 and 4. The design is `claude/user-types-tab.md`;
+*State of 2026-12-18, after slices 3 and 4 and Arend's review of them. The design is `claude/user-types-tab.md`;
 read that first. This file only says where the work stands.*
 
 ## Goal
@@ -58,36 +58,54 @@ All six slices of section 7 of the design note in release 8.1.0 (Arend, 2026-12-
 - The yFiles backend gate does not apply: nothing under `gui/view`, `gui/view/cell`,
   `gui/layout` or `gui/look` changed.
 
-## Chosen without asking in slices 3 and 4, for Arend to see
+## Arend's review of slices 3 and 4 (2026-12-18)
 
-- A rule view always has a split info panel now (the price of section 4.5), and a
-  host view too. The state display without user types has a tabbed pane with the one
-  tab "Labels" where it had a panel titled "Labels".
-- The tab "Nesting levels" is selected when it comes, until the user selects "Ops"
-  while it is there; then "Ops" stays in front until the user selects the nesting
-  levels again.
-- The info panels of the state display and the control display let a tab be selected
-  while the display is disabled (no state, no control program).
-- The user types tree of the state display is not hatched for an absent state.
-- In a view tab, the user types tree and the Ops list have the background of an
-  active or inactive resource, as the label tree has. This also changes the tree of
-  slice 2, which had the default background there.
+"The layout looks good." The handle of an expanded node shows properly in the
+Simulator, so that point of the review of slice 2 is closed. Applied (91c0d539a,
+56a060da1):
 
-## Open with Arend from the review of slice 2
+- The tool tip of a field starts with "Field x contains int-typed value" (it had
+  "yields"), that of a constructor with "Constructor Name" (it had "Operation").
+- Icons in front of the fields and operations: `UserTypeTree.getIcon(OpForm)`, a
+  first cut for him to see (square for a field, circle for an operation, diamond
+  for a constructor; filled for what a value has, open for what is called without
+  one). He proposed icons and left open whether constructors and statics get one.
+- The user types tree of the state display is hatched for an absent state, as the
+  label tree.
 
-- Whether the constructor line should be underlined after all (it is not, though it
-  is called without a receiver as a static operation is).
-- In an offscreen rendering of the tree the handle of an expanded top-level node did
-  not show, while that of a collapsed one did. The handles are those of the label
-  tree (`BasicTreeUI`), so this is an artefact of the rendering or something the
-  Labels panel has as well; he can tell from the running Simulator.
+Gates of these changes: the default suite and the null check of the touched files.
+**The GUI tests have not been run after them.**
+
+He asked for advice on three points; the advice was given, his decisions are open:
+
+1. **User interfaces in the state display.** Advice: leave them out; a value in a
+   state always has a user type, whose node has all its fields, also the ones that
+   an interface declares. (A change of `UserTypeTree.setCatalog` for the reduced
+   form, and of section 9, point 6 of the note.)
+2. **The Properties tab of the rule display, first or last.** Advice: last, so that
+   "Labels" and "User types" are the first two tabs in every graph display and
+   "Labels" stays the one that shows at first. The selected tab is remembered by
+   index (`ResourceDisplay.getInfoTabIndex`), and "User types" comes and goes before
+   it then, so the index has to become the tab itself (or its title).
+3. **`@UserField` in place of `@UserOperation(field = true)`.** Advice: yes, and now,
+   before 8.1.0 makes the flag public; as a branch of its own (it is gh #951
+   matter: `annotation`, `UserSignature`, six fixture classes, the sample
+   `user-types.gps`), not on this one.
+
+Still open from the review of slice 2: whether the constructor line should be
+underlined (it is not; it now has an icon of its own).
+
+The choices of slices 3 and 4 that he did not comment on stand: the split info
+panel of every rule and host view, the single-tab panes, the selection rule of the
+tab "Nesting levels", tabs that can be selected in a disabled display, and the
+background of an active or inactive resource on the tree and the Ops list of a
+view tab.
 
 ## Branches
 
-The main checkout holds `gh945-user-types-tab` at 420e6619f (the state before the
-review changes), so all commits since are on the side branch `gh945-review-points`.
-When the main checkout has let go of the work branch: attach it, fast-forward it to
-`gh945-review-points` and delete the side branch. Nothing is pushed.
+All of it is on `gh945-user-types-tab` (Arend moved the main checkout to master on
+2026-12-18 and had fast-forwarded the branch himself; the side branch is gone).
+Nothing is pushed.
 
 ## Next: slice 5, then slice 6
 
