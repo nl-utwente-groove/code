@@ -148,6 +148,10 @@ final public class AspectViewTab extends AspectTab {
             if (levelTree != null) {
                 levelTree.setBackground(background);
             }
+            var opsList = getOpsList();
+            if (opsList != null) {
+                opsList.setBackground(background);
+            }
             getPropertiesPanel().setBackground(background);
         }
         updateErrors();

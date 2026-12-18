@@ -35,6 +35,7 @@ import org.eclipse.jdt.annotation.Nullable;
 
 import nl.utwente.groove.control.parse.CtrlDoc;
 import nl.utwente.groove.grammar.model.ResourceKind;
+import nl.utwente.groove.gui.Options;
 import nl.utwente.groove.gui.Simulator;
 import nl.utwente.groove.gui.SimulatorModel;
 import nl.utwente.groove.gui.SimulatorModel.Change;
@@ -68,12 +69,16 @@ final public class ControlDisplay extends ResourceDisplay {
         // the title is that of the tab
         syntaxPanel.setTitled(false);
         result.add(syntaxPanel);
+        // a control program can have expressions as arguments
+        var opsPanel = new TitledPanel(Options.OPS_PANE_TITLE, this.opsList, null, true);
+        opsPanel.setTitled(false);
+        result.addTab(Options.OPS_PANE_TITLE, null, opsPanel, Options.OPS_PANE_TIP);
         this.userTypePanel.update(result);
         return result;
     }
 
-    /** The info panel, once it has been created: a tabbed pane with the control syntax
-     * and, while there are user classes, the user types.
+    /** The info panel, once it has been created: a tabbed pane with the control syntax,
+     * the built-in operators and, while there are user classes, the user types.
      */
     private @Nullable JTabbedPane infoTabs;
 
@@ -81,6 +86,9 @@ final public class ControlDisplay extends ResourceDisplay {
      * of the info panel while there are user classes.
      */
     private final UserTypePanel userTypePanel = new UserTypePanel(false);
+
+    /** List of the built-in operators (gh #945), which is the second tab of the info panel. */
+    private final SyntaxList opsList = SyntaxList.createOpsList();
 
     @Override
     protected void buildInfoPanel() {
@@ -177,6 +185,7 @@ final public class ControlDisplay extends ResourceDisplay {
             QualName selection = source.getSelected(ResourceKind.CONTROL);
             Color background = selection == null ? null : Color.WHITE;
             getDocPane().setBackground(background);
+            this.opsList.setBackground(background);
             this.userTypePanel.getTree().setBackground(background);
             activateListening();
         }

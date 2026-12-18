@@ -136,7 +136,9 @@ public class UserTypeTabGuiTest {
     void stateAndControlDisplays() throws Exception {
         loadGrammar(copyGrammar());
         var stateTabs = List.of(Options.LABEL_PANE_TITLE, Options.USER_TYPE_PANE_TITLE);
-        var controlTabs = List.of(ControlDisplay.SYNTAX_PANE_TITLE, Options.USER_TYPE_PANE_TITLE);
+        var controlTabs = List
+            .of(ControlDisplay.SYNTAX_PANE_TITLE, Options.OPS_PANE_TITLE,
+                Options.USER_TYPE_PANE_TITLE);
         setDisplay(DisplayKind.STATE);
         waitFor("state display to show its info panel", () -> stateTabs.equals(getInfoTabs()));
         assertEquals(TYPES, getClassNames());

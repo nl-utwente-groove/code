@@ -45,6 +45,7 @@ import nl.utwente.groove.gui.view.AspectViewCell;
 import nl.utwente.groove.gui.view.GraphCanvas;
 import nl.utwente.groove.gui.view.GraphCanvasListener;
 import nl.utwente.groove.gui.view.GraphViewModel;
+import nl.utwente.groove.util.AIGenerated;
 
 /**
  * Checkbox tree controlling the visibility of rule levels.
@@ -93,6 +94,19 @@ public class RuleLevelTree extends CheckboxTree implements TreeSelectionListener
             updateVisibleCells(this.levelNodeMap.values());
             setEnabled(enabled);
         }
+    }
+
+    /**
+     * Indicates if the rule that the canvas shows has nesting levels, after bringing
+     * this tree up to date with the canvas.
+     * This is to be preferred over {@link #isEnabled()}, which says the same of the
+     * rule for which the visibility of a cell was last asked: that is not the rule
+     * in the canvas if that was shown before and its cells are as they were.
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public boolean hasLevels() {
+        synchroniseViewModel();
+        return isEnabled();
     }
 
     /** Indicates if a given aspect cell is in the set of visible cells. */

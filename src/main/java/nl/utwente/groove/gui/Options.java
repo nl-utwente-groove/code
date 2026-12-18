@@ -469,6 +469,12 @@ public class Options implements ViewOptions, Cloneable {
     public static final String LABEL_PANE_TITLE = "Labels";
     /** Title of the pane with the user types and their operations */
     public static final String USER_TYPE_PANE_TITLE = "User types";
+    /** Title of the pane with the built-in attribute operators */
+    public static final String OPS_PANE_TITLE = "Ops";
+    /** Tool tip of the pane with the built-in attribute operators */
+    public static final String OPS_PANE_TIP = "Available attribute operators";
+    /** Title of the pane with the nesting levels of a rule */
+    public static final String LEVEL_PANE_TITLE = "Nesting levels";
     /** Rule tree pane title */
     public static final String RULE_TREE_PANE_TITLE = "Rule nesting";
     /** States pane title */
