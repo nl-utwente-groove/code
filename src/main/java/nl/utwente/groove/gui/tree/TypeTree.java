@@ -37,13 +37,17 @@ import javax.swing.Action;
 import javax.swing.ButtonGroup;
 import javax.swing.Icon;
 import javax.swing.JButton;
+import javax.swing.JPopupMenu;
 import javax.swing.JToggleButton;
 import javax.swing.JToolBar;
 import javax.swing.tree.DefaultMutableTreeNode;
+import javax.swing.tree.TreePath;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
 
+import nl.utwente.groove.algebra.UserCatalog;
+import nl.utwente.groove.algebra.UserSignature;
 import nl.utwente.groove.grammar.aspect.AspectGraph;
 import nl.utwente.groove.grammar.type.TypeEdge;
 import nl.utwente.groove.grammar.type.TypeElement;
@@ -59,6 +63,7 @@ import nl.utwente.groove.gui.tree.TypeFilter.TypeEntry;
 import nl.utwente.groove.gui.view.AspectGraphCanvas;
 import nl.utwente.groove.gui.view.CellChange;
 import nl.utwente.groove.gui.view.GraphCanvas;
+import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.HTMLConverter;
 
 /**
@@ -154,6 +159,93 @@ public class TypeTree extends LabelTree<AspectGraph> {
             HTMLConverter.STRIKETHROUGH_TAG.on(result);
         }
         return result;
+    }
+
+    /** Sets the tree of the user types that goes with this tree: the one in which
+     * the pop-up menu of an entry with a declared user type, such as
+     * {@code stack: user<Stack>}, offers to show that type (gh #945).
+     * @param userTypeTree the tree of the user types; {@code null} if there is none,
+     * in which case the pop-up menu has no such item
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public void setUserTypeTree(@Nullable UserTypeTree userTypeTree) {
+        this.userTypeTree = userTypeTree;
+    }
+
+    /** The tree of the user types that goes with this tree, if any. */
+    private @Nullable UserTypeTree userTypeTree;
+
+    /** Returns the action that shows the declared user type of the entry on a given path
+     * of this tree, as the pop-up menu of that entry offers it.
+     * @return the action; {@code null} if there is no tree of the user types
+     * (see {@link #setUserTypeTree}), the path is not that of an entry with a declared
+     * user type, or the tree of the user types has no node for that type: none is
+     * loaded of that name, or the tree is in the reduced form and the type is a
+     * user interface
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public @Nullable Action getShowUserTypeAction(TreePath path) {
+        var userTypeTree = this.userTypeTree;
+        if (userTypeTree == null || !(path.getLastPathComponent() instanceof TypeTreeNode node)) {
+            return null;
+        }
+        var userEntry = getUserEntry(node.getEntry());
+        if (userEntry == null || !userTypeTree.hasNode(userEntry.getUserClass())) {
+            return null;
+        }
+        var userClass = userEntry.getUserClass();
+        return new AbstractAction(Options.SHOW_USER_TYPE_ACTION_NAME) {
+            @Override
+            public void actionPerformed(@Nullable ActionEvent e) {
+                userTypeTree.reveal(userClass);
+            }
+        };
+    }
+
+    /** Returns the description of the declared user type of a given entry.
+     * @return the description; {@code null} if the entry is not that of an attribute
+     * with a declared user type, or no user type or user interface of that name is loaded
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private UserCatalog.@Nullable Entry getUserEntry(LabelEntry entry) {
+        var userType = entry.getContent() instanceof TypeEdge edge
+            ? edge.getUserType()
+            : null;
+        return userType == null
+            ? null
+            : UserSignature.getCatalog().getEntry(userType);
+    }
+
+    /* Adds the item that shows the declared user type of the entry at which the menu
+     * is asked for; without such an entry, of the entry that is selected if that is one.
+     */
+    @Override
+    void addEntryItems(JPopupMenu menu, @Nullable TreePath path) {
+        if (path == null) {
+            var selection = getSelectionPaths();
+            if (selection != null && selection.length == 1) {
+                path = selection[0];
+            }
+        }
+        var action = path == null
+            ? null
+            : getShowUserTypeAction(path);
+        if (action != null) {
+            menu.add(action);
+            menu.addSeparator();
+        }
+    }
+
+    /* The tool tip of an entry with a declared user type says what can be done
+     * with a value of that type.
+     */
+    @Override
+    @Nullable
+    String getToolTipLine(LabelEntry entry) {
+        var userEntry = getUserEntry(entry);
+        return userEntry == null
+            ? null
+            : userEntry.getSummary();
     }
 
     /**

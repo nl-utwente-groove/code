@@ -328,6 +328,9 @@ public class StateDisplay extends Display
                     }
                 }
             };
+            // an entry with a declared user type offers to show that type, if the tree
+            // has it: in its reduced form it has no user interfaces
+            result.setUserTypeTree(this.userTypePanel.getTree());
         }
         return result;
     }

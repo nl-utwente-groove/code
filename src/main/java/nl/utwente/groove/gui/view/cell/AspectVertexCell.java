@@ -25,12 +25,15 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
 
+import nl.utwente.groove.algebra.UserCatalog;
+import nl.utwente.groove.algebra.UserSignature;
 import nl.utwente.groove.grammar.aspect.Aspect;
 import nl.utwente.groove.grammar.aspect.AspectEdge;
 import nl.utwente.groove.grammar.aspect.AspectElement;
@@ -213,8 +216,108 @@ public class AspectVertexCell extends AViewVertex<AspectGraph> implements Aspect
                     .append("<br>" + AspectGraphViewModel.ROLE_DESCRIPTIONS.get(roleAspect.getKind()));
             }
             appendUserValues(result);
+            appendUserOperations(result);
         }
         return result;
+    }
+
+    /**
+     * Appends to a node description, for every user type or user interface of which
+     * this vertex holds or declares a value, a line that says what can be done with
+     * such a value (gh #945): the operations on it, by name
+     * (see {@link nl.utwente.groove.algebra.UserCatalog.Entry#getSummary()}).
+     * A value is declared by a node {@code user=Stack:} of a rule or by a field
+     * {@code stack: user<Stack>} of a node type, and held by a node of a host graph
+     * or state, of which the user type is that of the value itself; a value that
+     * a rule assigns has the user types that are known of the assigned expression.
+     * A type without operations on a value has no line.
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private void appendUserOperations(StringBuilder result) {
+        var catalog = UserSignature.getCatalog();
+        if (catalog.isEmpty()) {
+            return;
+        }
+        // the user classes in the order in which the vertex has them, each once
+        var entries = new LinkedHashSet<UserCatalog.Entry>();
+        addUserEntries(entries, catalog, getNode());
+        var edges = new ArrayList<>(getEdges());
+        edges.addAll(getExtraSelfEdges());
+        for (var edge : edges) {
+            if (edge.isLoop()) {
+                // a field of a node type, declared by a sort prefix, or an assignment
+                var sortAspect = edge.get(Category.SORT);
+                var declared = sortAspect == null
+                    ? null
+                    : sortAspect.getUserType();
+                if (declared != null) {
+                    addUserEntry(entries, catalog.getEntry(declared));
+                }
+                addUserEntries(entries, catalog, edge.getAssignedUserTypes());
+            } else if (edge.source() == getNode()) {
+                // an attribute that is shown on this vertex
+                addUserEntries(entries, catalog, edge.target());
+            }
+        }
+        for (var entry : entries) {
+            var summary = entry.getSummary();
+            if (summary != null) {
+                result.append("<br>");
+                result.append(summary);
+            }
+        }
+    }
+
+    /** Adds the descriptions of the user types of the value that a given node
+     * holds or declares, if any, to a given set.
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private void addUserEntries(Set<UserCatalog.Entry> entries, UserCatalog catalog,
+                                AspectNode node) {
+        if (!UserSignature.isUserSort(node.getSort())) {
+            return;
+        }
+        var declared = node.getUserType();
+        if (declared != null) {
+            addUserEntry(entries, catalog.getEntry(declared));
+        } else {
+            var value = node.hasValue()
+                ? node.getValue()
+                : node.getExpression();
+            if (value != null) {
+                addUserEntries(entries, catalog, UserSignature.getValueSet(value));
+            }
+        }
+    }
+
+    /** Adds the descriptions of the user types of a given set to a given set of
+     * descriptions: that of the user type or user interface the set was made from,
+     * if any, and otherwise those of its members, unless it consists of all user types,
+     * which stands for a value of which nothing is known.
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private void addUserEntries(Set<UserCatalog.Entry> entries, UserCatalog catalog,
+                                UserSignature.@Nullable TypeSet types) {
+        if (types == null) {
+            return;
+        }
+        var label = types.getLabel();
+        if (label != null) {
+            addUserEntry(entries, catalog.getEntry(label));
+        } else {
+            var members = types.getTypes();
+            if (members.size() == 1 || !types.equals(UserSignature.TypeSet.all())) {
+                members.forEach(m -> addUserEntry(entries, catalog.getEntry(m)));
+            }
+        }
+    }
+
+    /** Adds the description of a user class to a given set, if there is one. */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private void addUserEntry(Set<UserCatalog.Entry> entries, UserCatalog.@Nullable Entry entry) {
+        if (entry != null) {
+            entries.add(entry);
+        }
     }
 
     /**

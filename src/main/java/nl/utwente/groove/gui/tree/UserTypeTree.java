@@ -32,8 +32,10 @@ import java.util.HashMap;
 import java.util.Map;
 
 import javax.swing.Icon;
+import javax.swing.JTabbedPane;
 import javax.swing.JTree;
 import javax.swing.ToolTipManager;
+import javax.swing.UIManager;
 import javax.swing.border.EmptyBorder;
 import javax.swing.plaf.basic.BasicTreeUI;
 import javax.swing.tree.DefaultMutableTreeNode;
@@ -79,7 +81,8 @@ import nl.utwente.groove.util.line.Line.Style;
  * (see {@link #getIcon(OpForm)}).
  * Every node has the documentation of its class or operation as tool tip.
  * The tree offers nothing beyond that and the expansion of its nodes;
- * in particular, nothing can be selected in it.
+ * in particular, nothing can be selected in it. A place that refers to a user class
+ * can have its node revealed (see {@link #reveal(Class)}).
  * <p>
  * In its reduced form, the tree has the user types only, each with its fields
  * and nothing else: this is what there is to know of a user value that is not
@@ -112,7 +115,13 @@ public class UserTypeTree extends JTree {
         setSelectionModel(null);
         setCellRenderer(new Renderer());
         ToolTipManager.sharedInstance().registerComponent(this);
-        addMouseListener(new DismissDelayer(this));
+        addMouseListener(new DismissDelayer(this) {
+            @Override
+            public void mousePressed(MouseEvent e) {
+                super.mousePressed(e);
+                clearRevealed();
+            }
+        });
     }
 
     /* Remembers the background for the time that the tree is enabled, as the label tree does. */
@@ -210,6 +219,7 @@ public class UserTypeTree extends JTree {
         }
         var expansion = getExpansion();
         this.catalog = catalog;
+        this.revealed = null;
         var root = new DefaultMutableTreeNode();
         for (var entry : catalog.getEntries()) {
             if (!this.reduced || entry.getKind() == ClassKind.TYPE) {
@@ -234,6 +244,86 @@ public class UserTypeTree extends JTree {
 
     /** The catalogue being shown, if any. */
     private @Nullable UserCatalog catalog;
+
+    /** Indicates if this tree has a node for a given user class.
+     * A tree in the reduced form has one for a user type only.
+     */
+    public boolean hasNode(Class<?> userClass) {
+        return getNode(userClass) != null;
+    }
+
+    /**
+     * Reveals the node of a given user class, as a place does that refers to the class
+     * (such as the entry of an attribute of that type in the label tree):
+     * the tab that this tree is in, if any, is brought in front; the node is expanded
+     * and scrolled to, with as much of what is below it as fits; and its line is
+     * emphasised, until the mouse is pressed on this tree, another node is revealed
+     * or the user classes are loaded anew.
+     * This stands in for a selection, which the tree does not have.
+     * @return {@code true} if the tree has a node for the class
+     * @see #hasNode(Class)
+     */
+    public boolean reveal(Class<?> userClass) {
+        var node = getNode(userClass);
+        if (node == null) {
+            return false;
+        }
+        // the innermost tabbed pane is the info panel
+        Component child = this;
+        for (var parent = getParent(); parent != null; parent = parent.getParent()) {
+            if (parent instanceof JTabbedPane pane) {
+                pane.setSelectedComponent(child);
+                break;
+            }
+            child = parent;
+        }
+        var path = new TreePath(node.getPath());
+        expandPath(path);
+        this.revealed = node;
+        var bounds = getPathBounds(path);
+        if (bounds != null) {
+            // the line of the class comes at the top if there is more below it than fits
+            bounds.x = 0;
+            bounds.height = Math.max(bounds.height, getVisibleRect().height);
+            scrollRectToVisible(bounds);
+        }
+        repaint();
+        return true;
+    }
+
+    /** Indicates if the line of a given user class is emphasised, which it is
+     * after the node of the class was revealed.
+     * @see #reveal(Class)
+     */
+    public boolean isRevealed(Class<?> userClass) {
+        var revealed = this.revealed;
+        return revealed != null && revealed == getNode(userClass);
+    }
+
+    /** Stops emphasising the line of the node that was revealed, if any. */
+    private void clearRevealed() {
+        if (this.revealed != null) {
+            this.revealed = null;
+            repaint();
+        }
+    }
+
+    /** The node that was revealed last and whose line is emphasised, if any. */
+    private @Nullable Node revealed;
+
+    /** Returns the node of a given user class.
+     * @return the node; {@code null} if this tree has none for the class
+     */
+    private @Nullable Node getNode(Class<?> userClass) {
+        var key = userClass.getName();
+        var root = (TreeNode) getModel().getRoot();
+        for (int i = 0; i < root.getChildCount(); i++) {
+            if (root.getChildAt(i) instanceof Node node && key.equals(node.getKey())) {
+                return node;
+            }
+        }
+        return null;
+    }
 
     /** Returns, for the key of every inner node that is now in the tree, whether it shows expanded. */
     private Map<String,@Nullable Boolean> getExpansion() {
@@ -387,6 +477,21 @@ public class UserTypeTree extends JTree {
             setDisabledIcon(icon instanceof MemberIcon
                 ? icon
                 : null);
+            // the line of a node that was revealed has the background of a selection
+            // in a tree without the focus, which goes with the colours of the lines;
+            // the look-and-feel may leave the background of a row to the tree
+            // (as the label tree finds), so the label paints it itself
+            boolean revealed = tree instanceof UserTypeTree t && value != null
+                && value == t.revealed;
+            Color background = null;
+            if (revealed) {
+                background = UIManager.getColor("Tree.selectionInactiveBackground");
+                if (background == null) {
+                    background = getBackgroundSelectionColor();
+                }
+            }
+            setOpaque(background != null);
+            setBackground(background);
             return this;
         }
     }

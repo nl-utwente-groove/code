@@ -343,6 +343,59 @@ public final class UserCatalog {
             return Help.html(String.join(HTMLConverter.HTML_LINEBREAK, lines));
         }
 
+        /** Returns a summary of what can be done with a value of the user class,
+         * for a place where such a value is held or declared: one HTML-formatted line,
+         * without the tags of a document, that lists the operations on a value by name.
+         * The operations that the user class declares come first, followed for every
+         * user interface that it implements or extends by the operations it has through
+         * that interface, as in
+         * {@code Operations of Stack: reverse(); through Container: isEmpty(), push()}.
+         * The fields are left out, as the value shows them, and so are the constructor
+         * and the static operations, which are not called on a value.
+         * @return the summary; {@code null} if a value of the user class has no operations
+         * but its fields, and for a class that has no values
+         */
+        public @Nullable String getSummary() {
+            if (getKind() == ClassKind.HOLDER) {
+                return null;
+            }
+            var result = new StringBuilder();
+            var own = toCalls(this);
+            if (!own.isEmpty()) {
+                result.append(": ");
+                result.append(own);
+            }
+            for (var inherited : this.interfaces) {
+                var calls = toCalls(inherited);
+                if (!calls.isEmpty()) {
+                    result.append(result.isEmpty()
+                        ? " "
+                        : "; ");
+                    result.append("through " + Help.source(inherited.getName()) + ": ");
+                    result.append(calls);
+                }
+            }
+            return result.isEmpty()
+                ? null
+                : result.insert(0, "Operations of " + Help.source(getName())).toString();
+        }
+
+        /** Returns the calls of the operations that a given entry declares on a value,
+         * without arguments, formatted as source text and separated by commas.
+         * @return the calls; the empty string if the entry declares no such operation
+         */
+        private static String toCalls(Entry entry) {
+            var calls = entry
+                .getOps()
+                .stream()
+                .filter(o -> !o.isStatic())
+                .map(o -> o.name() + "()")
+                .toList();
+            return calls.isEmpty()
+                ? ""
+                : Help.source(String.join(", ", calls));
+        }
+
         /** Returns the names of given entries, formatted as source text and separated by commas. */
         private static String toNames(List<Entry> entries) {
             return String.join(", ", entries.stream().map(e -> Help.source(e.getName())).toList());

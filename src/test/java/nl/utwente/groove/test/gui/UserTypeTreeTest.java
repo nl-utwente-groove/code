@@ -31,6 +31,8 @@ import java.util.List;
 
 import javax.swing.Icon;
 import javax.swing.JLabel;
+import javax.swing.JScrollPane;
+import javax.swing.JTabbedPane;
 import javax.swing.tree.TreeNode;
 import javax.swing.tree.TreePath;
 
@@ -43,6 +45,10 @@ import nl.utwente.groove.algebra.UserCatalog.OpForm;
 import nl.utwente.groove.algebra.UserSignature;
 import nl.utwente.groove.gui.Icons;
 import nl.utwente.groove.gui.tree.UserTypeTree;
+import nl.utwente.groove.test.algebra.user.UserContainer;
+import nl.utwente.groove.test.algebra.user.UserOps;
+import nl.utwente.groove.test.algebra.user.UserTypeQueue;
+import nl.utwente.groove.test.algebra.user.UserTypeStack;
 import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.QualName;
 import nl.utwente.groove.util.parse.FormatException;
@@ -288,6 +294,79 @@ public class UserTypeTreeTest {
         assertNull(tree
             .getToolTipText(new MouseEvent(tree, MouseEvent.MOUSE_MOVED, 0, 0, bounds.x,
                 bounds.y + 2 * bounds.height, 0, false)));
+    }
+
+    /** Revealing the node of a class expands it and emphasises its line, until another
+     * node is revealed, the mouse is pressed on the tree or the user classes are loaded
+     * anew; the tab of the tree is brought in front. The reduced tree has no node
+     * for a user interface to reveal.
+     */
+    @Test
+    public void testReveal() {
+        load("UserOps", "UserTypeIntString", "UserTypeStack");
+        var tree = new UserTypeTree();
+        tree.refresh();
+        // a type, an interface and a holder have a node; a class not loaded has none
+        assertTrue(tree.hasNode(UserTypeStack.class));
+        assertTrue(tree.hasNode(UserContainer.class));
+        assertTrue(tree.hasNode(UserOps.class));
+        assertFalse(tree.hasNode(UserTypeQueue.class));
+        assertFalse(tree.reveal(UserTypeQueue.class));
+        assertFalse(tree.isRevealed(UserTypeQueue.class));
+        // revealing expands the node and emphasises it alone
+        var stackPath = path(tree, "UserTypeStack");
+        tree.collapsePath(stackPath);
+        assertFalse(tree.isExpanded(stackPath));
+        assertTrue(tree.reveal(UserTypeStack.class));
+        assertTrue(tree.isExpanded(stackPath));
+        assertTrue(tree.isRevealed(UserTypeStack.class));
+        assertFalse(tree.isRevealed(UserContainer.class));
+        assertFalse(tree.isRevealed(UserOps.class));
+        // another reveal moves the emphasis
+        var containerPath = path(tree, "UserContainer");
+        tree.collapsePath(containerPath);
+        assertTrue(tree.reveal(UserContainer.class));
+        assertTrue(tree.isExpanded(containerPath));
+        assertTrue(tree.isRevealed(UserContainer.class));
+        assertFalse(tree.isRevealed(UserTypeStack.class));
+        // a mouse press on the tree ends it
+        tree
+            .dispatchEvent(new MouseEvent(tree, MouseEvent.MOUSE_PRESSED, 0, 0, 1, 1, 1, false,
+                MouseEvent.BUTTON1));
+        assertFalse(tree.isRevealed(UserContainer.class));
+        // loading the user classes anew ends it
+        assertTrue(tree.reveal(UserTypeStack.class));
+        load("UserOps", "UserTypeIntString", "UserTypeStack", "UserTypeQueue");
+        tree.refresh();
+        assertFalse(tree.isRevealed(UserTypeStack.class));
+        assertTrue(tree.hasNode(UserTypeQueue.class));
+        // the reduced tree has the user types only
+        var reduced = new UserTypeTree(true);
+        reduced.refresh();
+        assertTrue(reduced.hasNode(UserTypeStack.class));
+        assertFalse(reduced.hasNode(UserContainer.class));
+        assertFalse(reduced.hasNode(UserOps.class));
+        assertFalse(reduced.reveal(UserContainer.class));
+        assertFalse(reduced.isRevealed(UserContainer.class));
+        assertTrue(reduced.reveal(UserTypeStack.class));
+        assertTrue(reduced.isRevealed(UserTypeStack.class));
+    }
+
+    /** Revealing a node selects the tab of the tabbed pane that the tree is in. */
+    @Test
+    public void testRevealSelectsTab() {
+        load("UserTypeStack");
+        var tree = new UserTypeTree();
+        tree.refresh();
+        var tabs = new JTabbedPane();
+        tabs.addTab("first", new JLabel("first"));
+        var scroll = new JScrollPane(tree);
+        tabs.addTab("second", scroll);
+        tabs.setSelectedIndex(0);
+        assertEquals(0, tabs.getSelectedIndex());
+        assertTrue(tree.reveal(UserTypeStack.class));
+        assertSame(scroll, tabs.getSelectedComponent());
+        assertTrue(tree.isRevealed(UserTypeStack.class));
     }
 
     /** Returns the tool tip that a tree shows for the mouse over a given row. */

@@ -1,10 +1,10 @@
 # User types and operations in the Simulator (gh #945)
 
 *Proposal of 2026-12-14, revised 2026-12-17 for Arend's decisions of that day (section 8)
-and for gh #951, which is on master since then (775914d92). Slices 1 to 4 are built:
+and for gh #951, which is on master since then (775914d92). Slices 1 to 5 are built:
 the catalogue, the tree and the tab in the graph tabs, the state and control display,
-and the Ops list where nothing is edited (sections 4.1 to 4.4 and 4.6 say how); slices
-5 and 6 are not. Section 9 lists what the
+the Ops list where nothing is edited, and the operations at the point of use (sections
+4.1 to 4.4, 4.6 and 4.7 say how); slice 6 is not. Section 9 lists what the
 revision chose on its own and what Arend said to it. The panel of the Ops tab is
 decided: the lower one (section 4.5).*
 
@@ -425,6 +425,42 @@ fields left out since the value shows them):
   and the node of `Stack`. This is the step the issue set aside under "Relation to
   #944".
 
+As built in slice 5, where the above leaves a choice or was changed:
+
+- **The summary says what it is**: `Operations of Stack: reverse(); through Container:
+  isEmpty(), peek(), pop(), push()`. The bare `Stack: ...` of the proposal did not say,
+  in a tool tip between other lines, what the list is. A type that has operations
+  through its interfaces only reads `Operations of Stack through Container: ...`.
+  The operations are the ones on a value, by name and without parameter types; the
+  constructor and the static operations are not in it. `Entry.getSummary()` is `null`
+  for a class without operations on a value, and such a class gets no line anywhere.
+- **Which values a cell counts.** Declared: a node `user=Stack:`, and a field that a
+  node type declares by a loop `user=Stack:stack`. Held: a value node of a host graph
+  or state, and an attribute `let:stack = Stack(...)` of a host graph. Beyond the
+  proposal: a value that a rule assigns (`let:c = s.push(1)`) has the user types that
+  are known of the expression, through the new `AspectEdge.getAssignedUserTypes()`
+  (the typing of the variables is with the aspect graph, not with the cell). A set of
+  user types counts as the type or interface it was made from, else as its members;
+  the set of all user types stands for "not known" and gets no line. A sequence of
+  user values gets the lines of the types of its elements.
+- **"Show user type" is for the entry under the mouse**, where the other items of
+  that menu are for the selection (a right click does not select in this tree); where
+  the menu is asked for next to the entries, it is for the selected entry if that is
+  the only one.
+- **Revealing in place of selecting** (`UserTypeTree.reveal`): the tree has no
+  selection, so the tab is brought in front, the node of the class is expanded and
+  scrolled to (its line at the top if there is more below it than fits), and its line
+  gets the background of a selection in a tree without the focus, until the mouse is
+  pressed on the tree, another class is revealed or the user classes are loaded anew.
+- **In the state display the item is there for a user type only**: its tree has no
+  user interfaces (4.2, rule 8), and the item is offered where the tree has a node for
+  the declared type (`UserTypeTree.hasNode`). The summary in the tool tip is there for
+  an interface too. The same test leaves the item out for a declared type of which no
+  class is loaded.
+- The label tree is told its user types tree by `TypeTree.setUserTypeTree`; the two
+  hooks in `LabelTree` (`addEntryItems`, `getToolTipLine`) do nothing for the tree of
+  the LTS display.
+
 ## 5. What this does for the operations that are not fields
 
 | | Now | After |
@@ -461,7 +497,7 @@ from reading the code.
 | 2 | `UserTypeTree`; the tab in the graph tabs; listener and index repair; user operations out of the help map and the Ops tab, tests moved | `gui/tree`, `gui/display`, `algebra` (about 350 lines) | GUI tests, plus a new one: tab present for `junit/samples/user-display.gps`, absent without user classes, rebuilt after a change of `userOperations` |
 | 3 | State display (reduced form) and control display. Built | `gui/display`, `gui/tree` | GUI tests |
 | 4 | The Ops list as a class of its own; in the rule and host view and the control display. Built | `gui/display` | GUI tests |
-| 5 | Summary in cell tool tips; Labels panel tool tip and "Show user type" | `gui/view/cell`, `gui/tree` (about 100 lines) | GUI tests, yFiles backend |
+| 5 | Summary in cell tool tips; Labels panel tool tip and "Show user type". Built | `gui/view/cell`, `gui/tree`, `algebra`, `grammar/aspect` | GUI tests, yFiles backend |
 | 6 | CHANGES; the list of web manual updates (the manual text of gh #951 that sends the reader to the Ops tab for user operations, if any, changes with it) | | |
 
 Slice 2 removes the user operations from the Ops tab in the same change that adds the

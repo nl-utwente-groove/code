@@ -45,8 +45,10 @@ import java.util.List;
 import org.eclipse.jdt.annotation.NonNull;
 import org.eclipse.jdt.annotation.Nullable;
 
+import nl.utwente.groove.algebra.Constant;
 import nl.utwente.groove.algebra.Operator;
 import nl.utwente.groove.algebra.Sort;
+import nl.utwente.groove.algebra.UserSignature;
 import nl.utwente.groove.algebra.syntax.Assignment;
 import nl.utwente.groove.algebra.syntax.CallExpr;
 import nl.utwente.groove.algebra.syntax.ExprTree;
@@ -967,6 +969,28 @@ public class AspectEdge extends AEdge<@NonNull AspectNode,@NonNull AspectLabel>
             return getAssign().getUserDisplay() != null;
         } catch (FormatException exc) {
             return false;
+        }
+    }
+
+    /** Returns the user types that the value assigned by this edge can have (gh #945),
+     * as far as that is known from the assigned expression and the declared user types
+     * of the variables and fields in it (see {@link UserSignature#getTypeSet}).
+     * @return the set of user types; {@code null} if this is not an edge that assigns
+     * a user value or a sequence of user values, the assignment has errors, or the value
+     * is the single one of the point family
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public UserSignature.@Nullable TypeSet getAssignedUserTypes() {
+        if (!isAssign() || getAssignTree() == null) {
+            return null;
+        }
+        try {
+            var rhs = getAssign().getRhs();
+            return rhs instanceof Constant c && c.isUserPoint()
+                ? null
+                : UserSignature.getTypeSet(rhs, getSortMap());
+        } catch (FormatException exc) {
+            return null;
         }
     }
 

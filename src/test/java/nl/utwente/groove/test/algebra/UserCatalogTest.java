@@ -33,6 +33,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import nl.utwente.groove.algebra.Algebras;
+import nl.utwente.groove.annotation.Help;
 import nl.utwente.groove.algebra.UserCatalog;
 import nl.utwente.groove.algebra.UserCatalog.ClassKind;
 import nl.utwente.groove.algebra.UserCatalog.Entry;
@@ -376,6 +377,61 @@ public class UserCatalogTest {
         assertNotSame(fresh, again);
         assertEquals(lines(entry(fresh, "UserTypeDocumented").getOps()),
                      lines(entry(again, "UserTypeDocumented").getOps()));
+    }
+
+    /** The summary of a user type or user interface lists its own operations on a value
+     * by name, followed by those it has through each of its user interfaces; fields,
+     * constructors and static operations are left out. A class without operations
+     * on a value and a holder class have none.
+     */
+    @Test
+    public void testSummary() {
+        load("UserTypeStack", "UserTypeCounter", "UserTypeIntString", "UserTypeDocumented",
+             "UserTypeTags", "UserOps");
+        // interface operations only
+        assertEquals("Operations of UserTypeStack through UserContainer: "
+            + "isEmpty(), next(), push(), sameItems(); through UserNamed: name()",
+                     summary(entry("UserTypeStack")));
+        assertEquals("Operations of UserTypeCounter through UserNamed: name()",
+                     summary(entry("UserTypeCounter")));
+        // a user interface that extends another
+        assertEquals("Operations of UserContainer: isEmpty(), next(), push(), sameItems(); "
+            + "through UserNamed: name()", summary(entry("UserContainer")));
+        assertEquals("Operations of UserNamed: name()", summary(entry("UserNamed")));
+        // own operations only
+        assertEquals("Operations of UserTypeIntString: charAt(), isPrefixOf()",
+                     summary(entry("UserTypeIntString")));
+        // no static operations, no constructor, no fields
+        var documented = summary(entry("UserTypeDocumented"));
+        assertEquals("Operations of UserTypeDocumented: plus(), scaledBy()", documented);
+        assertFalse(documented.contains("addUp"), documented);
+        assertFalse(documented.contains("value"), documented);
+        assertFalse(documented.contains("UserTypeDocumented()"), documented);
+        var stack = summary(entry("UserTypeStack"));
+        assertFalse(stack.contains("items"), stack);
+        assertFalse(stack.contains("UserTypeStack()"), stack);
+        // without operations on a value: fields only
+        assertNull(entry("UserTypeTags").getSummary());
+        // a holder class
+        assertNull(entry(UserOps.class).getSummary());
+        // the names are formatted as source text
+        var html = entry("UserTypeStack").getSummary();
+        assertNotNull(html);
+        assertTrue(html.contains(Help.source("UserContainer")), html);
+        assertFalse(html.contains("<html>"), html);
+        // without operations on a value: static ones only (whose field names clash
+        // with those of UserTypeIntString, hence a separate load)
+        load("UserTypeIntBool");
+        assertNull(entry("UserTypeIntBool").getSummary());
+    }
+
+    /** Returns the summary of an entry as flat text, failing if there is none. */
+    private String summary(Entry entry) {
+        var result = entry.getSummary();
+        if (result == null) {
+            throw new AssertionError("No summary for " + entry.getName());
+        }
+        return toText(result);
     }
 
     /** Returns the entry of the user type or user interface of a given name

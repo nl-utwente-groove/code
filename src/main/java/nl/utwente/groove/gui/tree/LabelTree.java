@@ -360,9 +360,10 @@ abstract public class LabelTree<G extends Graph> extends CheckboxTree
     /**
      * Creates a popup menu, consisting of show and hide actions.
      */
-    private JPopupMenu createPopupMenu() {
+    private JPopupMenu createPopupMenu(@Nullable TreePath path) {
         JPopupMenu result = new JPopupMenu();
         addActionItems(result);
+        addEntryItems(result, path);
         addFilterItems(result);
         addShowHideItems(result);
         return result;
@@ -380,6 +381,28 @@ abstract public class LabelTree<G extends Graph> extends CheckboxTree
             }
             result.addSeparator();
         }
+    }
+
+    /** Adds menu items for the entry at which the menu is asked for.
+     * This implementation adds none.
+     * @param path the path of the tree node at which the menu is asked for;
+     * {@code null} if it is asked for where there is no tree node
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    void addEntryItems(JPopupMenu menu, @Nullable TreePath path) {
+        // no items
+    }
+
+    /** Returns a line that the tool tip of a given entry has after the description
+     * of the entry.
+     * This implementation has none.
+     * @return the HTML-formatted line, without the tags of a document;
+     * {@code null} if the tool tip has no such line
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    @Nullable
+    String getToolTipLine(LabelEntry entry) {
+        return null;
     }
 
     /** Adds menu items to start or stop filtering the selected paths. */
@@ -566,7 +589,8 @@ abstract public class LabelTree<G extends Graph> extends CheckboxTree
 
         private void maybeShowPopup(@Nullable MouseEvent evt) {
             if (evt != null && evt.isPopupTrigger()) {
-                createPopupMenu().show(evt.getComponent(), evt.getX(), evt.getY());
+                createPopupMenu(getPathForLocation(evt.getX(), evt.getY()))
+                    .show(evt.getComponent(), evt.getX(), evt.getY());
             }
         }
     }
@@ -625,6 +649,11 @@ abstract public class LabelTree<G extends Graph> extends CheckboxTree
             if (getTreeNode() instanceof LabelTreeNode entryNode) {
                 var entry = entryNode.getEntry();
                 var toolTipText = createToolTipText(entry);
+                var toolTipLine = getToolTipLine(entry);
+                if (toolTipLine != null) {
+                    toolTipText.append(HTML_LINEBREAK);
+                    toolTipText.append(toolTipLine);
+                }
                 if (toolTipText.length() != 0) {
                     result.setToolTipText(HTMLConverter.HTML_TAG.on(toolTipText).toString());
                 }

@@ -1,7 +1,7 @@
 # gh #945, user types and operations in the Simulator: handoff state
 
-*State of 2026-12-18, after slices 3 and 4 and Arend's review of them. The design is `claude/user-types-tab.md`;
-read that first. This file only says where the work stands.*
+*State of 2026-12-18, after slice 5, which Arend has not reviewed yet. The design is
+`claude/user-types-tab.md`; read that first. This file only says where the work stands.*
 
 ## Goal
 
@@ -30,6 +30,18 @@ All six slices of section 7 of the design note in release 8.1.0 (Arend, 2026-12-
   display. Tests: `SyntaxListTest`, `OpsTabGuiTest`.
 - Sections 4.2 to 4.4 and 4.6 of the note say what was chosen in slices 3 and 4 where
   the design left a choice.
+- **Slice 5, the operations at the point of use**: `UserCatalog.Entry.getSummary()`;
+  that summary in the tool tip of a vertex that holds or declares a user value
+  (`AspectVertexCell.appendUserOperations`, with `AspectEdge.getAssignedUserTypes()`
+  for an assigned value) and of a label tree entry with a declared user type; the
+  pop-up item "Show user type" of such an entry (`TypeTree.getShowUserTypeAction`),
+  which reveals the type in the user types tree of the same info panel
+  (`UserTypeTree.reveal`). Section 4.7 of the note has what was chosen while
+  building, in its "as built" part: the wording of the summary, which values count,
+  the emphasis that stands in for a selection, and that the state display offers the
+  item for a user type only. Tests: `UserCatalogTest.testSummary`,
+  `UserTypeTreeTest.testReveal` and `testRevealSelectsTab`, `UserOperationToolTipTest`
+  (display-free), `UserTypeLinkGuiTest`. Not reviewed by Arend.
 
 ## Gates of slices 3 and 4
 
@@ -57,6 +69,20 @@ All six slices of section 7 of the design note in release 8.1.0 (Arend, 2026-12-
   `AspectTab`, `UserTypeTabGuiTest`).
 - The yFiles backend gate does not apply: nothing under `gui/view`, `gui/view/cell`,
   `gui/layout` or `gui/look` changed.
+
+## Gates of slice 5
+
+- The suite with the slow tests and without the GUI tests, with `groove.samples.dir`
+  and `groove.grammars.dir`, after a clean build: 1326 tests in 207 classes, no
+  failures, the one known skip (`UpdateCheckTest.testSaveLink`); `GrammarsTest` ran.
+- The null check of the whole project: at its baseline of 13 task-tag warnings.
+- **Not run when the slice was committed: the GUI tests and the yFiles backend tests.**
+  Both open Simulator windows, Arend's Windows session was active, and he had not
+  said yet that they may run. `UserTypeLinkGuiTest` is therefore written and compiled
+  but has never run: whether a synthetic pop-up trigger opens the menu of the label
+  tree under the real look-and-feel is the first thing it will show. The yFiles gate
+  applies to this slice (`gui/view/cell/AspectVertexCell`). If a later commit records
+  these two gates, it says so below.
 
 ## Arend's review of slices 3 and 4 (2026-12-18)
 
@@ -110,34 +136,24 @@ view tab.
 
 All of it is on `gh945-user-types-tab` (Arend moved the main checkout to master on
 2026-12-18 and had fast-forwarded the branch himself; the side branch is gone).
-Nothing is pushed. He has not said that the branch is to be merged before slice 5.
+Nothing is pushed. Slice 5 is on top of the reviewed slices; he has not said whether
+the branch is merged as a whole or before slice 6.
+
+Open with Arend since the review of slices 3 and 4, asked again on 2026-12-18 and not
+answered when slice 5 was committed: whether the icons of the user types tree stay as
+they are, and whether the constructor line is underlined.
 
 ## Next
 
-Arend, 2026-12-18: "Run the GUI tests, then proceed with slice 5", and `@UserField` on
-a separate branch.
+- The two open gates of slice 5 (GUI tests, yFiles backend), once Arend says they may
+  run; then his review of slice 5.
+- Slice 6: CHANGES and the list of web manual updates.
+- `@UserField`, below.
 
-### Slice 5, on this branch
+### `@UserField`, on branch `user-field-annotation` off master
 
-Section 4.7 of the note.
-
-- **Cell tool tips**: one summary line per distinct user type of a node, from a new
-  `UserCatalog.Entry.getSummary()`, in `AspectVertexCell.getNodeDescription` next to
-  `appendUserValues`. This is under `gui/view/cell`, so the yFiles backend gate
-  applies (`claude/CLAUDE.md`, and read `claude/yfiles-backend.md` first).
-- **Labels panel**: the same summary in the tool tip of an entry `stack: user<Stack>`
-  of `TypeTree`, and a pop-up item "Show user type" that selects the tab "User types"
-  and the node of the type. The tab is reached through `AspectTab.getUserTypePanel()`
-  (protected). In the state display the tree is reduced and has no user interfaces,
-  so there the item can only be offered for a user type, if at all: to decide.
-  `UserTypeTree` has no method yet that reveals the node of a class (it has no
-  selection model on purpose, so "selects" would be: expand and scroll to).
-- Gates: the suite with the slow tests (with `groove.samples.dir` and
-  `groove.grammars.dir`), the null check, the GUI tests (ask Arend first if his
-  session is active), the yFiles backend.
-- Then slice 6: CHANGES and the list of web manual updates.
-
-### `@UserField`, on a branch of its own off master
+Started on 2026-12-18 (the branch exists; see there for how far it is). Arend has been
+asked whether it gets an issue of its own.
 
 Not gh #945 but a repair of gh #951, which is on master and not released: the flag
 `field` of `@UserOperation` becomes an annotation `@UserField` for a method of a user
@@ -162,4 +178,7 @@ small merge conflict with whichever lands second. The catalogue and the tree ask
 - Tests under `src/test/java/nl/utwente/groove/test/`: `algebra/UserCatalogTest`,
   `gui/UserTypeTreeTest`, `gui/SyntaxListTest`, `gui/UserTypeTabGuiTest`,
   `gui/OpsTabGuiTest`.
-- For slice 5: `gui/tree/TypeTree.java`, `gui/view/cell/AspectVertexCell.java`.
+- Slice 5: `gui/tree/TypeTree.java` and `LabelTree.java` (the two hooks),
+  `gui/view/cell/AspectVertexCell.java`, `grammar/aspect/AspectEdge.java`
+  (`getAssignedUserTypes`); tests `grammar/UserOperationToolTipTest`,
+  `gui/UserTypeLinkGuiTest`.

@@ -636,6 +636,8 @@ public class Options implements ViewOptions, Cloneable {
      * Reload lts action name
      */
     public static final String RELOAD_LTS_ACTION_NAME = "Reload LTS";
+    /** Name of the action that shows the declared user type of a label in the user types tree */
+    public static final String SHOW_USER_TYPE_ACTION_NAME = "Show user type";
     /** Find/replace action name */
     public static final String FIND_REPLACE_ACTION_NAME = "Find/Replace Label...";
     /** Remove point action name */

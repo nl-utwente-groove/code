@@ -213,6 +213,8 @@ abstract public class AspectTab extends ResourceTab implements GraphDisplay<@Non
         TypeTree result = this.labelTree;
         if (result == null) {
             result = this.labelTree = new TypeTree(getSimulator(), getCanvas(), !isEditor());
+            // an entry with a declared user type offers to show that type
+            result.setUserTypeTree(getUserTypePanel().getTree());
         }
         return result;
     }
