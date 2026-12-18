@@ -209,8 +209,9 @@ Rules of the layout:
 7. **Marks:** an indeterminate operation and an operation that hides a built-in
    sequence operator are said so in the tool tip; the second also gets the warning
    colour.
-8. **The reduced form** for the state display (decision 4): the classes with their
-   fields only, so rules 1 and 2; no holder classes.
+8. **The reduced form** for the state display (decision 4): the user types with their
+   fields only, so rules 1 and 2; no holder classes and, since the review of slices 3
+   and 4, no user interfaces.
 9. **No interaction in the first cut** beyond tool tips and expansion. Possible later:
    selecting a type emphasises the cells that declare it (needs the canvas), a double
    click copies a call template.
@@ -256,12 +257,12 @@ Changed after Arend's review of slice 2 (2026-12-18), against the rules above:
   had it in the tool tip only; it is still there, with the names of the components.)
 
 As built in slice 3, the reduced form of rule 8: `new UserTypeTree(true)`. It has the
-user types and user interfaces, each with its fields; the line and the tool tip of a
+user types (and had the user interfaces until the review), each with its fields; the line and the tool tip of a
 class are those of the full form (so the tool tip of a type still names its
 constructor and its interfaces). A class without fields is a line without a handle.
 `UserTypeTree.isEmpty()` says whether the tree has nodes, which for the reduced form
-is not what the catalogue says: a grammar with holder classes only has a catalogue
-that is not empty and a reduced tree that is.
+is not what the catalogue says: a grammar with holder classes or user interfaces
+only has a catalogue that is not empty and a reduced tree that is.
 
 Changed after Arend's review of slices 3 and 4 (2026-12-18):
 
@@ -271,6 +272,9 @@ Changed after Arend's review of slices 3 and 4 (2026-12-18):
   called without one (a constructor, a static operation). The icons are painted and
   as large as the supertype icon. A first cut of his proposal, which left open
   whether constructors and statics get one.
+- **No user interfaces in the reduced form** (his decision, against point 6 of
+  section 9): a value in a state always is of a user type, whose node has all its
+  fields, also those that a user interface declares.
 - **The tool tip of a field** starts with "Field x contains int-typed value", that of
   **a constructor** with "Constructor Name"; both had the header and the "yields"
   phrase of an operation.
@@ -302,8 +306,8 @@ from this class, and its own documentation map no longer holds the operators.
 
 | Place | Upper panel | Lower panel |
 |---|---|---|
-| Rule view | Labels, Properties, **User types** | Nesting levels (if any), **Ops** |
-| Rule editor | Labels, Properties, **User types** | syntax help as now (Nodes, Edges, RegExpr, Expr, Ops) |
+| Rule view | Labels, **User types**, Properties | Nesting levels (if any), **Ops** |
+| Rule editor | Labels, **User types**, Properties | syntax help as now (Nodes, Edges, RegExpr, Expr, Ops) |
 | Host view | Labels, **User types** | **Ops** (section 9, point 4) |
 | Host editor | Labels, **User types** | syntax help as now (Nodes, Edges, Ops) |
 | Type view and editor | Labels, **User types** | as now |
@@ -393,6 +397,11 @@ tabs of its lower half. The control display has one panel either way.
 - As built in slice 2, all of this is in `AspectTab.getUpperInfoPanel()`, where the
   listener was installed; `ResourceDisplay` did not change. When the tab goes while it
   is selected, the tab before it is selected and remembered.
+- Since the review of slices 3 and 4 the properties are the last tab of a rule tab
+  (Arend's decision; the table of 4.4 has the new order), so the user types come and
+  go in front of them. The selected tab is therefore remembered by the name of its
+  component (`ResourceDisplay.getInfoTabName`), not by its index, and when the user
+  types go while they are selected, `UserTypePanel` selects the tab before them.
 - As built in slice 3, the coming and going of the tab is in `gui/display/UserTypePanel`
   (`update(JTabbedPane)`: refresh the tree, then add the panel as the last tab or
   remove it, by what the tree says), shared by the graph tabs, the state display and
@@ -496,7 +505,9 @@ accepted.
    gh #950, and the rule is then "where the editor has it, the view has it".
 5. **The other help tabs** (Nodes, Edges, RegExpr, Expr) stay with the editors.
 6. **State display:** user interfaces are listed (name and declared fields), since a
-   declared attribute type can be one; holder classes are not.
+   declared attribute type can be one; holder classes are not. *Overturned by Arend on
+   2026-12-18: no user interfaces in the state display, as they cannot occur in the
+   graph.*
 
 ## 10. Related issues
 
