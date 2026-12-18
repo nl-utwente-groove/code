@@ -20,7 +20,14 @@ import static nl.utwente.groove.util.HTMLConverter.HTML_TAG;
 
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.Shape;
 import java.awt.event.MouseEvent;
+import java.awt.geom.Ellipse2D;
+import java.awt.geom.Path2D;
+import java.awt.geom.Rectangle2D;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -68,6 +75,8 @@ import nl.utwente.groove.util.line.Line.Style;
  * The user types and user interfaces come first and are expanded at first; the classes
  * that only hold static operations come after them and are collapsed at first.
  * An operation that hides a built-in operator on sequences has the warning colour.
+ * Every field and operation has an icon that says which of the two it is
+ * (see {@link #getIcon(OpForm)}).
  * Every node has the documentation of its class or operation as tool tip.
  * The tree offers nothing beyond that and the expansion of its nodes;
  * in particular, nothing can be selected in it.
@@ -131,6 +140,27 @@ public class UserTypeTree extends JTree {
 
     /** The last background colour that was set and is not {@code null}. */
     private @Nullable Color enabledBackground;
+
+    /** Sets whether a hatch pattern is painted over this tree, as there is over
+     * the label tree of a state that is absent.
+     */
+    public void setHatched(boolean hatched) {
+        if (hatched != this.hatched) {
+            this.hatched = hatched;
+            repaint();
+        }
+    }
+
+    /** Flag indicating that a hatch pattern is painted over this tree. */
+    private boolean hatched;
+
+    @Override
+    protected void paintComponent(@Nullable Graphics g) {
+        super.paintComponent(g);
+        if (this.hatched && g != null) {
+            Values.paintHatch(this, g);
+        }
+    }
 
     /** Indicates if this tree is in the reduced form: the user types and
      * user interfaces only, with their fields and nothing else.
@@ -295,7 +325,23 @@ public class UserTypeTree extends JTree {
         if (op.hidden() != null) {
             line = line.color(Values.WARNING_COLOR);
         }
-        return new Node(line, null, op.toolTip(), null, false);
+        return new Node(line, getIcon(op.form()), op.toolTip(), null, false);
+    }
+
+    /**
+     * Returns the icon in front of the line of a field or operation of a given form.
+     * The shape says what it is: a square for a field, a circle for an operation,
+     * a diamond for a constructor. It is filled for what a user value has (a field,
+     * an operation on a value) and open for what is called without one
+     * (a constructor, a static operation).
+     */
+    public static Icon getIcon(OpForm form) {
+        return switch (form) {
+        case FIELD -> MemberIcon.FIELD;
+        case CONSTRUCTOR -> MemberIcon.CONSTRUCTOR;
+        case METHOD -> MemberIcon.METHOD;
+        case STATIC -> MemberIcon.STATIC;
+        };
     }
 
     /** Returns the key by which the expansion of the node of a user class is remembered. */
@@ -331,11 +377,85 @@ public class UserTypeTree extends JTree {
                                                       boolean sel, boolean expanded, boolean leaf,
                                                       int row, boolean hasFocus) {
             super.getTreeCellRendererComponent(tree, value, sel, expanded, leaf, row, hasFocus);
-            setIcon(value instanceof Node node
+            var icon = value instanceof Node node
                 ? node.getIcon()
+                : null;
+            setIcon(icon);
+            // a label derives the icon for when it is disabled from an image only;
+            // an icon that is painted does that itself
+            setDisabledIcon(icon instanceof MemberIcon
+                ? icon
                 : null);
             return this;
         }
+    }
+
+    /** Icon in front of the line of a field or operation, which says what it is. */
+    private enum MemberIcon implements Icon {
+        /** A filled square. */
+        FIELD,
+        /** An open diamond. */
+        CONSTRUCTOR,
+        /** A filled circle. */
+        METHOD,
+        /** An open circle. */
+        STATIC;
+
+        @Override
+        public void paintIcon(@Nullable Component c, @Nullable Graphics g, int x, int y) {
+            if (g == null) {
+                return;
+            }
+            var g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+            g2.setColor(c == null || c.isEnabled()
+                ? COLOR
+                : DISABLED_COLOR);
+            // the shape is in the middle of the icon; the half pixel is for the outline
+            double left = x + (WIDTH - SIZE) / 2.0 + 0.5;
+            double top = y + (HEIGHT - SIZE) / 2.0 + 0.5;
+            double size = SIZE - 1;
+            Shape shape = switch (this) {
+            case FIELD -> new Rectangle2D.Double(left + 0.5, top + 0.5, size - 1, size - 1);
+            case METHOD, STATIC -> new Ellipse2D.Double(left, top, size, size);
+            case CONSTRUCTOR -> {
+                var diamond = new Path2D.Double();
+                diamond.moveTo(left + size / 2, top - 0.5);
+                diamond.lineTo(left + size + 0.5, top + size / 2);
+                diamond.lineTo(left + size / 2, top + size + 0.5);
+                diamond.lineTo(left - 0.5, top + size / 2);
+                diamond.closePath();
+                yield diamond;
+            }
+            };
+            if (this == FIELD || this == METHOD) {
+                g2.fill(shape);
+            }
+            g2.draw(shape);
+            g2.dispose();
+        }
+
+        @Override
+        public int getIconWidth() {
+            return WIDTH;
+        }
+
+        @Override
+        public int getIconHeight() {
+            return HEIGHT;
+        }
+
+        /** Width of the icon, which is that of the icon of a supertype in the label tree. */
+        private static final int WIDTH = 14;
+        /** Height of the icon, which is that of the icon of a supertype in the label tree. */
+        private static final int HEIGHT = 16;
+        /** Width and height of the shape. */
+        private static final int SIZE = 8;
+        /** Colour of the shape. */
+        private static final Color COLOR = Color.DARK_GRAY;
+        /** Colour of the shape in a tree that is disabled. */
+        private static final Color DISABLED_COLOR = Color.GRAY;
     }
 
     /** Node of the tree, for a user class or for one of its fields or operations. */

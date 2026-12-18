@@ -379,6 +379,8 @@ public class StateDisplay extends Display
         getCanvas().setOverlay(source.hasAbsentState()
             ? Overlay.HATCHED
             : Overlay.NONE);
+        // as the label tree next to it
+        this.userTypePanel.getTree().setHatched(source.hasAbsentState());
         // check if layout should be transferred
         GraphTransition oldTtrans = oldModel.getTransition();
         boolean transferLayout = oldTtrans != null && oldTtrans != source.getTransition()

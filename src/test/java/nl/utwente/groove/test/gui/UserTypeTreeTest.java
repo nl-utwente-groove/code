@@ -26,6 +26,7 @@ import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 
 import javax.swing.Icon;
@@ -38,6 +39,7 @@ import org.eclipse.jdt.annotation.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+import nl.utwente.groove.algebra.UserCatalog.OpForm;
 import nl.utwente.groove.algebra.UserSignature;
 import nl.utwente.groove.gui.Icons;
 import nl.utwente.groove.gui.tree.UserTypeTree;
@@ -111,12 +113,32 @@ public class UserTypeTreeTest {
         assertEquals("<html><strong>UserTypeStack</strong></html>", stack.toString());
         assertEquals("<html><i><strong>UserContainer</strong></i></html>", container.toString());
         assertEquals(container.toString(), child(stack, "UserContainer").toString());
-        // only the node of an interface under a class has an icon, that of a supertype
+        // the node of a class has no icon; that of an interface under a class has
+        // the one of a supertype
         assertNull(icon(tree, "UserTypeStack"));
         assertNull(icon(tree, "UserContainer"));
-        assertNull(icon(tree, "UserTypeStack", "items: intseq"));
         assertSame(Icons.ARROW_OPEN_DOWN_ICON, icon(tree, "UserTypeStack", "UserContainer"));
         assertSame(Icons.ARROW_OPEN_DOWN_ICON, icon(tree, "UserContainer", "UserNamed"));
+        // a field or operation has the icon of its form
+        assertSame(UserTypeTree.getIcon(OpForm.FIELD),
+                   icon(tree, "UserTypeStack", "items: intseq"));
+        assertSame(UserTypeTree.getIcon(OpForm.FIELD), icon(tree, "UserContainer", "items: intseq"));
+        assertSame(UserTypeTree.getIcon(OpForm.CONSTRUCTOR),
+                   icon(tree, "UserTypeDocumented",
+                        "UserTypeDocumented(int): user<UserTypeDocumented>"));
+        assertSame(UserTypeTree.getIcon(OpForm.METHOD),
+                   icon(tree, "UserTypeDocumented", "plus(int): int"));
+        assertSame(UserTypeTree.getIcon(OpForm.METHOD),
+                   icon(tree, "UserTypeStack", "UserContainer", "isEmpty(): bool"));
+        assertSame(UserTypeTree.getIcon(OpForm.STATIC),
+                   icon(tree, "UserTypeDocumented", "nought(): int"));
+        // the icons differ from each other and are as large as that of a supertype
+        var icons = Arrays.stream(OpForm.values()).map(UserTypeTree::getIcon).toList();
+        assertEquals(OpForm.values().length, new HashSet<>(icons).size());
+        for (var icon : icons) {
+            assertEquals(Icons.ARROW_OPEN_DOWN_ICON.getIconWidth(), icon.getIconWidth());
+            assertEquals(Icons.ARROW_OPEN_DOWN_ICON.getIconHeight(), icon.getIconHeight());
+        }
         var ops = child(root(tree), "UserOps");
         assertEquals("<html>UserOps</html>", ops.toString());
         assertTrue(children(ops).stream().allMatch(n -> n.toString().contains("<u>")));
