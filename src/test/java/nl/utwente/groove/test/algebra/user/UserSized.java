@@ -18,6 +18,7 @@ package nl.utwente.groove.test.algebra.user;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 
+import nl.utwente.groove.annotation.UserField;
 import nl.utwente.groove.annotation.UserInterface;
 import nl.utwente.groove.annotation.UserOperation;
 import nl.utwente.groove.util.AIGenerated;
@@ -35,7 +36,7 @@ import nl.utwente.groove.util.AIGenerated;
 @AIGenerated("Claude Fable 5.2, 2026-12")
 public interface UserSized {
     /** Returns the weight of this value: a field. */
-    @UserOperation(field = true)
+    @UserField
     int weight();
 
     /** Returns the volume of this value: an operation, also where a component implements it. */

@@ -57,6 +57,7 @@ import nl.utwente.groove.algebra.syntax.SortMap;
 import nl.utwente.groove.algebra.syntax.Variable;
 import nl.utwente.groove.annotation.Seq;
 import nl.utwente.groove.annotation.UserDisplay;
+import nl.utwente.groove.annotation.UserField;
 import nl.utwente.groove.annotation.UserInterface;
 import nl.utwente.groove.annotation.UserOperation;
 import nl.utwente.groove.annotation.UserSeq;
@@ -279,7 +280,7 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
             var result = findInterfaceOp(sup, name);
             if (result == null && sup.getAnnotation(UserInterface.class) != null) {
                 for (var m : sup.getDeclaredMethods()) {
-                    if (m.getName().equals(name) && m.getAnnotation(UserOperation.class) != null
+                    if (m.getName().equals(name) && isUserOp(m)
                         && !Modifier.isStatic(m.getModifiers()) && !m.isBridge()) {
                         result = m;
                         break;
@@ -316,9 +317,6 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
         }
         var memberName = member.getDeclaringClass().getCanonicalName() + "." + name;
         var opName = op.getDeclaringClass().getCanonicalName() + "." + name;
-        var annotation = member.getAnnotation(UserOperation.class);
-        var opAnnotation = op.getAnnotation(UserOperation.class);
-        assert opAnnotation != null; // otherwise it would not declare an operation
         if (!overrides(member, op)) {
             result
                 .addError("User operation '%s' has the name of operation '%s' but does not implement it",
@@ -327,8 +325,7 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
             result
                 .addError("Duplicate user operation '%s': operation '%s' is implemented more than once",
                           memberName, opName);
-        } else if (annotation != null
-            && annotation.indeterminate() != opAnnotation.indeterminate()) {
+        } else if (isUserOp(member) && isIndeterminate(member) != isIndeterminate(op)) {
             result
                 .addError("User operation '%s' differs from operation '%s', which it implements, in being indeterminate",
                           memberName, opName);
@@ -336,10 +333,28 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
         return true;
     }
 
-    /** Checks the {@linkplain UserOperation#field() field} flag of a given annotated
-     * member of a user class, and adds an error to a given result if the member
-     * cannot be a field (gh #951). Only an abstract, non-static operation without
-     * parameters of a user interface can be one, which is not indeterminate; and if it
+    /** Tests if a given method is declared a user operation: if it is annotated with
+     * {@link UserOperation} or with {@link UserField}.
+     */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    private static boolean isUserOp(Method method) {
+        return method.getAnnotation(UserOperation.class) != null
+            || method.getAnnotation(UserField.class) != null;
+    }
+
+    /** Tests if a given method is declared an indeterminate user operation.
+     * A method annotated with {@link UserField} only is not.
+     */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    private static boolean isIndeterminate(Method method) {
+        var annotation = method.getAnnotation(UserOperation.class);
+        return annotation != null && annotation.indeterminate();
+    }
+
+    /** Checks the {@link UserField} annotation of a given member of a user class,
+     * and adds an error to a given result if the member cannot be a field (gh #951).
+     * Only an abstract, non-static operation without parameters of a user interface
+     * can be one, which is not annotated with {@link UserOperation} as well; and if it
      * re-declares an operation of a user interface that it extends, that one
      * has to be a field as well.
      * At most one error is added for the member.
@@ -348,10 +363,9 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
      * @param isUserType flag indicating that the member is declared in a user type
      */
     @AIGenerated("Claude Opus 5.5, 2026-12")
-    private static void checkFieldFlag(FallibleObject<?> result, Method member,
+    private static void checkUserField(FallibleObject<?> result, Method member,
                                        boolean isUserInterface, boolean isUserType) {
-        var annotation = member.getAnnotation(UserOperation.class);
-        if (annotation == null || !annotation.field()) {
+        if (member.getAnnotation(UserField.class) == null) {
             return;
         }
         var name = member.getName();
@@ -360,7 +374,7 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
             result
                 .addError("User operation '%s' is declared a field, which only an operation of a user interface can be%s",
                           memberName, isUserType
-                              ? "; a component of a user type is a field without the flag"
+                              ? "; a component of a user type is a field without the annotation"
                               : "");
             return;
         }
@@ -368,8 +382,8 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
             ? "is static"
             : member.getParameterCount() > 0
                 ? "has parameters"
-                : annotation.indeterminate()
-                    ? "is indeterminate"
+                : member.getAnnotation(UserOperation.class) != null
+                    ? "is annotated with @UserOperation as well"
                     : member.isDefault()
                         ? "has a default implementation"
                         : null;
@@ -379,9 +393,7 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
         }
         var op = findInterfaceOp(member.getDeclaringClass(), name);
         if (op != null && overrides(member, op)) {
-            var opAnnotation = op.getAnnotation(UserOperation.class);
-            assert opAnnotation != null; // otherwise it would not declare an operation
-            if (!opAnnotation.field()) {
+            if (op.getAnnotation(UserField.class) == null) {
                 // the other way around there is nothing wrong: the topmost interface decides
                 result
                     .addError("User operation '%s' is declared a field, which operation '%s', which it implements, is not",
@@ -391,10 +403,10 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
     }
 
     /** Checks that a given user type has a component for every operation of the user
-     * interfaces it implements that is declared a {@linkplain UserOperation#field() field}
+     * interfaces it implements that is declared a field by {@link UserField}
      * (gh #951), and adds an error to a given result for every one that it implements
      * by a method instead. An operation that cannot be a field at all
-     * (see {@link #checkFieldFlag}) is skipped, as that is an error of the user interface.
+     * (see {@link #checkUserField}) is skipped, as that is an error of the user interface.
      */
     @AIGenerated("Claude Opus 5.5, 2026-12")
     private static void checkFieldContract(FallibleObject<?> result, Class<?> claz) {
@@ -409,8 +421,7 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
         var names = new LinkedHashSet<String>();
         for (var sup : interfaces) {
             for (var m : sup.getDeclaredMethods()) {
-                var annotation = m.getAnnotation(UserOperation.class);
-                if (annotation != null && annotation.field() && !m.isBridge()) {
+                if (m.getAnnotation(UserField.class) != null && !m.isBridge()) {
                     names.add(m.getName());
                 }
             }
@@ -424,10 +435,8 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
             if (op == null) {
                 continue;
             }
-            var annotation = op.getAnnotation(UserOperation.class);
-            assert annotation != null; // otherwise it would not declare an operation
-            if (annotation.field() && op.getParameterCount() == 0 && !annotation.indeterminate()
-                && !op.isDefault()) {
+            if (op.getAnnotation(UserField.class) != null && op.getParameterCount() == 0
+                && op.getAnnotation(UserOperation.class) == null && !op.isDefault()) {
                 result
                     .addError("User type '%s' implements field '%s.%s' by a method: a field of a user interface has to be a component of every user type that implements it",
                               claz.getCanonicalName(), op.getDeclaringClass().getCanonicalName(),
@@ -540,7 +549,7 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
         return claz.getAnnotation(UserType.class) != null
             || claz.getAnnotation(UserInterface.class) != null || Arrays
             .stream(claz.getDeclaredMethods())
-            .anyMatch(m -> m.getAnnotation(UserOperation.class) != null);
+            .anyMatch(UserSignature::isUserOp);
     }
 
     /** Returns the names of the top-level classes of a given package, in the order
@@ -690,7 +699,7 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
                     var rc = rcs[i];
                     var name = rc.getName();
                     accessors.add(rc.getAccessor());
-                    checkFieldFlag(result, rc.getAccessor(), false, true);
+                    checkUserField(result, rc.getAccessor(), false, true);
                     parTypes[i] = rc.getType();
                     var sort = Sort.toSort(rc.getType());
                     if (Seq.class.isAssignableFrom(rc.getType())) {
@@ -722,16 +731,16 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
                 }
             }
         }
-        // retrieve the @UserOperation-annotated methods; a bridge method, which the
-        // compiler generates for an override with other parameter or return types
+        // retrieve the @UserOperation- and @UserField-annotated methods; a bridge method,
+        // which the compiler generates for an override with other parameter or return types
         // and which has the annotations of that override, is not one of them,
         // and neither is the accessor method of a field, which was dealt with above
         for (var m : claz.getDeclaredMethods()) {
-            if (m.getAnnotation(UserOperation.class) == null || m.isBridge()
+            if (!isUserOp(m) || m.isBridge()
                 || accessors.contains(m)) {
                 continue;
             }
-            checkFieldFlag(result, m, isUserInterface, isUserType);
+            checkUserField(result, m, isUserInterface, isUserType);
             boolean isStatic = Modifier.isStatic(m.getModifiers());
             if (!isUserType && !isUserInterface && !isStatic) {
                 result.addError("User operation '%s.%s' is not static", className, m.getName());
@@ -1694,7 +1703,7 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
     /** Tests if a given operator is a field of a user value: a user operation that
      * yields the value of a component of a user type and is an operator of its own,
      * or an operation of a user interface that is declared a
-     * {@linkplain UserOperation#field() field}, which every user type that implements
+     * field by {@link UserField}, which every user type that implements
      * the interface has as a component.
      * Such an operation is written without parentheses, as in {@code p.x} (gh #951).
      * A component that implements an operation of a user interface that is not
@@ -1707,8 +1716,7 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
         if (impl == null || !(impl.executable() instanceof Method method)) {
             return false;
         }
-        var annotation = method.getAnnotation(UserOperation.class);
-        if (annotation != null && annotation.field()) {
+        if (method.getAnnotation(UserField.class) != null) {
             return true;
         }
         var components = method.getDeclaringClass().getRecordComponents();
@@ -1739,7 +1747,7 @@ public sealed abstract class UserSignature implements Signature permits UserAlge
         }
         var result = String.format("; write '%s()' for the operation of that name", op.getName());
         if (receiver.isInterface() && op.getArity() == 1) {
-            result += ", or declare it a field (@UserOperation(field = true)), which every user type then has to store";
+            result += ", or declare it a field (@UserField), which every user type then has to store";
         }
         return result;
     }

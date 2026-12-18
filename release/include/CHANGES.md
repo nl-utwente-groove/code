@@ -143,11 +143,12 @@ Release 8.0.1, unreleased
   was typed; where the tool itself writes a call, as in the label of a
   transition or an error message, it uses the method form
 - An abstract operation of a `@UserInterface` without parameters can be declared a
-  field: `@UserOperation(field = true)`, a promise that every user type implementing
-  the interface has the value as a component, which is why it is written `v.name`
-  for any value of the interface. A user type that implements it by a method is an
-  error, and so is the flag on anything but such an operation. Without the
-  declaration the operation is written `v.name()` (gh #951)
+  field by annotating it with `@UserField` instead of `@UserOperation`, a promise
+  that every user type implementing the interface has the value as a component,
+  which is why it is written `v.name` for any value of the interface. A user type
+  that implements it by a method is an error, and so is the annotation on anything
+  but such an operation. Without the declaration the operation is written
+  `v.name()` (gh #951)
 - The method form is only for user operations with a receiving object: a built-in
   operator (`xs.size()`), a static user operation or a constructor called on a
   value is an error. The name of a loaded user class cannot be a receiver, so that
