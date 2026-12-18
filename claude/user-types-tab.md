@@ -277,6 +277,12 @@ Changed after Arend's review of slices 3 and 4 (2026-12-18):
   constructor, with a superscript C for a constructor and S for a static
   operation. The shape is at the lower left of the icon for all four, so that the
   shapes of a column line up whether or not there is a letter.
+- **No line is underlined** (his decision of 2026-12-18, on the advice given with
+  the new icons): the S of the icon says that an operation is static, and the
+  underline next to it made a holder class a block of underlined lines. This
+  replaces the underline of rule 3 and of the example above; the constructor line
+  never had one. The order of the lines is unchanged: fields, constructor,
+  operations on a value, interface nodes, static operations.
 - **No user interfaces in the reduced form** (his decision, against point 6 of
   section 9): a value in a state always is of a user type, whose node has all its
   fields, also those that a user interface declares.
@@ -472,7 +478,7 @@ As built in slice 5, where the above leaves a choice or was changed:
 |---|---|---|
 | Instance operation of a user type | Ops tab, rule and host editor only | under its type after the fields, in every graph tab and the control display; in the tool tip of every cell and label entry of that type |
 | Operation of a user interface | Ops tab, with "implemented by" in the tool tip | under the interface, and under each implementing type as a sub-node |
-| Static operation | Ops tab | under its class, underlined; a holder class gets a node of its own |
+| Static operation | Ops tab | under its class, marked by its icon (underlined until 2026-12-18); a holder class gets a node of its own |
 | Constructor | Ops tab | the tool tip of the type |
 | Field | Ops tab | first lines under its type, also in the state display |
 
@@ -530,7 +536,7 @@ He commented on points 1 and 3; the others stood without comment and are taken a
 accepted.
 
 1. **Operations in method form without the receiver**, `push(int): user<Container>`,
-   static ones underlined. The decision "call form" was taken on a note that showed
+   static ones underlined (until 2026-12-18, see 4.2: the icon says it now). The decision "call form" was taken on a note that showed
    `push(self, int): Container` and predates gh #951 on master. Arend: instance
    operations first, static ones next, both by name. So it is in rule 3 of 4.2.
 2. **`user<Container>` in the lines**, not the bare name. It is what `Sort.toLine`

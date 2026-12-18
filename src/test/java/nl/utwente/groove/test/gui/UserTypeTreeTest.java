@@ -100,9 +100,8 @@ public class UserTypeTreeTest {
                 "plus(int): int", "scaledBy(int): int", "addUp(int, int): int",
                 "isBetween(int, int, int): bool", "nought(): int", "whole(int): int"),
                      texts(documented));
-        // only the static operations are underlined
-        assertEquals(List.of(false, false, false, false, true, true, true, true),
-                     children(documented).stream().map(n -> n.toString().contains("<u>")).toList());
+        // no line is underlined: the icon says which operations are static
+        assertTrue(children(documented).stream().noneMatch(n -> n.toString().contains("<u>")));
         // a user type has the operations of a user interface in the node of that interface,
         // without the fields, which are its own
         var stack = child(root(tree), "UserTypeStack");
@@ -147,7 +146,12 @@ public class UserTypeTreeTest {
         }
         var ops = child(root(tree), "UserOps");
         assertEquals("<html>UserOps</html>", ops.toString());
-        assertTrue(children(ops).stream().allMatch(n -> n.toString().contains("<u>")));
+        // a holder class has static operations only, which their icon says
+        assertFalse(texts(ops).isEmpty());
+        for (var text : texts(ops)) {
+            assertSame(UserTypeTree.getIcon(OpForm.STATIC), icon(tree, "UserOps", text));
+        }
+        assertTrue(children(ops).stream().noneMatch(n -> n.toString().contains("<u>")));
     }
 
     /** A user interface without operations on a value has no node under a user type

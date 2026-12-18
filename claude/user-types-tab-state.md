@@ -90,6 +90,8 @@ All six slices of section 7 of the design note in release 8.1.0 (Arend, 2026-12-
 - The new icons: `UserTypeTreeTest` (8) and the null check of `UserTypeTree`. The
   suite with the slow tests and the whole-project null check were not repeated for
   them (one class of `gui/tree` changed, in its painting only).
+- The underline dropped: `UserTypeTreeTest` (8), the null check of the tree and its
+  test, and the GUI tests once more (31 in 11 classes, no failures or skips).
 
 ## Arend's review of slices 3 and 4 (2026-12-18)
 
@@ -136,13 +138,13 @@ Decided by him on 2026-12-18, after slice 5:
   for a field, an open circle for every operation and for the constructor, with a
   superscript C for a constructor and S for a static operation. Built
   (`UserTypeTree.MemberIcon`); the filled shapes and the diamond are gone.
-- **The constructor line is not underlined** as long as the order of the lines stays
-  as it is: "that will create a display that is too busy". He asked for advice on the
-  order of constructor, instance operations and static operations. The advice given:
-  keep the order (fields, constructor, operations on a value, interfaces, static
-  operations), and consider dropping the underline of a static operation now that
-  the S says the same. Not decided; the underline of a static operation is still
-  there.
+- **No line is underlined.** The constructor line was not to be underlined as long
+  as the order of the lines stays as it is ("that will create a display that is too
+  busy"), and he asked for advice on the order of constructor, instance operations
+  and static operations. The advice given: keep the order (fields, constructor,
+  operations on a value, interfaces, static operations), and drop the underline of a
+  static operation now that the S says the same. He chose to drop the underline
+  (built); he did not object to keeping the order, which therefore stands.
 - **The branch is merged as a whole**, not before slice 6.
 
 The choices of slices 3 and 4 that he did not comment on stand: the split info
@@ -161,8 +163,7 @@ is merged into master as a whole, after slice 6.
 
 ## Next
 
-- Arend's review of slice 5 and of the new icons, and his decision on the order of
-  the lines and the underline of a static operation.
+- Arend's review of slice 5 and of the new icons.
 - Slice 6: CHANGES and the list of web manual updates.
 - `@UserField`, below: built, waiting for his review and merge.
 

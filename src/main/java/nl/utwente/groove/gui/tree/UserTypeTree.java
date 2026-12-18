@@ -57,7 +57,6 @@ import nl.utwente.groove.gui.display.DismissDelayer;
 import nl.utwente.groove.gui.look.Values;
 import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.line.Line;
-import nl.utwente.groove.util.line.Line.Style;
 
 /**
  * Tree of the loaded user classes (gh #945), over a {@link UserCatalog}.
@@ -70,7 +69,7 @@ import nl.utwente.groove.util.line.Line.Style;
  * <li> one node, collapsed at first, for every user interface that it implements
  * or extends, with the operations it has on a value through that interface;
  * the node has the icon by which the label tree marks a supertype;
- * <li> the static operations it declares, by name and underlined.
+ * <li> the static operations it declares, by name.
  * </ul>
  * The tree has the look of the label tree (see {@link CheckboxTree}) in its background,
  * its handles and the spacing of its rows.
@@ -405,14 +404,11 @@ public class UserTypeTree extends JTree {
     }
 
     /** Creates the node of a field or operation.
-     * A static operation is underlined; a constructor is not, though it has no
-     * receiving value either: its name says what it is.
+     * What the line is (a field, a constructor, an operation on a value or
+     * a static one) is said by its icon, not by its style.
      */
     private Node createNode(Op op) {
         var line = op.line();
-        if (op.form() == OpForm.STATIC) {
-            line = line.style(Style.UNDERLINE);
-        }
         if (op.hidden() != null) {
             line = line.color(Values.WARNING_COLOR);
         }
