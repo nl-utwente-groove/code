@@ -1,7 +1,7 @@
 # gh #945, user types and operations in the Simulator: handoff state
 
-*State of 2026-12-17, after slice 2. The design is `claude/user-types-tab.md`; read that
-first. This file only says where the work stands.*
+*State of 2026-12-18, after slice 2 and Arend's review of it. The design is
+`claude/user-types-tab.md`; read that first. This file only says where the work stands.*
 
 ## Goal
 
@@ -36,21 +36,48 @@ All six slices of section 7 of the design note in release 8.1.0 (Arend, 2026-12-
   `SimulatorGuiTest` 6, `UserDisplayGuiTest` 2, `UserTypeTabGuiTest` 1,
   `WarningDisplayGuiTest` 2).
 
-## Chosen in slice 2, for Arend to see
+## Arend's review of slice 2 (2026-12-18), applied
 
-The note has them in 4.2 and 4.3; in short:
+He asked for four changes to the tree, which are in (8ceedf5e3; the note has them at
+the end of 4.2): the look of the Labels panel (its tree user interface, row insets and
+background), the supertype icon of the label tree in front of the node of an interface
+under a class, interfaces in bold italic, and the constructor as a line of its own, the
+first after the fields. He then said to go on with slices 3 and 4.
 
-- A user interface that extends another has a collapsed node for it, as a type has for
-  the interfaces it implements (the proposal of the previous state file), and under an
-  interface that node also has the fields of the extended one.
-- No node for an interface through which a type has only fields.
-- Holder classes are collapsed at first; types and interfaces are expanded.
-- Nothing can be selected in the tree.
-- The tests that asserted the syntax item of a user operation (`[int:]self.intField`)
-  assert the form and the line of the operation in the catalogue instead; the catalogue
-  did not get the item, since nothing shows it any more.
+- Gates of these changes: `UserTypeTreeTest` and `UserCatalogTest` pass, the null check
+  of the touched files is clean, and the tree was looked at in an offscreen rendering.
+  **Not run after them: the full suite and the GUI tests**; they are part of the gates
+  of slices 3 and 4.
+- In the offscreen rendering the handle of an expanded top-level node did not show,
+  while that of a collapsed one did. The handles are the icons of the look-and-feel
+  drawn by `BasicTreeUI`, exactly as in the label tree, so this is either an artefact of
+  the rendering or something the Labels panel has as well; not looked into. Worth a
+  look in the running Simulator.
+- Chosen without asking, for him to see: the constructor line is not underlined.
+- The other choices of slice 2 (a collapsed node for the interfaces that an interface
+  extends, no node for an interface with fields only, holder classes collapsed at
+  first, nothing selectable, the syntax item gone from the tests) he did not comment
+  on; they stand.
+- He also asked that `items` be a field of the interface in the sample grammar
+  `C:/Groove/samples/user-types.gps` (untracked in the samples repository): done,
+  `@UserOperation(field = true)` in `classes/user/Container.java`, the three classes
+  compiled anew with `--release 21` against this branch. No graph or control program of
+  the sample calls `items`. Not verified by a run of `GrammarsTest` yet: the full suite
+  with `groove.samples.dir` does that.
 
-## Next: slice 3, the state display and the control display
+## Branches
+
+The main checkout held `gh945-user-types-tab` (at 420e6619f) while the review changes
+were made, so they are on the side branch `gh945-review-points`, which is that tip plus
+the commits since. When the main checkout has let go of the work branch (ask Arend if
+it has not): attach it, fast-forward it to `gh945-review-points` and delete the side
+branch. Until then, work on the side branch.
+
+## Next: slices 3 and 4
+
+Arend, 2026-12-18: "continue with slices 3 and 4". One commit per slice.
+
+### Slice 3, the state display and the control display
 
 As in the table of 4.4 and in 4.6 of the note:
 
@@ -74,8 +101,27 @@ As in the table of 4.4 and in 4.6 of the note:
   as long as the test has the host display in front. `JTabbedPane.indexOfTab` fails
   on a pane that has a tab without a title, as the rule properties tab is; the test
   has a lookup of its own for that reason.
-- Gates of slice 3: the suite with slow tests, the null check, the GUI tests (ask Arend
-  first if he is at the machine).
+- The look that Arend asked for holds here too: the tree in the state display gets
+  the background of the label tree next to it.
+
+### Slice 4, the Ops list as a class of its own
+
+Section 4.3 and the table of 4.4: the list of the built-in operators and its renderer
+move out of `AspectEditorTab` (`createSyntaxList`, `SyntaxCellRenderer`, the `docMap`
+for the tool tips) into a class of their own; the tab "Ops" is then also in the lower
+info panel of the rule view (next to "Nesting levels", so that panel becomes a tabbed
+pane and is there for every rule) and of the host view, and in the tabbed panel of the
+control display that slice 3 makes. `AspectTab.getLowerInfoPanel` is where the view
+tabs get it; the remembered index of the lower panel (`getInfoTabIndex(false)`) has no
+listener yet.
+
+### Gates of both
+
+The suite with slow tests (with `groove.samples.dir` and `groove.grammars.dir`), the
+null check, the GUI tests with per-class counts (they open Simulator windows: ask
+Arend first if he is at the machine; `query session` shows it), and GUI tests for
+what the slices add. Neither slice touches `gui/view`, `gui/view/cell`, `gui/layout`
+or `gui/look` as planned; if one does, the yFiles backend gate applies.
 
 ## Key files
 
@@ -92,4 +138,7 @@ As in the table of 4.4 and in 4.6 of the note:
 
 ## Open with Arend
 
-- The choices listed above under "Chosen in slice 2", which he has not seen.
+- Whether the constructor line should be underlined after all.
+- The handle of an expanded top-level node (see above), if it does not show in the
+  Simulator either.
+- Freeing the work branch in the main checkout.
