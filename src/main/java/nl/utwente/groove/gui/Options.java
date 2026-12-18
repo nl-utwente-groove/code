@@ -467,6 +467,8 @@ public class Options implements ViewOptions, Cloneable {
     // Titles
     /** Label pane title */
     public static final String LABEL_PANE_TITLE = "Labels";
+    /** Title of the pane with the properties of a resource */
+    public static final String PROPERTIES_PANE_TITLE = "Properties";
     /** Title of the pane with the user types and their operations */
     public static final String USER_TYPE_PANE_TITLE = "User types";
     /** Title of the pane with the built-in attribute operators */

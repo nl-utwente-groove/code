@@ -27,8 +27,8 @@ import nl.utwente.groove.util.AIGenerated;
 
 /**
  * Panel with the tree of the loaded user classes (gh #945), to be shown as
- * a tab of an info panel. The tab is the last one of the info panel, and is there
- * only while the tree has something to show (see {@link #update(JTabbedPane)}).
+ * a tab of an info panel. The tab is there only while the tree has something to show
+ * (see {@link #update(JTabbedPane, int)}).
  * @author Arend Rensink
  * @version $Revision$
  */
@@ -63,20 +63,44 @@ public class UserTypePanel extends TitledPanel {
      * Brings the tree up to date with the loaded user classes, and makes this panel
      * the last tab of a given info panel if the tree then has something to show,
      * or removes it from the info panel if it has not.
+     * @param infoPanel the info panel that this panel is a tab of
+     * @see #update(JTabbedPane, int)
+     */
+    public void update(JTabbedPane infoPanel) {
+        update(infoPanel, -1);
+    }
+
+    /**
+     * Brings the tree up to date with the loaded user classes, and makes this panel
+     * a tab of a given info panel if the tree then has something to show,
+     * or removes it from the info panel if it has not.
+     * When the tab goes while it is selected, the tab before it is selected.
      * This is to be called at every moment at which the user classes may have changed
      * and the info panel is of interest, which is at least at every change of the grammar;
      * the tree itself tests whether it shows the current user classes
      * (see {@link UserSignature#getCatalog()}), so nothing is registered for their loading.
      * A registration would outlive the info panel.
      * @param infoPanel the info panel that this panel is a tab of
+     * @param index the index at which the tab is put when it comes; if negative
+     * or beyond the tabs that are there, it is put last
      */
-    public void update(JTabbedPane infoPanel) {
+    public void update(JTabbedPane infoPanel, int index) {
         this.tree.refresh();
+        int current = infoPanel.indexOfComponent(this);
         if (this.tree.isEmpty()) {
-            // this selects the tab before it, if it was the selected one
-            infoPanel.remove(this);
-        } else if (infoPanel.indexOfComponent(this) < 0) {
-            infoPanel.add(this);
+            if (current >= 0) {
+                // without this, the tab after it would be selected if there is one
+                if (current > 0 && infoPanel.getSelectedIndex() == current) {
+                    infoPanel.setSelectedIndex(current - 1);
+                }
+                infoPanel.removeTabAt(current);
+            }
+        } else if (current < 0) {
+            if (index < 0 || index > infoPanel.getTabCount()) {
+                infoPanel.add(this);
+            } else {
+                infoPanel.insertTab(getName(), null, this, null, index);
+            }
         }
     }
 }

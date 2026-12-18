@@ -151,11 +151,19 @@ abstract public class AspectTab extends ResourceTab implements GraphDisplay<@Non
             }
             result.addChangeListener(createInfoListener(true));
         }
-        getUserTypePanel().update(result);
-        // the tab that was selected in another tab of the display may not exist here
-        result
-            .setSelectedIndex(Math
-                .min(getDisplay().getInfoTabIndex(true), result.getTabCount() - 1));
+        // the tab that was selected the last time, here or in another tab of the display;
+        // this is asked first, as the user types may go while they are selected
+        var selected = getDisplay().getInfoTabName(true);
+        // the user types come after the labels, so that these two are the first tabs
+        // wherever there is a graph, and before the properties, which only a rule has
+        getUserTypePanel().update(result, 1);
+        // the tab that was selected may not exist here
+        for (int i = 0; selected != null && i < result.getTabCount(); i++) {
+            if (selected.equals(result.getComponentAt(i).getName())) {
+                result.setSelectedIndex(i);
+                break;
+            }
+        }
         return result;
     }
 
@@ -164,7 +172,7 @@ abstract public class AspectTab extends ResourceTab implements GraphDisplay<@Non
 
     /**
      * Lazily creates and returns the panel with the user types (gh #945), which is
-     * the last tab of the upper info panel while there are user classes.
+     * the tab after the labels in the upper info panel while there are user classes.
      * It is brought up to date whenever the info panel is asked for, which is at every
      * selection of this tab and at every change of the grammar.
      */
@@ -220,7 +228,7 @@ abstract public class AspectTab extends ResourceTab implements GraphDisplay<@Non
         PropertiesTable result = this.propertiesPanel;
         if (result == null) {
             final var panel = new PropertiesTable(ResourceProperties.Key.class, isEditor());
-            panel.setName("Properties");
+            panel.setName(Options.PROPERTIES_PANE_TITLE);
             if (isEditor()) {
                 panel.setBackground(Values.EDITOR_BACKGROUND);
                 panel.getModel().addTableModelListener(e -> {

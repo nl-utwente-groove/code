@@ -66,8 +66,9 @@ import nl.utwente.groove.util.io.FileUtils;
  * exactly when the grammar has user classes, and that the tree in it follows
  * a change of the user classes (gh #945); and the same for the info panels of
  * the state display, where the tree has the fields only, and of the control display.
- * Uses the user-display sample, which has two user types, and changes
- * its {@code userOperations} property.
+ * Uses the user-display sample, which has two user types, and for a rule tab the
+ * leader-election sample with the same user classes added to it, and changes
+ * the {@code userOperations} property.
  * <p>
  * Excluded from the default test run via the {@link SlowTest} and
  * {@link GuiTest} categories, and skipped in headless environments.
@@ -80,8 +81,12 @@ import nl.utwente.groove.util.io.FileUtils;
 @Tag(GuiTest.TAG)
 @ExtendWith(SimulatorFixture.class)
 public class UserTypeTabGuiTest {
-    /** Location of the fixture grammar. */
-    private static final String GRAMMAR = "junit/samples/user-display.gps";
+    /** Name of the fixture grammar, which has user classes. */
+    private static final String GRAMMAR = "user-display";
+    /** Name of a fixture grammar that has rules, and no user classes. */
+    private static final String RULE_GRAMMAR = "leader-election";
+    /** A rule of {@link #RULE_GRAMMAR}. */
+    private static final String RULE = "pick-number";
     /** Package of the user classes. */
     private static final String PACKAGE = "nl.utwente.groove.test.algebra.user.";
     /** The user types of the fixture grammar. */
@@ -95,7 +100,7 @@ public class UserTypeTabGuiTest {
      */
     @Test
     void tabFollowsUserClasses() throws Exception {
-        loadGrammar(copyGrammar());
+        loadGrammar(copyGrammar(GRAMMAR));
         SwingUtilities.invokeAndWait(() -> {
             getModel().doSelect(ResourceKind.HOST, QualName.parse("start"));
             getModel().setDisplay(DisplayKind.HOST);
@@ -129,12 +134,76 @@ public class UserTypeTabGuiTest {
     }
 
     /**
+     * In the upper info panel of a rule tab the user types come after the labels and before
+     * the properties, and the tab that is selected stays so when the user types come and go.
+     */
+    @Test
+    void ruleTabOrder() throws Exception {
+        loadGrammar(copyGrammar(RULE_GRAMMAR));
+        SwingUtilities.invokeAndWait(() -> {
+            getModel().doSelect(ResourceKind.RULE, QualName.parse(RULE));
+            getModel().setDisplay(DisplayKind.RULE);
+        });
+        // the tab of the properties has a component in place of a title
+        var withoutTypes = List.of(Options.LABEL_PANE_TITLE, "null");
+        var withTypes = List.of(Options.LABEL_PANE_TITLE, Options.USER_TYPE_PANE_TITLE, "null");
+        waitFor("rule tab to show its info panel", () -> withoutTypes.equals(getInfoTabs()));
+        assertEquals(Options.LABEL_PANE_TITLE, getSelectedInfoTab());
+        // the properties stay selected when the user types come in front of them
+        selectInfoTab(Options.PROPERTIES_PANE_TITLE);
+        setUserClasses(TYPES);
+        waitFor("user types tab to come", () -> withTypes.equals(getInfoTabs()));
+        assertEquals(Options.PROPERTIES_PANE_TITLE, getSelectedInfoTab());
+        // and when they go again
+        setUserClasses(List.of());
+        waitFor("user types tab to go", () -> withoutTypes.equals(getInfoTabs()));
+        assertEquals(Options.PROPERTIES_PANE_TITLE, getSelectedInfoTab());
+        // when the user types go while they are selected, the labels are
+        setUserClasses(TYPES);
+        waitFor("user types tab to come back", () -> withTypes.equals(getInfoTabs()));
+        selectInfoTab(Options.USER_TYPE_PANE_TITLE);
+        setUserClasses(List.of());
+        waitFor("user types tab to go again", () -> withoutTypes.equals(getInfoTabs()));
+        assertEquals(Options.LABEL_PANE_TITLE, getSelectedInfoTab());
+    }
+
+    /** Returns the name of the component in the selected tab of the info panel that is showing.
+     * @return the name; {@code null} if no info panel is showing
+     */
+    private @Nullable String getSelectedInfoTab() {
+        return onEDT(() -> {
+            var pane = findInfoPane(frame().getSource());
+            var selected = pane == null
+                ? null
+                : pane.getSelectedComponent();
+            return selected == null
+                ? null
+                : selected.getName();
+        });
+    }
+
+    /** Selects the tab of the info panel that is showing whose component has a given name. */
+    private void selectInfoTab(String name) throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            var pane = findInfoPane(frame().getSource());
+            assertNotNull(pane);
+            for (int i = 0; i < pane.getTabCount(); i++) {
+                if (name.equals(pane.getComponentAt(i).getName())) {
+                    pane.setSelectedIndex(i);
+                    return;
+                }
+            }
+            throw new AssertionError("No tab " + name);
+        });
+    }
+
+    /**
      * The state display has the tab with the user types and their fields, and the control
      * display the one with the user types in full, while the grammar has user classes.
      */
     @Test
     void stateAndControlDisplays() throws Exception {
-        loadGrammar(copyGrammar());
+        loadGrammar(copyGrammar(GRAMMAR));
         var stateTabs = List.of(Options.LABEL_PANE_TITLE, Options.USER_TYPE_PANE_TITLE);
         var controlTabs = List
             .of(ControlDisplay.SYNTAX_PANE_TITLE, Options.OPS_PANE_TITLE,
@@ -330,12 +399,12 @@ public class UserTypeTabGuiTest {
         return result.get();
     }
 
-    /** Copies the fixture grammar to a scratch directory. */
-    private Path copyGrammar() throws IOException {
+    /** Copies a fixture grammar of a given name to a scratch directory. */
+    private Path copyGrammar(String name) throws IOException {
         var tmp = this.tmp;
         assert tmp != null; // injected by JUnit
-        Path result = tmp.resolve("user-display.gps");
-        FileUtils.copyDirectory(new File(GRAMMAR), result.toFile(), false);
+        Path result = tmp.resolve(name + ".gps");
+        FileUtils.copyDirectory(new File("junit/samples/" + name + ".gps"), result.toFile(), false);
         return result;
     }
 
