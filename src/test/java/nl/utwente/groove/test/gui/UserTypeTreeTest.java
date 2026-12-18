@@ -221,9 +221,7 @@ public class UserTypeTreeTest {
         assertEquals(List.of(), texts(root(tree)));
     }
 
-    /** The reduced form has the user types and user interfaces with their fields,
-     * and nothing else.
-     */
+    /** The reduced form has the user types with their fields, and nothing else. */
     @Test
     public void testReduced() {
         load("UserOps", "UserTypeIntString", "UserTypeDocumented", "UserTypeStack");
@@ -233,16 +231,15 @@ public class UserTypeTreeTest {
         assertTrue(tree.isEmpty());
         assertSame(UserSignature.getCatalog(), tree.refresh());
         assertFalse(tree.isEmpty());
-        // no node for the class that only has static operations
-        assertEquals(List
-            .of("UserContainer", "UserNamed", "UserTypeDocumented", "UserTypeIntString",
-                "UserTypeStack"),
+        // no node for a user interface or for the class that only has static operations
+        assertEquals(List.of("UserTypeDocumented", "UserTypeIntString", "UserTypeStack"),
                      texts(root(tree)));
-        // the fields only: no constructor, no operations, no node of a user interface
-        assertEquals(List.of("items: intseq"), texts(child(root(tree), "UserContainer")));
-        assertEquals(List.of(), texts(child(root(tree), "UserNamed")));
+        // the fields only: no constructor, no operations, no node of a user interface;
+        // a field that a user interface declares is among those of the user type
         assertEquals(List.of("value: int"), texts(child(root(tree), "UserTypeDocumented")));
         assertEquals(List.of("items: intseq"), texts(child(root(tree), "UserTypeStack")));
+        assertSame(UserTypeTree.getIcon(OpForm.FIELD),
+                   icon(tree, "UserTypeStack", "items: intseq"));
         // the lines and tool tips are those of the full form
         var full = new UserTypeTree();
         full.refresh();
@@ -250,11 +247,16 @@ public class UserTypeTreeTest {
                      child(root(tree), "UserTypeStack").toString());
         assertEquals(toolTip(full, full.getRowForPath(path(full, "UserTypeStack"))),
                      toolTip(tree, tree.getRowForPath(path(tree, "UserTypeStack"))));
-        // the classes that have fields are expanded
-        assertEquals(List.of("UserContainer", "UserTypeDocumented", "UserTypeIntString",
-                             "UserTypeStack"),
+        // the classes are expanded
+        assertEquals(List.of("UserTypeDocumented", "UserTypeIntString", "UserTypeStack"),
                      expanded(tree));
-        // classes with static operations only: the full form has them, the reduced form is empty
+        // a user interface only: the full form has it, the reduced form is empty
+        load("UserNamed");
+        assertFalse(full.refresh().isEmpty());
+        assertEquals(List.of("UserNamed"), texts(root(full)));
+        assertSame(full.getCatalog(), tree.refresh());
+        assertTrue(tree.isEmpty());
+        // classes with static operations only: the same
         load("UserOpsExample");
         assertFalse(full.refresh().isEmpty());
         assertFalse(full.isEmpty());

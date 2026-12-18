@@ -81,9 +81,10 @@ import nl.utwente.groove.util.line.Line.Style;
  * The tree offers nothing beyond that and the expansion of its nodes;
  * in particular, nothing can be selected in it.
  * <p>
- * In its reduced form, the tree has the user types and user interfaces only,
- * each with its fields and nothing else: this is what there is to know of
- * a user value that is not called upon, as in a state.
+ * In its reduced form, the tree has the user types only, each with its fields
+ * and nothing else: this is what there is to know of a user value that is not
+ * called upon, as in a state. A user interface is not in it, as every value is of
+ * a user type, which has the fields that its user interfaces declare as its own.
  * @author Arend Rensink
  * @version $Revision$
  */
@@ -97,7 +98,7 @@ public class UserTypeTree extends JTree {
 
     /** Constructs a tree that shows no user classes yet.
      * @param reduced if {@code true}, the tree is in the reduced form: it has the
-     * user types and user interfaces only, with their fields and nothing else
+     * user types only, with their fields and nothing else
      */
     public UserTypeTree(boolean reduced) {
         super(new DefaultMutableTreeNode());
@@ -162,8 +163,8 @@ public class UserTypeTree extends JTree {
         }
     }
 
-    /** Indicates if this tree is in the reduced form: the user types and
-     * user interfaces only, with their fields and nothing else.
+    /** Indicates if this tree is in the reduced form: the user types only,
+     * with their fields and nothing else.
      */
     public boolean isReduced() {
         return this.reduced;
@@ -174,7 +175,7 @@ public class UserTypeTree extends JTree {
 
     /** Indicates if this tree has no nodes.
      * That is so if no catalogue has been set or the catalogue is empty; and,
-     * for a tree in the reduced form, if the catalogue has no user types or user interfaces.
+     * for a tree in the reduced form, if the catalogue has no user types.
      */
     public boolean isEmpty() {
         return ((TreeNode) getModel().getRoot()).getChildCount() == 0;
@@ -211,7 +212,7 @@ public class UserTypeTree extends JTree {
         this.catalog = catalog;
         var root = new DefaultMutableTreeNode();
         for (var entry : catalog.getEntries()) {
-            if (!this.reduced || entry.getKind() != ClassKind.HOLDER) {
+            if (!this.reduced || entry.getKind() == ClassKind.TYPE) {
                 root.add(createNode(entry));
             }
         }
