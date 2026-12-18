@@ -76,13 +76,20 @@ All six slices of section 7 of the design note in release 8.1.0 (Arend, 2026-12-
   and `groove.grammars.dir`, after a clean build: 1326 tests in 207 classes, no
   failures, the one known skip (`UpdateCheckTest.testSaveLink`); `GrammarsTest` ran.
 - The null check of the whole project: at its baseline of 13 task-tag warnings.
-- **Not run when the slice was committed: the GUI tests and the yFiles backend tests.**
-  Both open Simulator windows, Arend's Windows session was active, and he had not
-  said yet that they may run. `UserTypeLinkGuiTest` is therefore written and compiled
-  but has never run: whether a synthetic pop-up trigger opens the menu of the label
-  tree under the real look-and-feel is the first thing it will show. The yFiles gate
-  applies to this slice (`gui/view/cell/AspectVertexCell`). If a later commit records
-  these two gates, it says so below.
+- The GUI tests and the yFiles backend tests were not run when the slice was
+  committed (they open Simulator windows on Arend's session). Run on 2026-12-18 after
+  his go-ahead, on the slice with the new icons on top (`gh945-icon-review`):
+  - GUI tests: 31 tests in 11 classes without failures or skips
+    (`EditorCancelGuiTest` 2, `DisplaySwitchGuiTest` 5, `LabelCountGuiTest` 2,
+    `LTSBackgroundGuiTest` 1, `OpsTabGuiTest` 3, `SaveGrammarAsGuiTest` 3,
+    `SimulatorGuiTest` 6, `UserDisplayGuiTest` 2, `UserTypeLinkGuiTest` 2,
+    `UserTypeTabGuiTest` 3, `WarningDisplayGuiTest` 2). `UserTypeLinkGuiTest` passed
+    on its first run: the synthetic pop-up trigger opens the menu of the label tree.
+  - yFiles backend: 76 tests without failures, with the 6 known skips (the
+    Robot-driven tests of `YFilesSimulatorTest`).
+- The new icons: `UserTypeTreeTest` (8) and the null check of `UserTypeTree`. The
+  suite with the slow tests and the whole-project null check were not repeated for
+  them (one class of `gui/tree` changed, in its painting only).
 
 ## Arend's review of slices 3 and 4 (2026-12-18)
 
@@ -123,8 +130,20 @@ and the GUI tests: 29 tests in 10 classes without failures or skips
 `WarningDisplayGuiTest` 2). Not run after them: the slow tests and the whole-project
 null check (last run on slices 3 and 4 as first built).
 
-Still open from the review of slice 2: whether the constructor line should be
-underlined (it is not; it now has an icon of its own).
+Decided by him on 2026-12-18, after slice 5:
+
+- **The icons are those of the outline of a Java class in Eclipse**: an open square
+  for a field, an open circle for every operation and for the constructor, with a
+  superscript C for a constructor and S for a static operation. Built
+  (`UserTypeTree.MemberIcon`); the filled shapes and the diamond are gone.
+- **The constructor line is not underlined** as long as the order of the lines stays
+  as it is: "that will create a display that is too busy". He asked for advice on the
+  order of constructor, instance operations and static operations. The advice given:
+  keep the order (fields, constructor, operations on a value, interfaces, static
+  operations), and consider dropping the underline of a static operation now that
+  the S says the same. Not decided; the underline of a static operation is still
+  there.
+- **The branch is merged as a whole**, not before slice 6.
 
 The choices of slices 3 and 4 that he did not comment on stand: the split info
 panel of every rule and host view, the single-tab panes, the selection rule of the
@@ -134,26 +153,30 @@ view tab.
 
 ## Branches
 
-All of it is on `gh945-user-types-tab` (Arend moved the main checkout to master on
-2026-12-18 and had fast-forwarded the branch himself; the side branch is gone).
-Nothing is pushed. Slice 5 is on top of the reviewed slices; he has not said whether
-the branch is merged as a whole or before slice 6.
-
-Open with Arend since the review of slices 3 and 4, asked again on 2026-12-18 and not
-answered when slice 5 was committed: whether the icons of the user types tree stay as
-they are, and whether the constructor line is underlined.
+Slices 1 to 5 are on `gh945-user-types-tab`, which the main checkout holds since
+2026-12-18 (Arend reviews there). What was done after that, the new icons and the
+record of the gates of slice 5, is on the side branch `gh945-icon-review` on top of
+it, for him to fast-forward `gh945-user-types-tab` to. Nothing is pushed. The branch
+is merged into master as a whole, after slice 6.
 
 ## Next
 
-- The two open gates of slice 5 (GUI tests, yFiles backend), once Arend says they may
-  run; then his review of slice 5.
+- Arend's review of slice 5 and of the new icons, and his decision on the order of
+  the lines and the underline of a static operation.
 - Slice 6: CHANGES and the list of web manual updates.
-- `@UserField`, below.
+- `@UserField`, below: built, waiting for his review and merge.
 
 ### `@UserField`, on branch `user-field-annotation` off master
 
-Started on 2026-12-18 (the branch exists; see there for how far it is). Arend has been
-asked whether it gets an issue of its own.
+Built and committed on 2026-12-18 (7a60eea24, not pushed), with the reference gh #951:
+Arend decided that it gets no issue of its own. Gates: the suite with the slow tests
+(1299 tests, the one known skip) against a changed copy of the samples, and the null
+check of the whole project. **The sample itself is not changed yet**: it has to be
+changed and compiled again (from `<grammar>.gps/classes`: `javac --release 21 -cp
+<checkout>/target/classes -d . user/Container.java user/Queue.java user/Stack.java`,
+the class path being one that has `UserField`) at the moment the branch reaches
+master, since a class file with an annotation that the running code does not know
+loses it silently, on either side.
 
 Not gh #945 but a repair of gh #951, which is on master and not released: the flag
 `field` of `@UserOperation` becomes an annotation `@UserField` for a method of a user

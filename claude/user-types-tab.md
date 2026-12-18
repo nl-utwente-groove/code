@@ -271,7 +271,12 @@ Changed after Arend's review of slices 3 and 4 (2026-12-18):
   for what a user value has (a field, an operation on a value), open for what is
   called without one (a constructor, a static operation). The icons are painted and
   as large as the supertype icon. A first cut of his proposal, which left open
-  whether constructors and statics get one.
+  whether constructors and statics get one. **Replaced on his review of that cut
+  (2026-12-18)** by the icons of the outline of a Java class in Eclipse: an open
+  square for a field and an open circle for every operation and for the
+  constructor, with a superscript C for a constructor and S for a static
+  operation. The shape is at the lower left of the icon for all four, so that the
+  shapes of a column line up whether or not there is a letter.
 - **No user interfaces in the reduced form** (his decision, against point 6 of
   section 9): a value in a state always is of a user type, whose node has all its
   fields, also those that a user interface declares.

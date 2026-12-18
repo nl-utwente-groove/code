@@ -20,13 +20,13 @@ import static nl.utwente.groove.util.HTMLConverter.HTML_TAG;
 
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.Shape;
 import java.awt.event.MouseEvent;
 import java.awt.geom.Ellipse2D;
-import java.awt.geom.Path2D;
 import java.awt.geom.Rectangle2D;
 import java.util.HashMap;
 import java.util.Map;
@@ -422,9 +422,8 @@ public class UserTypeTree extends JTree {
     /**
      * Returns the icon in front of the line of a field or operation of a given form.
      * The shape says what it is: a square for a field, a circle for an operation,
-     * a diamond for a constructor. It is filled for what a user value has (a field,
-     * an operation on a value) and open for what is called without one
-     * (a constructor, a static operation).
+     * with a superscript C for a constructor and S for a static operation,
+     * as in the outline of a Java class in Eclipse.
      */
     public static Icon getIcon(OpForm form) {
         return switch (form) {
@@ -498,14 +497,24 @@ public class UserTypeTree extends JTree {
 
     /** Icon in front of the line of a field or operation, which says what it is. */
     private enum MemberIcon implements Icon {
-        /** A filled square. */
-        FIELD,
-        /** An open diamond. */
-        CONSTRUCTOR,
-        /** A filled circle. */
-        METHOD,
+        /** An open square. */
+        FIELD(null),
+        /** An open circle with a superscript C. */
+        CONSTRUCTOR("C"),
         /** An open circle. */
-        STATIC;
+        METHOD(null),
+        /** An open circle with a superscript S. */
+        STATIC("S");
+
+        /** Constructs an icon.
+         * @param mark the letter at the upper right of the shape; {@code null} if there is none
+         */
+        MemberIcon(@Nullable String mark) {
+            this.mark = mark;
+        }
+
+        /** The letter at the upper right of the shape, if any. */
+        private final @Nullable String mark;
 
         @Override
         public void paintIcon(@Nullable Component c, @Nullable Graphics g, int x, int y) {
@@ -514,31 +523,27 @@ public class UserTypeTree extends JTree {
             }
             var g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2
+                .setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,
+                                  RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
             g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
             g2.setColor(c == null || c.isEnabled()
                 ? COLOR
                 : DISABLED_COLOR);
-            // the shape is in the middle of the icon; the half pixel is for the outline
-            double left = x + (WIDTH - SIZE) / 2.0 + 0.5;
-            double top = y + (HEIGHT - SIZE) / 2.0 + 0.5;
+            // the shape is at the lower left of the icon, where it is for every icon,
+            // which leaves the upper right for the mark; the half pixel is for the outline
+            double left = x + 0.5;
+            double top = y + HEIGHT - SIZE - 2.5;
             double size = SIZE - 1;
-            Shape shape = switch (this) {
-            case FIELD -> new Rectangle2D.Double(left + 0.5, top + 0.5, size - 1, size - 1);
-            case METHOD, STATIC -> new Ellipse2D.Double(left, top, size, size);
-            case CONSTRUCTOR -> {
-                var diamond = new Path2D.Double();
-                diamond.moveTo(left + size / 2, top - 0.5);
-                diamond.lineTo(left + size + 0.5, top + size / 2);
-                diamond.lineTo(left + size / 2, top + size + 0.5);
-                diamond.lineTo(left - 0.5, top + size / 2);
-                diamond.closePath();
-                yield diamond;
-            }
-            };
-            if (this == FIELD || this == METHOD) {
-                g2.fill(shape);
-            }
+            Shape shape = this == FIELD
+                ? new Rectangle2D.Double(left + 0.5, top + 0.5, size - 1, size - 1)
+                : new Ellipse2D.Double(left, top, size, size);
             g2.draw(shape);
+            var mark = this.mark;
+            if (mark != null) {
+                g2.setFont(MARK_FONT);
+                g2.drawString(mark, (float) (left + size + 0.5), (float) (top + 2.5));
+            }
             g2.dispose();
         }
 
@@ -558,6 +563,8 @@ public class UserTypeTree extends JTree {
         private static final int HEIGHT = 16;
         /** Width and height of the shape. */
         private static final int SIZE = 8;
+        /** Font of the mark. */
+        private static final Font MARK_FONT = new Font(Font.SANS_SERIF, Font.BOLD, 8);
         /** Colour of the shape. */
         private static final Color COLOR = Color.DARK_GRAY;
         /** Colour of the shape in a tree that is disabled. */
