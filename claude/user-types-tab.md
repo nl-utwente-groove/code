@@ -1,9 +1,10 @@
 # User types and operations in the Simulator (gh #945)
 
 *Proposal of 2026-12-14, revised 2026-12-17 for Arend's decisions of that day (section 8)
-and for gh #951, which is on master since then (775914d92). Slice 1, the catalogue, and
-slice 2, the tree and the tab in the graph tabs, are built (sections 4.1 to 4.3 and 4.6
-say how); the rest is not. Section 9 lists what the
+and for gh #951, which is on master since then (775914d92). Slices 1 to 4 are built:
+the catalogue, the tree and the tab in the graph tabs, the state and control display,
+and the Ops list where nothing is edited (sections 4.1 to 4.4 and 4.6 say how); slices
+5 and 6 are not. Section 9 lists what the
 revision chose on its own and what Arend said to it. The panel of the Ops tab is
 decided: the lower one (section 4.5).*
 
@@ -254,6 +255,14 @@ Changed after Arend's review of slice 2 (2026-12-18), against the rules above:
   receiver as a static operation is: its name says what it is. (Rule 1 and section 6
   had it in the tool tip only; it is still there, with the names of the components.)
 
+As built in slice 3, the reduced form of rule 8: `new UserTypeTree(true)`. It has the
+user types and user interfaces, each with its fields; the line and the tool tip of a
+class are those of the full form (so the tool tip of a type still names its
+constructor and its interfaces). A class without fields is a line without a handle.
+`UserTypeTree.isEmpty()` says whether the tree has nodes, which for the reduced form
+is not what the catalogue says: a grammar with holder classes only has a catalogue
+that is not empty and a reduced tree that is.
+
 ### 4.3 The Ops tab
 
 With the tree in place the user operations leave the Ops tab (decision 6):
@@ -271,6 +280,11 @@ of the listener of a superseded help (80ecb49ed) went with the staleness test. T
 catalogue has no syntax item (`[int:]self.intField`), and nothing shows one any more;
 the tests that asserted it now assert `Op.form()` and `Op.line()` (`intField: int`,
 form `FIELD`). `testOpDocReload` went, `UserCatalogTest.testReload` covers it.
+
+As built in slice 4: `gui/display/SyntaxList`, a list of syntax items over a map from
+item to documentation, in which nothing can be selected; `SyntaxList.createOpsList()`
+is the list of the built-in operators. The editor builds every tab of its syntax help
+from this class, and its own documentation map no longer holds the operators.
 
 ### 4.4 Where each is shown
 
@@ -291,6 +305,34 @@ form `FIELD`). `testOpDocReload` went, `UserCatalogTest.testReload` covers it.
   When the user classes have errors, `setUserClass` installs what it could; the tree
   shows that, and the errors stay where they are reported now (the grammar property).
 - Prolog sees user values as Java object terms and cannot call the operations.
+
+As built in slices 3 and 4, where the table leaves a choice:
+
+- **The info panels of the state display and the control display are tabbed panes
+  that stay enabled** (`InfoTabbedPane`): disabling one disables the content of its
+  tabs, as the single titled panel did before, but the tabs can still be selected.
+  So the user types can be read in the control display while no control program is
+  selected, and in the state display while there is no state.
+- **A single tab is still a tabbed pane**: the state display without user types has
+  the one tab "Labels" where it had a panel with that title, and the lower info panel
+  of a host view has the one tab "Ops". This is what a host view has in its upper
+  panel.
+- **The nesting levels are the first tab of the lower panel of a rule view**, there
+  only for a rule that has them. The tab is selected when it comes, until the user
+  selects "Ops" while it is there; from then on "Ops" stays in front, until the user
+  selects the nesting levels again (`AspectTab.updateLevelPanel`). The type view has
+  no lower panel. Whether the rule has nesting levels is asked through
+  `RuleLevelTree.hasLevels()`, which brings the tree up to date with the canvas
+  first: its enabling alone can be that of the rule shown last.
+- **Backgrounds.** Tree and list have the background of what is next to them: in a
+  view tab that of an active or inactive resource (white or light grey), as the
+  label tree and the nesting levels; in the state display that of the state, also
+  for an error state and an internal one; in the control display that of the control
+  syntax tree. The user types tree of the state display is not hatched for an absent
+  state as the label tree is: the user types are not content of the state.
+- The remembered index of the lower panel in `ResourceDisplay` is still not used:
+  the view tab of a display is one object, so its pane keeps its own selection, and
+  the syntax help of an editor follows the cell that is edited.
 
 ### 4.5 Decided: the Ops tab stays in the lower panel
 
@@ -338,6 +380,11 @@ tabs of its lower half. The control display has one panel either way.
 - As built in slice 2, all of this is in `AspectTab.getUpperInfoPanel()`, where the
   listener was installed; `ResourceDisplay` did not change. When the tab goes while it
   is selected, the tab before it is selected and remembered.
+- As built in slice 3, the coming and going of the tab is in `gui/display/UserTypePanel`
+  (`update(JTabbedPane)`: refresh the tree, then add the panel as the last tab or
+  remove it, by what the tree says), shared by the graph tabs, the state display and
+  the control display. The two displays call it when their info panel is made and at
+  `Change.GRAMMAR`.
 
 ### 4.7 Operations at the point of use
 
@@ -390,8 +437,8 @@ from reading the code.
 |---|---|---|---|
 | 1 | `UserCatalog` with lines and tool tips; tests on the fixture classes of `test/algebra/user`. The help map still holds the user operations, built by the same code | `algebra` (about 300 lines + tests) | |
 | 2 | `UserTypeTree`; the tab in the graph tabs; listener and index repair; user operations out of the help map and the Ops tab, tests moved | `gui/tree`, `gui/display`, `algebra` (about 350 lines) | GUI tests, plus a new one: tab present for `junit/samples/user-display.gps`, absent without user classes, rebuilt after a change of `userOperations` |
-| 3 | State display (reduced form) and control display | `gui/display` (about 100 lines) | GUI tests |
-| 4 | The Ops list as a class of its own; in the rule and host view and the control display | `gui/display` (about 150 lines) | GUI tests |
+| 3 | State display (reduced form) and control display. Built | `gui/display`, `gui/tree` | GUI tests |
+| 4 | The Ops list as a class of its own; in the rule and host view and the control display. Built | `gui/display` | GUI tests |
 | 5 | Summary in cell tool tips; Labels panel tool tip and "Show user type" | `gui/view/cell`, `gui/tree` (about 100 lines) | GUI tests, yFiles backend |
 | 6 | CHANGES; the list of web manual updates (the manual text of gh #951 that sends the reader to the Ops tab for user operations, if any, changes with it) | | |
 
