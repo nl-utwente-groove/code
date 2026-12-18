@@ -120,6 +120,20 @@ public class Help {
     /** result sort. */
     private String resultSort;
 
+    /** Sets the text that follows the header in the tool tip if there is a result sort.
+     * The default is {@link #RESULT_FORMAT}.
+     * @param format the text, as a format string with the result sort as only argument
+     */
+    public void setResultFormat(String format) {
+        this.resultFormat = format;
+    }
+
+    /** Format string of the text that says what the result sort is. */
+    private String resultFormat = RESULT_FORMAT;
+
+    /** Default text after the header of a tool tip, saying what the result sort is. */
+    public static final String RESULT_FORMAT = " (yields %s value)";
+
     /** Adds a line to the tool tip main body. */
     public void addBody(String text) {
         if (this.body.length() > 0) {
@@ -200,7 +214,7 @@ public class Help {
             result.append(bf(format(this.header)));
             var resultSort = getResultSort();
             if (resultSort != null) {
-                result.append(" (yields " + format(resultSort) + " value)");
+                result.append(String.format(this.resultFormat, format(resultSort)));
             }
             result.append(HTML_LINEBREAK);
         }

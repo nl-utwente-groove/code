@@ -580,8 +580,14 @@ public final class UserCatalog {
             syntaxText += callText;
         }
         var result = Help.createOpHelp(exec, opName, syntaxText, resultSort, tokenMap);
-        if (isField && exec.getAnnotation(ToolTipHeader.class) == null) {
-            result.setHeader("Field " + Help.source(opName));
+        if (exec.getAnnotation(ToolTipHeader.class) == null) {
+            // the header says what kind of operation this is
+            if (isField) {
+                result.setHeader("Field " + Help.source(opName));
+                result.setResultFormat(FIELD_RESULT_FORMAT);
+            } else if (op.isConstructor()) {
+                result.setHeader("Constructor " + Help.source(opName));
+            }
         }
         if (hasReceiver) {
             result.addBody("Can also be written " + Help.source(callText) + ".");
@@ -628,6 +634,9 @@ public final class UserCatalog {
         }
         return result;
     }
+
+    /** Text after the header of the tool tip of a field, saying what the sort of the field is. */
+    static private final String FIELD_RESULT_FORMAT = " contains %s-typed value";
 
     /** Parameter name for the receiving object of a non-static user operation. */
     static private final String SELF_NAME = "self";

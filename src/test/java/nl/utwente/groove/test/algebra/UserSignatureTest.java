@@ -234,7 +234,7 @@ public class UserSignatureTest {
         assertEquals(OpForm.FIELD, getCatalogOp("intField").form());
         assertEquals("intField: int", getLine("intField"));
         var fieldTip = toText(getTip("intField"));
-        assertTrue(fieldTip, fieldTip.startsWith("Field intField (yields int value)"));
+        assertTrue(fieldTip, fieldTip.startsWith("Field intField contains int-typed value"));
         assertTrue(fieldTip, fieldTip.contains("Can also be written intField(self)."));
     }
 

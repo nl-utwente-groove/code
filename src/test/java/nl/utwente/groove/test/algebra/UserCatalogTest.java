@@ -307,7 +307,10 @@ public class UserCatalogTest {
         assertTrue(push.contains("implemented by " + UserTypeStack.class.getCanonicalName()),
                    push);
         var intField = toText(op("intField").toolTip());
-        assertTrue(intField.startsWith("Field intField (yields int value)"), intField);
+        assertTrue(intField.startsWith("Field intField contains int-typed value"), intField);
+        var constructor = toText(op("UserTypeIntString").toolTip());
+        assertTrue(constructor.startsWith("Constructor UserTypeIntString (yields user value)"),
+                   constructor);
         // an operation with the name of a built-in operator on sequences
         load("UserOpsSeqName");
         var elems = op("elems");
