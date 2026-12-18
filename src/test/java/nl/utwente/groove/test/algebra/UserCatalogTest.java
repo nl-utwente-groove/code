@@ -100,10 +100,10 @@ public class UserCatalogTest {
         assertNull(catalog.getEntry("UserOps"));
         var ops = entry(UserOps.class);
         assertEquals(ClassKind.HOLDER, ops.getKind());
-        // the lines of the classes: bold for a user type, italic for a user interface
+        // the lines of the classes: bold for a user type, bold italic for a user interface
         assertEquals(Line.atom("UserTypeStack").style(Style.BOLD).toHTMLString(),
                      stack.getLine().toHTMLString());
-        assertEquals(Line.atom("UserContainer").style(Style.ITALIC).toHTMLString(),
+        assertEquals(Line.atom("UserContainer").style(Style.BOLD).style(Style.ITALIC).toHTMLString(),
                      entry("UserContainer").getLine().toHTMLString());
         assertEquals("UserOps", ops.getLine().toHTMLString());
     }

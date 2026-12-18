@@ -18,12 +18,17 @@ package nl.utwente.groove.gui.tree;
 
 import static nl.utwente.groove.util.HTMLConverter.HTML_TAG;
 
+import java.awt.Color;
+import java.awt.Component;
 import java.awt.event.MouseEvent;
 import java.util.HashMap;
 import java.util.Map;
 
+import javax.swing.Icon;
 import javax.swing.JTree;
 import javax.swing.ToolTipManager;
+import javax.swing.border.EmptyBorder;
+import javax.swing.plaf.basic.BasicTreeUI;
 import javax.swing.tree.DefaultMutableTreeNode;
 import javax.swing.tree.DefaultTreeCellRenderer;
 import javax.swing.tree.DefaultTreeModel;
@@ -36,6 +41,7 @@ import nl.utwente.groove.algebra.UserCatalog;
 import nl.utwente.groove.algebra.UserCatalog.ClassKind;
 import nl.utwente.groove.algebra.UserCatalog.Entry;
 import nl.utwente.groove.algebra.UserCatalog.Op;
+import nl.utwente.groove.algebra.UserCatalog.OpForm;
 import nl.utwente.groove.algebra.UserSignature;
 import nl.utwente.groove.gui.display.DismissDelayer;
 import nl.utwente.groove.gui.look.Values;
@@ -46,14 +52,18 @@ import nl.utwente.groove.util.line.Line.Style;
 /**
  * Tree of the loaded user classes (gh #945), over a {@link UserCatalog}.
  * A user class is shown as a node type is in the label tree: by its name,
- * in bold for a user type and in italic for a user interface, with below it
+ * in bold for a user type and in bold italic for a user interface, with below it
  * <ul>
  * <li> its fields, as the attributes of a node type;
+ * <li> its constructor, if it is a user type;
  * <li> the operations it declares on a value, by name;
  * <li> one node, collapsed at first, for every user interface that it implements
  * or extends, with the operations it has on a value through that interface;
+ * the node has the icon by which the label tree marks a supertype;
  * <li> the static operations it declares, by name and underlined.
  * </ul>
+ * The tree has the look of the label tree (see {@link CheckboxTree}) in its background,
+ * its handles and the spacing of its rows.
  * The user types and user interfaces come first and are expanded at first; the classes
  * that only hold static operations come after them and are collapsed at first.
  * An operation that hides a built-in operator on sequences has the warning colour.
@@ -71,18 +81,42 @@ public class UserTypeTree extends JTree {
         super(new DefaultMutableTreeNode());
         setRootVisible(false);
         setShowsRootHandles(true);
+        // the label tree has this user interface rather than that of the look-and-feel
+        setUI(new BasicTreeUI());
+        setLargeModel(true);
         // there is nothing to select: this also keeps a row from being painted as selected
         setSelectionModel(null);
-        var renderer = new DefaultTreeCellRenderer();
-        renderer.setBackgroundNonSelectionColor(null);
-        renderer.setLeafIcon(null);
-        renderer.setClosedIcon(null);
-        renderer.setOpenIcon(null);
-        setCellRenderer(renderer);
+        setCellRenderer(new Renderer());
         ToolTipManager.sharedInstance().registerComponent(this);
         addMouseListener(new DismissDelayer(this));
-        setBackground(null);
     }
+
+    /* Remembers the background for the time that the tree is enabled, as the label tree does. */
+    @Override
+    public void setBackground(@Nullable Color background) {
+        if (background != null) {
+            this.enabledBackground = background;
+        }
+        super.setBackground(background);
+    }
+
+    /**
+     * In addition to delegating the method to {@code super}, sets the
+     * background colour to {@code null} when disabled and back to the last one
+     * that was set when enabled, as the label tree does.
+     */
+    @Override
+    public void setEnabled(boolean enabled) {
+        if (enabled != isEnabled()) {
+            super.setBackground(enabled
+                ? this.enabledBackground
+                : null);
+        }
+        super.setEnabled(enabled);
+    }
+
+    /** The last background colour that was set and is not {@code null}. */
+    private @Nullable Color enabledBackground;
 
     /** Returns the catalogue that this tree shows.
      * @return the catalogue; {@code null} if none has been set yet
@@ -170,9 +204,13 @@ public class UserTypeTree extends JTree {
 
     /** Creates the node of a user class, with the nodes of its fields and operations. */
     private Node createNode(Entry entry) {
-        var result = new Node(entry.getLine(), entry.getToolTip(), getKey(entry),
+        var result = new Node(entry.getLine(), null, entry.getToolTip(), getKey(entry),
             entry.getKind() != ClassKind.HOLDER);
         entry.getFields().forEach(f -> result.add(createNode(f)));
+        var constructor = entry.getConstructor();
+        if (constructor != null) {
+            result.add(createNode(constructor));
+        }
         entry.getOps().stream().filter(o -> !o.isStatic()).forEach(o -> result.add(createNode(o)));
         for (var inherited : entry.getInterfaces()) {
             var node = createNode(entry, inherited);
@@ -193,8 +231,8 @@ public class UserTypeTree extends JTree {
      * @param inherited the user interface that it implements or extends
      */
     private Node createNode(Entry entry, Entry inherited) {
-        var result = new Node(inherited.getLine(), inherited.getToolTip(),
-            getKey(entry) + "/" + getKey(inherited), false);
+        var result = new Node(inherited.getLine(), TypeTree.getModeIcon(false),
+            inherited.getToolTip(), getKey(entry) + "/" + getKey(inherited), false);
         if (entry.getKind() == ClassKind.INTERFACE) {
             inherited.getFields().forEach(f -> result.add(createNode(f)));
         }
@@ -206,16 +244,19 @@ public class UserTypeTree extends JTree {
         return result;
     }
 
-    /** Creates the node of a field or operation. */
+    /** Creates the node of a field or operation.
+     * A static operation is underlined; a constructor is not, though it has no
+     * receiving value either: its name says what it is.
+     */
     private Node createNode(Op op) {
         var line = op.line();
-        if (op.isStatic()) {
+        if (op.form() == OpForm.STATIC) {
             line = line.style(Style.UNDERLINE);
         }
         if (op.hidden() != null) {
             line = line.color(Values.WARNING_COLOR);
         }
-        return new Node(line, op.toolTip(), null, false);
+        return new Node(line, null, op.toolTip(), null, false);
     }
 
     /** Returns the key by which the expansion of the node of a user class is remembered. */
@@ -234,22 +275,59 @@ public class UserTypeTree extends JTree {
             : null;
     }
 
+    /** Renderer of the nodes: a label without the icons of a tree, with the icon
+     * of the node if it has one, and with the insets of a row of the label tree.
+     */
+    private static class Renderer extends DefaultTreeCellRenderer {
+        Renderer() {
+            setBackgroundNonSelectionColor(null);
+            setLeafIcon(null);
+            setClosedIcon(null);
+            setOpenIcon(null);
+            setBorder(new EmptyBorder(0, 2, 0, 7));
+        }
+
+        @Override
+        public Component getTreeCellRendererComponent(@Nullable JTree tree, @Nullable Object value,
+                                                      boolean sel, boolean expanded, boolean leaf,
+                                                      int row, boolean hasFocus) {
+            super.getTreeCellRendererComponent(tree, value, sel, expanded, leaf, row, hasFocus);
+            setIcon(value instanceof Node node
+                ? node.getIcon()
+                : null);
+            return this;
+        }
+    }
+
     /** Node of the tree, for a user class or for one of its fields or operations. */
     private static class Node extends DefaultMutableTreeNode {
         /** Constructs a node.
          * @param line the text of the node
+         * @param icon the icon in front of the text, if any
          * @param toolTip the HTML-formatted tool tip of the node
          * @param key key by which the expansion of the node is remembered
          * when the tree is built anew; {@code null} for a node without nodes below it
          * @param expandedAtFirst flag indicating that the node is expanded as long as
          * the user has not collapsed it
          */
-        Node(Line line, String toolTip, @Nullable String key, boolean expandedAtFirst) {
+        Node(Line line, @Nullable Icon icon, String toolTip, @Nullable String key,
+             boolean expandedAtFirst) {
             super(HTML_TAG.on(line.toHTMLString()));
+            this.icon = icon;
             this.toolTip = toolTip;
             this.key = key;
             this.expandedAtFirst = expandedAtFirst;
         }
+
+        /** Returns the icon in front of the text of this node.
+         * @return the icon; {@code null} if the node has none
+         */
+        @Nullable
+        Icon getIcon() {
+            return this.icon;
+        }
+
+        private final @Nullable Icon icon;
 
         /** Returns the HTML-formatted tool tip of this node. */
         String getToolTip() {

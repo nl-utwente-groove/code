@@ -221,14 +221,14 @@ public final class UserCatalog {
         private final ClassKind kind;
 
         /** Returns the line by which a display shows the user class: its name,
-         * in bold for a user type and in italic for a user interface,
+         * in bold for a user type and in bold italic for a user interface,
          * as a node type and an abstract node type are shown.
          */
         public Line getLine() {
             var result = Line.atom(getName());
             return switch (getKind()) {
             case TYPE -> result.style(Style.BOLD);
-            case INTERFACE -> result.style(Style.ITALIC);
+            case INTERFACE -> result.style(Style.BOLD).style(Style.ITALIC);
             case HOLDER -> result;
             };
         }

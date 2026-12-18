@@ -27,14 +27,18 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
+import javax.swing.Icon;
+import javax.swing.JLabel;
 import javax.swing.tree.TreeNode;
 import javax.swing.tree.TreePath;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
+import org.eclipse.jdt.annotation.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import nl.utwente.groove.algebra.UserSignature;
+import nl.utwente.groove.gui.Icons;
 import nl.utwente.groove.gui.tree.UserTypeTree;
 import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.QualName;
@@ -80,27 +84,38 @@ public class UserTypeTreeTest {
                      texts(container));
         assertEquals(List.of("name(): string"), texts(child(container, "UserNamed")));
         assertEquals(List.of("name(): string"), texts(child(root(tree), "UserNamed")));
-        // a user type: fields, operations on a value, static operations
+        // a user type: fields, constructor, operations on a value, static operations
         var documented = child(root(tree), "UserTypeDocumented");
         assertEquals(List
-            .of("value: int", "plus(int): int", "scaledBy(int): int", "addUp(int, int): int",
+            .of("value: int", "UserTypeDocumented(int): user<UserTypeDocumented>",
+                "plus(int): int", "scaledBy(int): int", "addUp(int, int): int",
                 "isBetween(int, int, int): bool", "nought(): int", "whole(int): int"),
                      texts(documented));
         // only the static operations are underlined
-        assertEquals(List.of(false, false, false, true, true, true, true),
+        assertEquals(List.of(false, false, false, false, true, true, true, true),
                      children(documented).stream().map(n -> n.toString().contains("<u>")).toList());
         // a user type has the operations of a user interface in the node of that interface,
         // without the fields, which are its own
         var stack = child(root(tree), "UserTypeStack");
-        assertEquals(List.of("items: intseq", "UserContainer", "UserNamed"), texts(stack));
+        assertEquals(List
+            .of("items: intseq", "UserTypeStack(string, int*): user<UserTypeStack>", "UserContainer",
+                "UserNamed"),
+                     texts(stack));
         assertEquals(List
             .of("isEmpty(): bool", "next(): int", "push(int): user<UserContainer>",
                 "sameItems(user<UserContainer>): bool"),
                      texts(child(stack, "UserContainer")));
         assertEquals(List.of("name(): string"), texts(child(stack, "UserNamed")));
-        // the line of a class is in bold for a user type and in italic for a user interface
+        // the line of a class is in bold for a user type and in bold italic for a user interface
         assertEquals("<html><strong>UserTypeStack</strong></html>", stack.toString());
-        assertEquals("<html><i>UserContainer</i></html>", container.toString());
+        assertEquals("<html><i><strong>UserContainer</strong></i></html>", container.toString());
+        assertEquals(container.toString(), child(stack, "UserContainer").toString());
+        // only the node of an interface under a class has an icon, that of a supertype
+        assertNull(icon(tree, "UserTypeStack"));
+        assertNull(icon(tree, "UserContainer"));
+        assertNull(icon(tree, "UserTypeStack", "items: intseq"));
+        assertSame(Icons.ARROW_OPEN_DOWN_ICON, icon(tree, "UserTypeStack", "UserContainer"));
+        assertSame(Icons.ARROW_OPEN_DOWN_ICON, icon(tree, "UserContainer", "UserNamed"));
         var ops = child(root(tree), "UserOps");
         assertEquals("<html>UserOps</html>", ops.toString());
         assertTrue(children(ops).stream().allMatch(n -> n.toString().contains("<u>")));
@@ -116,7 +131,10 @@ public class UserTypeTreeTest {
         tree.refresh();
         // the component volume implements an operation that is no field
         var box = child(root(tree), "UserTypeBox");
-        assertEquals(List.of("weight: int", "label: int", "UserSized"), texts(box));
+        assertEquals(List
+            .of("weight: int", "label: int", "UserTypeBox(int, int, int): user<UserTypeBox>",
+                "UserSized"),
+                     texts(box));
         assertEquals(List.of("volume(): int"), texts(child(box, "UserSized")));
     }
 
@@ -187,10 +205,15 @@ public class UserTypeTreeTest {
         var tree = new UserTypeTree();
         var catalog = tree.refresh();
         var entry = catalog.getEntries().get(0);
-        // row 0 is the class, row 1 its field
+        // row 0 is the class, row 1 its field, row 2 its constructor
         assertEquals(entry.getToolTip(), toolTip(tree, 0));
         assertEquals(entry.getFields().get(0).toolTip(), toolTip(tree, 1));
-        assertEquals(entry.getOps().get(0).toolTip(), toolTip(tree, 2));
+        var constructor = entry.getConstructor();
+        if (constructor == null) {
+            throw new AssertionError("No constructor");
+        }
+        assertEquals(constructor.toolTip(), toolTip(tree, 2));
+        assertEquals(entry.getOps().get(0).toolTip(), toolTip(tree, 3));
         var bounds = tree.getRowBounds(tree.getRowCount() - 1);
         assertNull(tree
             .getToolTipText(new MouseEvent(tree, MouseEvent.MOUSE_MOVED, 0, 0, bounds.x,
@@ -207,6 +230,20 @@ public class UserTypeTreeTest {
             throw new AssertionError("No tool tip at row " + row);
         }
         return result;
+    }
+
+    /** Returns the icon with which a tree shows the node reached from the root
+     * through the nodes of given texts.
+     * @return the icon; {@code null} if the node is shown without one
+     */
+    private @Nullable Icon icon(UserTypeTree tree, String... texts) {
+        var path = path(tree, texts);
+        var node = (TreeNode) path.getLastPathComponent();
+        var label = (JLabel) tree
+            .getCellRenderer()
+            .getTreeCellRendererComponent(tree, node, false, tree.isExpanded(path), node.isLeaf(),
+                                          tree.getRowForPath(path), false);
+        return label.getIcon();
     }
 
     /** Returns the paths of the inner nodes of a tree that show expanded,

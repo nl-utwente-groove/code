@@ -181,7 +181,8 @@ UserOps                            plain
 Rules of the layout:
 
 1. **The line of a class is its simple name.** A user type in bold and a user interface
-   in italic, as node types and abstract node types are; a holder class in plain style.
+   in bold italic (italic only until the review of slice 2), as node types and abstract
+   node types are; a holder class in plain style.
    The tool tip of a user type holds the constructor call (`Stack(items)`), the Java
    class, the interfaces and the `@UserDisplay` method if any; that of an interface the
    implementing user types.
@@ -235,6 +236,23 @@ where the rules above leave a choice:
 - The tree shows the catalogue it is given (`setCatalog`, or `refresh()` for the
   current one) and does nothing when that is the one it shows. The reduced form of
   rule 8 is not built yet (slice 3).
+
+Changed after Arend's review of slice 2 (2026-12-18), against the rules above:
+
+- **The look is that of the Labels panel.** The tree has the user interface of the
+  label tree (`BasicTreeUI`, as `CheckboxTree` installs it, not that of the
+  look-and-feel), its row insets and its background: the default one of a tree in a
+  view tab, the editor background in an editor tab, none while disabled. The first
+  cut had followed the control syntax tree and took the background of its panel.
+- **The node of an interface under a class has the supertype icon** of the label tree
+  (`TypeTree.getModeIcon(false)`, the open arrow that the Labels panel puts in front
+  of a supertype).
+- **A user interface is in bold italic**, as an abstract node type is in the label
+  tree (rule 1 said italic).
+- **The constructor is a line of its own**, the first after the fields:
+  `Stack(int*): user<Stack>`. It is not underlined, though it is called without a
+  receiver as a static operation is: its name says what it is. (Rule 1 and section 6
+  had it in the tool tip only; it is still there, with the names of the components.)
 
 ### 4.3 The Ops tab
 
