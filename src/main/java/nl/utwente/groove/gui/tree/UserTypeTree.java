@@ -18,13 +18,13 @@ package nl.utwente.groove.gui.tree;
 
 import static nl.utwente.groove.util.HTMLConverter.HTML_TAG;
 
+import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
-import java.awt.Shape;
 import java.awt.event.MouseEvent;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Rectangle2D;
@@ -523,22 +523,39 @@ public class UserTypeTree extends JTree {
                 .setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,
                                   RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
             g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
-            g2.setColor(c == null || c.isEnabled()
+            boolean enabled = c == null || c.isEnabled();
+            g2.setColor(enabled
                 ? COLOR
                 : DISABLED_COLOR);
             // the shape is at the lower left of the icon, where it is for every icon,
-            // which leaves the upper right for the mark; the half pixel is for the outline
+            // which leaves the upper right for the mark. The outline runs through the
+            // middle of the pixels (hence the half pixels), so that the straight sides
+            // of the square are one pixel of the full colour and not two of half of it
             double left = x + 0.5;
             double top = y + HEIGHT - SIZE - 2.5;
             double size = SIZE - 1;
-            Shape shape = this == FIELD
-                ? new Rectangle2D.Double(left + 0.5, top + 0.5, size - 1, size - 1)
-                : new Ellipse2D.Double(left, top, size, size);
-            g2.draw(shape);
+            if (this == FIELD) {
+                // one pixel smaller than the circle, which a square of that size
+                // would look larger than; on the same base line
+                g2.draw(new Rectangle2D.Double(left, top + 1, size - 1, size - 1));
+            } else {
+                // the curve has no pixel of the full colour but where it touches
+                // its bounds: a wider line makes it as dark as the square.
+                // The circle is as much smaller as keeps the line within the pixels
+                // of its bounds
+                g2.setStroke(CIRCLE_STROKE);
+                double inset = (CIRCLE_STROKE.getLineWidth() - 1) / 2;
+                g2
+                    .draw(new Ellipse2D.Double(left + inset, top + inset, size - 2 * inset,
+                        size - 2 * inset));
+            }
             var mark = this.mark;
             if (mark != null) {
                 g2.setFont(MARK_FONT);
-                g2.drawString(mark, (float) (left + size + 0.5), (float) (top + 2.5));
+                g2.setColor(enabled
+                    ? MARK_COLOR
+                    : DISABLED_COLOR);
+                g2.drawString(mark, (float) (left + size + MARK_GAP), (float) (top + 1.5));
             }
             g2.dispose();
         }
@@ -558,12 +575,18 @@ public class UserTypeTree extends JTree {
         /** Height of the icon, which is that of the icon of a supertype in the label tree. */
         private static final int HEIGHT = 16;
         /** Width and height of the shape. */
-        private static final int SIZE = 8;
+        private static final int SIZE = 7;
+        /** Outline of the circle. */
+        private static final BasicStroke CIRCLE_STROKE = new BasicStroke(1.3f);
         /** Font of the mark. */
-        private static final Font MARK_FONT = new Font(Font.SANS_SERIF, Font.BOLD, 8);
+        private static final Font MARK_FONT = new Font(Font.SANS_SERIF, Font.PLAIN, 1).deriveFont(7.5f);
+        /** Distance between the bounds of the shape and the mark. */
+        private static final double MARK_GAP = 2;
         /** Colour of the shape. */
-        private static final Color COLOR = Color.DARK_GRAY;
-        /** Colour of the shape in a tree that is disabled. */
+        private static final Color COLOR = Color.BLACK;
+        /** Colour of the mark, which is lighter than the shape that it says something about. */
+        private static final Color MARK_COLOR = Color.DARK_GRAY;
+        /** Colour of the shape and the mark in a tree that is disabled. */
         private static final Color DISABLED_COLOR = Color.GRAY;
     }
 
