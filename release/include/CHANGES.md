@@ -116,6 +116,11 @@ Release 8.0.1, unreleased
   that has a `@UserDisplay` method by the string that method returns, as the state
   display of the Simulator does; the editor view of the Imager (option `-e`) shows
   the constructor term
+- Resolved gh #968: the Imager and the Viewer have an option `-g` (or `--grammar`)
+  that names the grammar in the context of which the input is shown, also if the
+  input is not stored in that grammar, such as a state saved by the Generator.
+  With this option the Imager also takes `.gxl` files, and a directory outside a
+  grammar, of which it images all graphs
 - gh #952 (first step): the Simulator checks at start-up, at most once a week,
   whether a newer release exists, and offers to open its release page;
   Help > Check for Updates checks at once, and the check can be switched off

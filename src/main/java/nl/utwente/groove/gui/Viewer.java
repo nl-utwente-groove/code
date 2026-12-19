@@ -34,6 +34,7 @@ import picocli.CommandLine.Option;
 import picocli.CommandLine.Parameters;
 
 import nl.utwente.groove.cli.ExistingFileHandler;
+import nl.utwente.groove.cli.GrammarHandler;
 import nl.utwente.groove.cli.GrooveCmdLineTool;
 import nl.utwente.groove.grammar.model.GrammarModel;
 import nl.utwente.groove.graph.Graph;
@@ -45,6 +46,7 @@ import nl.utwente.groove.gui.layout.Layouter;
 import nl.utwente.groove.gui.view.ViewOptions;
 import nl.utwente.groove.io.Groove;
 import nl.utwente.groove.io.graph.GraphIO;
+import nl.utwente.groove.io.store.SystemStore;
 import nl.utwente.groove.util.FileType;
 import nl.utwente.groove.util.parse.FormatException;
 
@@ -116,9 +118,14 @@ public class Viewer extends GrooveCmdLineTool<Object> {
     }
 
     /**
-     * Tries to find the enclosing grammar of the graph file
+     * Returns the grammar specified on the command line;
+     * if there is none, tries to find the enclosing grammar of the graph file
      */
     private GrammarModel getGrammar() throws IOException {
+        var context = this.grammarDir;
+        if (context != null) {
+            return SystemStore.newGrammar(context);
+        }
         File dir = this.inFile.getCanonicalFile().getParentFile();
         while (dir != null && !FileType.GRAMMAR.hasExtension(dir)) {
             dir = dir.getParentFile();
@@ -135,6 +142,12 @@ public class Viewer extends GrooveCmdLineTool<Object> {
         description = "Graph file to be viewed. Its extension is used to guess its format and type",
         converter = ExistingFileHandler.class)
     private File inFile;
+
+    /** Location of the grammar in the context of which the graph is shown, if specified (gh #968). */
+    @Option(names = {GrammarHandler.CONTEXT_NAME, GrammarHandler.CONTEXT_LONG_NAME},
+        paramLabel = GrammarHandler.META_VAR, description = GrammarHandler.CONTEXT_USAGE,
+        converter = GrammarHandler.class)
+    private @Nullable File grammarDir;
 
     /** Prototype of the layouter with which the graph is laid out afresh, if any (gh #941). */
     @Option(names = LayoutHandler.NAME, paramLabel = LayoutHandler.VAR,
