@@ -413,9 +413,8 @@ public class UserTypeTree extends JTree {
 
     /**
      * Returns the icon in front of the line of a field or operation of a given form.
-     * The shape says what it is: a square for a field, a diamond for an operation,
-     * with a superscript C for a constructor and S for a static operation,
-     * as the outline of a Java class in Eclipse marks them.
+     * The icon is the first letter of what the line is, in a box: F for a field,
+     * C for a constructor, O for an operation on a value and S for a static operation.
      */
     public static Icon getIcon(OpForm form) {
         return switch (form) {
@@ -489,28 +488,36 @@ public class UserTypeTree extends JTree {
 
     /** Icon in front of the line of a field or operation, which says what it is.
      * The icon is painted pixel by pixel and without anti-aliasing: at this size
-     * a curve or a slanted line that is drawn is a row of grey pixels, none of them
-     * of the full colour, next to which the straight sides of a square look thin.
+     * a curve, a slanted line or a letter of a font that is drawn is a patch of grey
+     * pixels, none of them of the full colour.
+     * There are three designs, of which {@link #STYLE} selects one.
      */
     private enum MemberIcon implements Icon {
-        /** An open square. */
-        FIELD,
-        /** An open diamond with a superscript C. */
-        CONSTRUCTOR(".###", "#...", "#...", "#...", ".###"),
-        /** An open diamond. */
-        METHOD,
-        /** An open diamond with a superscript S. */
-        STATIC(".###", "#...", ".##.", "...#", "###.");
+        /** An F in a box, or an open square. */
+        FIELD("#####/#..../#..../####./#..../#..../#....", ""),
+        /** A C in a box, or an open diamond with a superscript C. */
+        CONSTRUCTOR(".###./#...#/#..../#..../#..../#...#/.###.", ".###/#.../#.../#.../.###"),
+        /** An O in a box, or an open diamond. */
+        METHOD(".###./#...#/#...#/#...#/#...#/#...#/.###.", ""),
+        /** An S in a box, or an open diamond with a superscript S. */
+        STATIC(".####/#..../#..../.###./....#/....#/####.", ".###/#.../.##./...#/###.");
 
         /** Constructs an icon.
-         * @param mark the rows of the letter at the upper right of the shape,
-         * with a {@code #} for every pixel that is painted; none if there is no letter
+         * @param letter the rows of the letter in the box, separated by slashes,
+         * with a {@code #} for every pixel that is painted
+         * @param mark the rows of the letter at the upper right of a diamond,
+         * in the same form; empty if the diamond has no letter
          */
-        MemberIcon(String... mark) {
-            this.mark = mark;
+        MemberIcon(String letter, String mark) {
+            this.letter = letter.split("/");
+            this.mark = mark.isEmpty()
+                ? new String[0]
+                : mark.split("/");
         }
 
-        /** The rows of pixels of the letter at the upper right of the shape, if any. */
+        /** The rows of pixels of the letter in the box. */
+        private final String[] letter;
+        /** The rows of pixels of the letter at the upper right of the diamond, if any. */
         private final String[] mark;
 
         @Override
@@ -524,36 +531,71 @@ public class UserTypeTree extends JTree {
                 .setRenderingHint(RenderingHints.KEY_ANTIALIASING,
                                   RenderingHints.VALUE_ANTIALIAS_OFF);
             boolean enabled = c == null || c.isEnabled();
-            g2.setColor(enabled
+            switch (STYLE) {
+            case BOXED -> paintBoxed(g2, enabled);
+            case SHAPE -> paintShape(g2, enabled, false);
+            case FILLED_SHAPE -> paintShape(g2, enabled, true);
+            }
+            g2.dispose();
+        }
+
+        /** Paints the icon as a letter in a box: the box in grey, so that
+         * the letter is what is seen.
+         */
+        private void paintBoxed(Graphics2D g, boolean enabled) {
+            g.setColor(enabled
+                ? BOX_COLOR
+                : DISABLED_BOX_COLOR);
+            paintSquare(g, BOX_X, BOX_Y, BOX_SIDE);
+            g.setColor(enabled
                 ? COLOR
                 : DISABLED_COLOR);
-            // the shapes have the same centre, at the lower left of the icon,
-            // which leaves the upper right for the letter
-            if (this == FIELD) {
-                int r = SQUARE_RADIUS;
-                int side = 2 * r + 1;
-                g2.fillRect(CENTRE_X - r, CENTRE_Y - r, side, 1);
-                g2.fillRect(CENTRE_X - r, CENTRE_Y + r, side, 1);
-                g2.fillRect(CENTRE_X - r, CENTRE_Y - r, 1, side);
-                g2.fillRect(CENTRE_X + r, CENTRE_Y - r, 1, side);
-            } else {
-                // two rings of pixels: one ring is a line of which the pixels touch
-                // at their corners only, which is lighter than the sides of the square
-                paintRing(g2, DIAMOND_RADIUS);
-                paintRing(g2, DIAMOND_RADIUS - 1);
-            }
-            g2.setColor(enabled
-                ? MARK_COLOR
-                : DISABLED_COLOR);
-            for (int row = 0; row < this.mark.length; row++) {
-                var pixels = this.mark[row];
-                for (int col = 0; col < pixels.length(); col++) {
-                    if (pixels.charAt(col) == '#') {
-                        g2.fillRect(MARK_X + col, MARK_Y + row, 1, 1);
+            paintPixels(g, this.letter, BOX_X + (BOX_SIDE - this.letter[0].length()) / 2,
+                        BOX_Y + (BOX_SIDE - this.letter.length) / 2);
+        }
+
+        /** Paints the icon as a shape: a square for a field and a diamond for an operation,
+         * with a letter at the upper right for a constructor and a static operation.
+         * The shapes have the same centre, at the lower left of the icon,
+         * which leaves the upper right for the letter.
+         * @param filled if {@code true}, the inside of the shape is light grey
+         */
+        private void paintShape(Graphics2D g, boolean enabled, boolean filled) {
+            if (filled) {
+                g.setColor(FILL_COLOR);
+                if (this == FIELD) {
+                    int r = SQUARE_RADIUS - 1;
+                    g.fillRect(CENTRE_X - r, CENTRE_Y - r, 2 * r + 1, 2 * r + 1);
+                } else {
+                    for (int d = 0; d < DIAMOND_RADIUS - 1; d++) {
+                        paintRing(g, d);
                     }
                 }
             }
-            g2.dispose();
+            g.setColor(enabled
+                ? COLOR
+                : DISABLED_COLOR);
+            if (this == FIELD) {
+                int r = SQUARE_RADIUS;
+                paintSquare(g, CENTRE_X - r, CENTRE_Y - r, 2 * r + 1);
+            } else {
+                // two rings of pixels: one ring is a line of which the pixels touch
+                // at their corners only, which is lighter than the sides of the square
+                paintRing(g, DIAMOND_RADIUS);
+                paintRing(g, DIAMOND_RADIUS - 1);
+            }
+            g.setColor(enabled
+                ? MARK_COLOR
+                : DISABLED_COLOR);
+            paintPixels(g, this.mark, MARK_X, MARK_Y);
+        }
+
+        /** Paints the outline of a square with given upper left corner and side. */
+        private void paintSquare(Graphics2D g, int x, int y, int side) {
+            g.fillRect(x, y, side, 1);
+            g.fillRect(x, y + side - 1, side, 1);
+            g.fillRect(x, y, 1, side);
+            g.fillRect(x + side - 1, y, 1, side);
         }
 
         /** Paints the pixels at a given distance from the centre of the shape,
@@ -567,6 +609,18 @@ public class UserTypeTree extends JTree {
             }
         }
 
+        /** Paints rows of pixels, with their upper left corner at a given position. */
+        private void paintPixels(Graphics2D g, String[] rows, int x, int y) {
+            for (int row = 0; row < rows.length; row++) {
+                var pixels = rows[row];
+                for (int col = 0; col < pixels.length(); col++) {
+                    if (pixels.charAt(col) == '#') {
+                        g.fillRect(x + col, y + row, 1, 1);
+                    }
+                }
+            }
+        }
+
         @Override
         public int getIconWidth() {
             return WIDTH;
@@ -577,10 +631,38 @@ public class UserTypeTree extends JTree {
             return HEIGHT;
         }
 
+        /** Design of the icons. */
+        private enum Style {
+            /** The first letter of what the line is (F for a field, C for a constructor,
+             * O for an operation on a value, S for a static operation) in a box.
+             */
+            BOXED,
+            /** A square for a field and a diamond for an operation, with a superscript
+             * C for a constructor and S for a static operation.
+             */
+            SHAPE,
+            /** As {@link #SHAPE}, with the inside of the shape in light grey. */
+            FILLED_SHAPE
+        }
+
+        /** The design that is painted. The letter in a box is Arend's choice
+         * of 2026-12-19; the two with shapes are kept for him to consider again.
+         */
+        private static final Style STYLE = Style.BOXED;
         /** Width of the icon, which is that of the icon of a supertype in the label tree. */
         private static final int WIDTH = 14;
         /** Height of the icon, which is that of the icon of a supertype in the label tree. */
         private static final int HEIGHT = 16;
+        /** Column of the left side of the box. */
+        private static final int BOX_X = 0;
+        /** Row of the top of the box, which makes it stand on the base line of the text
+         * and reach as high as a capital.
+         */
+        private static final int BOX_Y = 2;
+        /** Width and height of the box: a letter of 5 by 7 pixels, the sides,
+         * and a pixel between them above and below and two to the left and right.
+         */
+        private static final int BOX_SIDE = 11;
         /** Column of the centre of the shape. */
         private static final int CENTRE_X = 4;
         /** Row of the centre of the shape. */
@@ -592,16 +674,24 @@ public class UserTypeTree extends JTree {
          * the square around it.
          */
         private static final int DIAMOND_RADIUS = 4;
-        /** Column of the left side of the letter. */
+        /** Column of the left side of the letter at the upper right of a diamond. */
         private static final int MARK_X = 9;
-        /** Row of the top of the letter. */
+        /** Row of the top of the letter at the upper right of a diamond. */
         private static final int MARK_Y = 2;
-        /** Colour of the shape. */
+        /** Colour of the letter in the box, and of the shape. */
         private static final Color COLOR = Color.BLACK;
-        /** Colour of the letter, which is lighter than the shape that it says something about. */
+        /** Colour of the box, which is lighter than the letter in it. */
+        private static final Color BOX_COLOR = Color.GRAY;
+        /** Colour of the letter at the upper right of a diamond,
+         * which is lighter than the shape that it says something about.
+         */
         private static final Color MARK_COLOR = Color.DARK_GRAY;
-        /** Colour of the shape and the letter in a tree that is disabled. */
+        /** Colour of the inside of a filled shape. */
+        private static final Color FILL_COLOR = new Color(0xD8D8D8);
+        /** Colour of the letters and the shape in a tree that is disabled. */
         private static final Color DISABLED_COLOR = Color.GRAY;
+        /** Colour of the box in a tree that is disabled. */
+        private static final Color DISABLED_BOX_COLOR = Color.LIGHT_GRAY;
     }
 
     /** Node of the tree, for a user class or for one of its fields or operations. */

@@ -162,8 +162,8 @@ Release 8.0.1, unreleased
   interface, in bold italic, and a class that only holds static operations have
   a node of their own. An operation is written in method form without the
   receiving object, `push(int): user<Container>`, and a field as an attribute,
-  `items: intseq`. The icon of a line says what it is: a square for a field and a
-  circle for an operation, with a C for the constructor and an S for a static
+  `items: intseq`. The icon of a line says what it is, by a letter in a box: F for
+  a field, C for the constructor, O for an operation on a value and S for a static
   operation. The tool tip of an operation says if it is indeterminate or hides a
   built-in sequence operator. The tab is there only if the grammar has user
   classes

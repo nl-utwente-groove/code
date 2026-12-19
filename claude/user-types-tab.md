@@ -294,6 +294,19 @@ Changed after Arend's review of slices 3 and 4 (2026-12-18):
   (the thin diamond, letters from the font, both shapes two pixels thick, both
   filled, a smaller pair), this one built as the one advised. On a screen that is
   scaled the pixels are scaled with it, so the icon is blocky there, not blurred.
+  **And once more, the same day, on another principle that he asked to see: a letter
+  in a box.** F for a field, C for a constructor, O for an operation on a value and
+  S for a static operation, as letters of 5 by 7 pixels in black, in a grey box of
+  11 pixels that stands on the base line of the text and reaches as high as a
+  capital. His choice out of five forms of it (a black box, a light grey inside,
+  white on a dark box, a smaller box with letters of 5 by 5): the grey box lets the
+  letter carry the icon. What was said against the principle and did not weigh for
+  him: four boxes are told apart by reading and not at a glance, and the box is as
+  tall as the text next to it. The square and the diamond, and the same with a
+  light grey inside (which does not show on the light grey background of an
+  inactive resource), are kept for him to consider again:
+  `UserTypeTree.MemberIcon.STYLE` selects the design, and the three are in the
+  class.
 - **No line is underlined** (his decision of 2026-12-18, on the advice given with
   the new icons): the S of the icon says that an operation is static, and the
   underline next to it made a holder class a block of underlined lines. This

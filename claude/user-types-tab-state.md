@@ -111,6 +111,9 @@ All six slices of section 7 of the design note in release 8.1.0 (Arend, 2026-12-
 - The icons as square and diamond in pixels (2026-12-19, side branch
   `gh945-icon-design`): `UserTypeTreeTest` (8), the null check of `UserTypeTree`, and
   the GUI tests (31 in 11 classes, no failures or skips).
+- The icons as a letter in a box (2026-12-19, same branch): the same three, with the
+  same outcome. The two designs that are kept were last rendered before they moved
+  into methods of their own (`paintShape`), not after.
 
 ## Arend's review of slices 3 and 4 (2026-12-18)
 
@@ -183,10 +186,14 @@ Decided by him on 2026-12-18, after slice 5:
   operation, S for a static one) in a square box. Shown in a second picture: the
   grey inside, and the boxed letter in five forms (box of 11 pixels with letters of
   5 by 7, in a black box, a grey box, a grey box with a light grey inside, white on
-  a dark box; and a box of 9 with letters of 5 by 5). **He has not chosen between
-  these and the built design.** Said with the picture: a light grey inside does not
+  a dark box; and a box of 9 with letters of 5 by 5). He chose the grey box
+  (below). Said with the picture: a light grey inside does not
   show on the light grey background of an inactive resource, and four boxes are told
   apart by reading, not at a glance.
+- **His choice (2026-12-19): the letter in a grey box**; the square and diamond, with
+  and without the grey inside, "can be retained for later (re)consideration". Built:
+  `UserTypeTree.MemberIcon` has the three designs and a constant `STYLE` that selects
+  one, now `BOXED`. The entry in CHANGES names the letters.
 
 The choices of slices 3 and 4 that he did not comment on stand: the split info
 panel of every rule and host view, the single-tab panes, the selection rule of the
@@ -197,8 +204,9 @@ view tab.
 ## Branches
 
 All six slices are on `gh945-user-types-tab` (tip bcd65543e), which the main checkout
-holds. The proposed icon design is one commit on top of it, on the side branch
-`gh945-icon-design`, for Arend to fast-forward to if he takes it. Nothing is pushed.
+holds. The icons he chose are on the side branch `gh945-icon-design` on top of it
+(the square and diamond first, then the letter in a box), for Arend to fast-forward
+to. Nothing is pushed.
 The branch is merged into master as a whole. Master has `@UserField` since 2026-12-19
 (7a60eea24), so the merge has a small conflict in `UserSignature` and possibly in
 CHANGES, where the entry of gh #951 on the field declaration is a few lines above
@@ -206,7 +214,7 @@ the entries of gh #945.
 
 ## Next
 
-- Arend's choice of an icon design and his look at the entries of CHANGES, then the
+- Arend's look at the icons in the Simulator and at the entries of CHANGES, then the
   merge into master.
 - After the merge: a status block on the design note, the note to `claude/archive/`,
   this file deleted, the index updated.
