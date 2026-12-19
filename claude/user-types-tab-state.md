@@ -115,6 +115,33 @@ All six slices of section 7 of the design note in release 8.1.0 (Arend, 2026-12-
   same outcome. The two designs that are kept were last rendered before they moved
   into methods of their own (`paintShape`), not after.
 
+## Gates of the merge of master (2026-12-19)
+
+Master (7a60eea24, `@UserField`) merged into the branch, at Arend's word; git merged
+`UserSignature`, `UserSignatureTest` and CHANGES by itself, the conflict that was
+expected did not come. On the merged tree:
+
+- The suite with the slow tests and without the GUI tests, with `groove.samples.dir`
+  and `groove.grammars.dir`, after a clean build: 1326 tests in 207 classes, no
+  failures, the one known skip; `GrammarsTest` passes against the sample with
+  `@UserField`.
+- The GUI tests: 31 in 11 classes without failures or skips, on the second run. In
+  the first run two tests of `SimulatorGuiTest` timed out after a minute each
+  (`loadSecondGrammar` waiting for the file chooser, `exploreStateSpace` waiting for
+  the exploration to finish) while the ten other classes passed; Arend's session was
+  active, and the run repeated at once passed, as did a third one after the fix
+  below. Taken for interference with the screen, not looked into further.
+- The null check of the whole project: 14 warnings, one over the baseline of 13
+  task tags. The extra one was of this branch and not of the merge: "The switch
+  over the enum type Style should have a default case" in `UserTypeTree.MemberIcon`,
+  from the commit of the letter in a box. Removed by testing the constant with `if`
+  (the icons render to the same pixels). **It had been missed because the null
+  checks of the four icon commits were run with the error stream thrown away**
+  (`2>$null`), which is where the script writes what ecj reports: those runs showed
+  an exit code of 0 and nothing else. The run of the whole project shows that
+  nothing else was missed. Capture both streams (`> log 2>&1`) and count the
+  "WARNING in" lines.
+
 ## Arend's review of slices 3 and 4 (2026-12-18)
 
 "The layout looks good." The handle of an expanded node shows properly in the
@@ -203,14 +230,10 @@ view tab.
 
 ## Branches
 
-All six slices are on `gh945-user-types-tab` (tip bcd65543e), which the main checkout
-holds. The icons he chose are on the side branch `gh945-icon-design` on top of it
-(the square and diamond first, then the letter in a box), for Arend to fast-forward
-to. Nothing is pushed.
-The branch is merged into master as a whole. Master has `@UserField` since 2026-12-19
-(7a60eea24), so the merge has a small conflict in `UserSignature` and possibly in
-CHANGES, where the entry of gh #951 on the field declaration is a few lines above
-the entries of gh #945.
+Everything is on `gh945-user-types-tab`: the six slices, the icons he chose (the side
+branch `gh945-icon-design` is gone, he fast-forwarded to it) and master up to
+7a60eea24, so that merging the branch into master is a fast-forward as long as master
+does not move. Nothing is pushed. The branch is merged into master as a whole.
 
 ## Next
 
@@ -218,11 +241,6 @@ the entries of gh #945.
   merge into master.
 - After the merge: a status block on the design note, the note to `claude/archive/`,
   this file deleted, the index updated.
-- Master merged into this branch, at the latest before `GrammarsTest` is run on it
-  against `C:/Groove/samples`: the sample `user-types.gps` has `@UserField` since
-  2026-12-19 (the prepared version was put in place, on Arend's word), which this
-  branch does not know until it has master, so the test is expected to fail here
-  (not run).
 
 ### `@UserField`, on master since 2026-12-19
 

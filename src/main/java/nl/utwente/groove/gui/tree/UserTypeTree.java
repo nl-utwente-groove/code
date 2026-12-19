@@ -531,10 +531,10 @@ public class UserTypeTree extends JTree {
                 .setRenderingHint(RenderingHints.KEY_ANTIALIASING,
                                   RenderingHints.VALUE_ANTIALIAS_OFF);
             boolean enabled = c == null || c.isEnabled();
-            switch (STYLE) {
-            case BOXED -> paintBoxed(g2, enabled);
-            case SHAPE -> paintShape(g2, enabled, false);
-            case FILLED_SHAPE -> paintShape(g2, enabled, true);
+            if (STYLE == Style.BOXED) {
+                paintBoxed(g2, enabled);
+            } else {
+                paintShape(g2, enabled, STYLE == Style.FILLED_SHAPE);
             }
             g2.dispose();
         }

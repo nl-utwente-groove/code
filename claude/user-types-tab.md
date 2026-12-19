@@ -39,9 +39,10 @@ Checked on master 775914d92; paths are under `src/main/java/nl/utwente/groove`.
   looked at in the running Simulator).
 - **Fields are known.** `UserSignature.isField(Operator)` holds for the accessor of a
   record component that is an operator of its own, and for an operation of a user
-  interface that is declared `@UserOperation(field = true)`, the promise that every
+  interface that is declared a field (`@UserField`; `@UserOperation(field = true)`
+  when this was written), the promise that every
   implementing user type has the value as a component. A component that implements an
-  interface operation *without* that flag is no field: it is written `v.items()`.
+  interface operation *without* that declaration is no field: it is written `v.items()`.
 - **No structured description of the user classes.** `UserSignature` has
   `getImplementations()` (operator to `Impl(executable, receiver)`, in load order) and
   `getUserTypes(Class)`; the lists of user types and of user interfaces are private.
