@@ -174,9 +174,19 @@ Decided by him on 2026-12-18, after slice 5:
   easier to tell from the square; he asked for another design to be proposed. Six
   designs were shown in one picture, and the advised one is built on the side branch
   `gh945-icon-design`: a square and a doubled diamond around one centre, painted in
-  pixels, with pixel letters (section 4.2 of the design note). **He has not chosen
-  yet.** The program that draws the picture is not in the repository; the designs
-  differ in a few lines of `UserTypeTree.MemberIcon.paintIcon`.
+  pixels, with pixel letters (section 4.2 of the design note). The program that
+  draws the picture is not in the repository; the designs differ in a few lines of
+  `UserTypeTree.MemberIcon.paintIcon`.
+- His answer (2026-12-19): the built design is the best of the six. He asked to see
+  two more: the same with square and diamond filled in light grey, and one on
+  another principle, a letter (F for a field, C for a constructor, O for an
+  operation, S for a static one) in a square box. Shown in a second picture: the
+  grey inside, and the boxed letter in five forms (box of 11 pixels with letters of
+  5 by 7, in a black box, a grey box, a grey box with a light grey inside, white on
+  a dark box; and a box of 9 with letters of 5 by 5). **He has not chosen between
+  these and the built design.** Said with the picture: a light grey inside does not
+  show on the light grey background of an inactive resource, and four boxes are told
+  apart by reading, not at a glance.
 
 The choices of slices 3 and 4 that he did not comment on stand: the split info
 panel of every rule and host view, the single-tab panes, the selection rule of the
@@ -200,10 +210,11 @@ the entries of gh #945.
   merge into master.
 - After the merge: a status block on the design note, the note to `claude/archive/`,
   this file deleted, the index updated.
-- The sample grammar for `@UserField`, below: master has the annotation, the sample
-  in `C:/Groove/samples` still has the flag (seen on 2026-12-19), so `GrammarsTest`
-  on master is expected to fail against it (not run) until the prepared version is
-  put in place.
+- Master merged into this branch, at the latest before `GrammarsTest` is run on it
+  against `C:/Groove/samples`: the sample `user-types.gps` has `@UserField` since
+  2026-12-19 (the prepared version was put in place, on Arend's word), which this
+  branch does not know until it has master, so the test is expected to fail here
+  (not run).
 
 ### `@UserField`, on master since 2026-12-19
 
@@ -211,17 +222,15 @@ Built on branch `user-field-annotation` and committed on 2026-12-18 (7a60eea24);
 fast-forwarded master to it and deleted the branch. With the reference gh #951:
 Arend decided that it gets no issue of its own. Gates: the suite with the slow tests
 (1299 tests, the one known skip) against a changed copy of the samples, and the null
-check of the whole project. **The sample itself is not changed yet**: it has to
-change at the moment the branch reaches master, since a class file with an annotation
-that the running code does not know loses it silently, on either side. The new
-version is prepared next to it, as `C:/Groove/samples/user-types.gps.next` (a name
-that neither the Simulator nor `GrammarsTest` nor `zip-all.sh` takes for a grammar):
-the sample as it was on 2026-12-18 with `classes/user/Container.java` changed and
-compiled again, which is what the suite ran against. To put it in place, delete
-`user-types.gps` and rename the prepared directory to that name. To build it anew
-(from `<grammar>.gps/classes`): `javac --release 21 -cp <checkout>/target/classes -d .
-user/Container.java user/Queue.java user/Stack.java`, the class path being one that
-has `UserField`.
+check of the whole project. **The sample has the annotation since 2026-12-19**: the
+version that the suite ran against (the sample of 2026-12-18 with
+`classes/user/Container.java` changed and compiled again) was prepared next to it and
+put in its place on Arend's word, a day after master got the annotation. A class file
+with an annotation that the running code does not know loses it silently, so the
+sample fits master and whatever has master merged in, and nothing older. To build the
+classes anew (from `<grammar>.gps/classes`): `javac --release 21 -cp
+<checkout>/target/classes -d . user/Container.java user/Queue.java user/Stack.java`,
+the class path being one that has `UserField`.
 
 Not gh #945 but a repair of gh #951, which is on master and not released: the flag
 `field` of `@UserOperation` becomes an annotation `@UserField` for a method of a user
