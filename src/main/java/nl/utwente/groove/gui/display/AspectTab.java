@@ -20,7 +20,6 @@ import java.beans.PropertyChangeListener;
 
 import javax.swing.JComponent;
 import javax.swing.JLabel;
-import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTabbedPane;
 
@@ -149,17 +148,48 @@ abstract public class AspectTab extends ResourceTab implements GraphDisplay<@Non
                 result.setTitleAt(index, null);
                 result.setTabComponentAt(index, this.propertiesHeader);
                 updatePropertiesNotable();
-                result.addChangeListener(createInfoListener(true));
             }
+            result.addChangeListener(createInfoListener(true));
         }
-        if (getResourceKind().hasProperties()) {
-            result.setSelectedIndex(getDisplay().getInfoTabIndex(true));
+        // the tab that was selected the last time, here or in another tab of the display;
+        // this is asked first, as the user types may go while they are selected
+        var selected = getDisplay().getInfoTabName(true);
+        // the user types come after the labels, so that these two are the first tabs
+        // wherever there is a graph, and before the properties, which only a rule has
+        getUserTypePanel().update(result, 1);
+        // the tab that was selected may not exist here
+        for (int i = 0; selected != null && i < result.getTabCount(); i++) {
+            if (selected.equals(result.getComponentAt(i).getName())) {
+                result.setSelectedIndex(i);
+                break;
+            }
         }
         return result;
     }
 
     /** Upper info panel of this tab. */
     private JTabbedPane upperInfoPanel;
+
+    /**
+     * Lazily creates and returns the panel with the user types (gh #945), which is
+     * the tab after the labels in the upper info panel while there are user classes.
+     * It is brought up to date whenever the info panel is asked for, which is at every
+     * selection of this tab and at every change of the grammar.
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    protected final UserTypePanel getUserTypePanel() {
+        var result = this.userTypePanel;
+        if (result == null) {
+            this.userTypePanel = result = new UserTypePanel(false);
+            if (isEditor()) {
+                result.setEnabledBackground(Values.EDITOR_BACKGROUND);
+            }
+        }
+        return result;
+    }
+
+    /** Panel with the user types of the upper info panel. */
+    private @Nullable UserTypePanel userTypePanel;
 
     private TitledPanel getLabelPanel() {
         TitledPanel result = this.labelPanel;
@@ -183,6 +213,8 @@ abstract public class AspectTab extends ResourceTab implements GraphDisplay<@Non
         TypeTree result = this.labelTree;
         if (result == null) {
             result = this.labelTree = new TypeTree(getSimulator(), getCanvas(), !isEditor());
+            // an entry with a declared user type offers to show that type
+            result.setUserTypeTree(getUserTypePanel().getTree());
         }
         return result;
     }
@@ -198,7 +230,7 @@ abstract public class AspectTab extends ResourceTab implements GraphDisplay<@Non
         PropertiesTable result = this.propertiesPanel;
         if (result == null) {
             final var panel = new PropertiesTable(ResourceProperties.Key.class, isEditor());
-            panel.setName("Properties");
+            panel.setName(Options.PROPERTIES_PANE_TITLE);
             if (isEditor()) {
                 panel.setBackground(Values.EDITOR_BACKGROUND);
                 panel.getModel().addTableModelListener(e -> {
@@ -289,20 +321,101 @@ abstract public class AspectTab extends ResourceTab implements GraphDisplay<@Non
         }
     }
 
-    /* The lower info panel shows the nesting levels of a viewed rule, if any. */
+    /* The lower info panel of a viewed rule or host graph has the built-in operators,
+     * and before them the nesting levels of a rule that has any.
+     */
     @Override
-    protected JComponent getLowerInfoPanel() {
-        JPanel result = this.lowerInfoPanel;
-        RuleLevelTree levelTree = getLevelTree();
-        if (result == null && levelTree != null) {
-            this.lowerInfoPanel = result = new TitledPanel("Nesting levels", levelTree, null, true);
+    protected @Nullable JComponent getLowerInfoPanel() {
+        var opsList = getOpsList();
+        if (opsList == null) {
+            return null;
         }
-        return levelTree != null && levelTree.isEnabled()
-            ? result
-            : null;
+        JTabbedPane result = this.lowerInfoPanel;
+        if (result == null) {
+            this.lowerInfoPanel = result = new JTabbedPane();
+            result
+                .addTab(Options.OPS_PANE_TITLE, null, new JScrollPane(opsList),
+                        Options.OPS_PANE_TIP);
+            result.addChangeListener(e -> levelPanelSelected());
+        }
+        updateLevelPanel(result);
+        return result;
     }
 
-    private JPanel lowerInfoPanel;
+    /** Lower info panel of this tab, if it is one in which a rule or host graph is viewed. */
+    private @Nullable JTabbedPane lowerInfoPanel;
+
+    /**
+     * Lazily creates and returns the list of the built-in operators (gh #945), which is
+     * in the lower info panel when viewing a rule or a host graph: an editor of either
+     * has the operators in its syntax help, and a type graph does not have expressions.
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    protected final @Nullable SyntaxList getOpsList() {
+        var result = this.opsList;
+        var kind = getResourceKind();
+        if (result == null && !isEditor()
+            && (kind == ResourceKind.RULE || kind == ResourceKind.HOST)) {
+            this.opsList = result = SyntaxList.createOpsList();
+        }
+        return result;
+    }
+
+    private @Nullable SyntaxList opsList;
+
+    /**
+     * Brings the tab with the nesting levels in the lower info panel up to date with
+     * the rule that is viewed: the tab is the first one, and is there only if the
+     * rule has nesting levels. When it comes it is selected, unless the user has
+     * selected another tab the last time it was there.
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private void updateLevelPanel(JTabbedPane infoPanel) {
+        RuleLevelTree levelTree = getLevelTree();
+        if (levelTree == null) {
+            return;
+        }
+        var panel = this.levelPanel;
+        if (panel == null) {
+            this.levelPanel = panel = new TitledPanel(Options.LEVEL_PANE_TITLE, levelTree, null, true);
+            // the title is that of the tab
+            panel.setTitled(false);
+        }
+        boolean present = infoPanel.indexOfComponent(panel) >= 0;
+        if (present == levelTree.hasLevels()) {
+            return;
+        }
+        // the selection changes that this causes are not the user's
+        this.levelPanelChanging = true;
+        if (present) {
+            infoPanel.remove(panel);
+        } else {
+            infoPanel.insertTab(panel.getName(), null, panel, null, 0);
+            if (this.levelPanelPreferred) {
+                infoPanel.setSelectedComponent(panel);
+            }
+        }
+        this.levelPanelChanging = false;
+    }
+
+    /** Callback for a change of the selected tab of the lower info panel: records
+     * whether the user has selected the nesting levels, while these are there.
+     */
+    private void levelPanelSelected() {
+        var infoPanel = this.lowerInfoPanel;
+        var panel = this.levelPanel;
+        if (!this.levelPanelChanging && infoPanel != null && panel != null
+            && infoPanel.indexOfComponent(panel) >= 0) {
+            this.levelPanelPreferred = infoPanel.getSelectedComponent() == panel;
+        }
+    }
+
+    /** Panel with the nesting levels in the lower info panel, once a rule is viewed. */
+    private @Nullable TitledPanel levelPanel;
+    /** Flag indicating that the tab with the nesting levels is selected when it is there. */
+    private boolean levelPanelPreferred = true;
+    /** Flag indicating that the tab with the nesting levels is being added or removed. */
+    private boolean levelPanelChanging;
 
     /**
      * Lazily creates and returns the nesting-level tree, which exists only

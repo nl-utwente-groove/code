@@ -23,6 +23,7 @@ import java.util.Map;
 import java.util.Set;
 
 import javax.swing.JComponent;
+import javax.swing.JTabbedPane;
 import javax.swing.JToolBar;
 import javax.swing.JTree;
 import javax.swing.ToolTipManager;
@@ -30,8 +31,11 @@ import javax.swing.tree.DefaultMutableTreeNode;
 import javax.swing.tree.DefaultTreeCellRenderer;
 import javax.swing.tree.TreePath;
 
+import org.eclipse.jdt.annotation.Nullable;
+
 import nl.utwente.groove.control.parse.CtrlDoc;
 import nl.utwente.groove.grammar.model.ResourceKind;
+import nl.utwente.groove.gui.Options;
 import nl.utwente.groove.gui.Simulator;
 import nl.utwente.groove.gui.SimulatorModel;
 import nl.utwente.groove.gui.SimulatorModel.Change;
@@ -60,8 +64,31 @@ final public class ControlDisplay extends ResourceDisplay {
 
     @Override
     protected JComponent createInfoPanel() {
-        return new TitledPanel("Control syntax", getDocPane(), null, true);
+        var result = this.infoTabs = new InfoTabbedPane();
+        var syntaxPanel = new TitledPanel(SYNTAX_PANE_TITLE, getDocPane(), null, true);
+        // the title is that of the tab
+        syntaxPanel.setTitled(false);
+        result.add(syntaxPanel);
+        // a control program can have expressions as arguments
+        var opsPanel = new TitledPanel(Options.OPS_PANE_TITLE, this.opsList, null, true);
+        opsPanel.setTitled(false);
+        result.addTab(Options.OPS_PANE_TITLE, null, opsPanel, Options.OPS_PANE_TIP);
+        this.userTypePanel.update(result);
+        return result;
     }
+
+    /** The info panel, once it has been created: a tabbed pane with the control syntax,
+     * the built-in operators and, while there are user classes, the user types.
+     */
+    private @Nullable JTabbedPane infoTabs;
+
+    /** Panel with the user types (gh #945), which is the last tab
+     * of the info panel while there are user classes.
+     */
+    private final UserTypePanel userTypePanel = new UserTypePanel(false);
+
+    /** List of the built-in operators (gh #945), which is the second tab of the info panel. */
+    private final SyntaxList opsList = SyntaxList.createOpsList();
 
     @Override
     protected void buildInfoPanel() {
@@ -149,13 +176,24 @@ final public class ControlDisplay extends ResourceDisplay {
     @Override
     public void update(SimulatorModel source, SimulatorModel oldModel, Set<Change> changes) {
         super.update(source, oldModel, changes);
+        var infoTabs = this.infoTabs;
+        if (changes.contains(Change.GRAMMAR) && infoTabs != null) {
+            // the user classes are loaded with the grammar
+            this.userTypePanel.update(infoTabs);
+        }
         if (suspendListening()) {
             QualName selection = source.getSelected(ResourceKind.CONTROL);
-            getDocPane().setBackground(selection == null ? null : Color.WHITE);
+            Color background = selection == null ? null : Color.WHITE;
+            getDocPane().setBackground(background);
+            this.opsList.setBackground(background);
+            this.userTypePanel.getTree().setBackground(background);
             activateListening();
         }
     }
 
     /** Documentation tree. */
     private JTree docPane;
+
+    /** Title of the tab with the control syntax in the info panel. */
+    public static final String SYNTAX_PANE_TITLE = "Control syntax";
 }

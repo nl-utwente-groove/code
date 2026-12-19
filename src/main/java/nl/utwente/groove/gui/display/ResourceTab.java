@@ -185,13 +185,16 @@ abstract public class ResourceTab extends JPanel {
      */
     protected abstract @Nullable JComponent getLowerInfoPanel();
 
-    /** Creates a listener that conveys the selected tab index to the display. */
+    /** Creates a listener that conveys the name of the selected tab to the display. */
     protected ChangeListener createInfoListener(final boolean upper) {
         return new ChangeListener() {
             @Override
             public void stateChanged(ChangeEvent e) {
+                var selected = ((JTabbedPane) e.getSource()).getSelectedComponent();
                 getDisplay()
-                    .setInfoTabIndex(upper, ((JTabbedPane) e.getSource()).getSelectedIndex());
+                    .setInfoTabName(upper, selected == null
+                        ? null
+                        : selected.getName());
             }
         };
     }

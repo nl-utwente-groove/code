@@ -31,12 +31,9 @@ import java.util.stream.Stream;
 
 import javax.swing.AbstractAction;
 import javax.swing.Action;
-import javax.swing.DefaultListCellRenderer;
-import javax.swing.DefaultListSelectionModel;
 import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JComponent;
-import javax.swing.JList;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTabbedPane;
@@ -401,14 +398,7 @@ final public class AspectEditorTab extends AspectTab
     @Override
     protected JComponent getLowerInfoPanel() {
         JComponent result = this.syntaxHelp;
-        // the syntax help lists the user operations, hence it is out of date once
-        // new user classes have been loaded; this shows in the operator
-        // documentation, which is then computed anew. Testing for that here,
-        // rather than registering for a reset at the user signature, avoids a
-        // registration that outlives this tab
-        var opDocs = Algebras.getOpDocMap();
-        if (result == null || opDocs != this.syntaxHelpOps) {
-            this.syntaxHelpOps = opDocs;
+        if (result == null) {
             this.syntaxHelp = result = createSyntaxHelp();
         }
         return result;
@@ -416,9 +406,6 @@ final public class AspectEditorTab extends AspectTab
 
     /** Syntax help panel. */
     private JComponent syntaxHelp;
-
-    /** The operator documentation from which {@link #syntaxHelp} was built. */
-    private HelpMap syntaxHelpOps;
 
     /** Creates and returns a panel for the syntax descriptions. */
     private JComponent createSyntaxHelp() {
@@ -440,13 +427,13 @@ final public class AspectEditorTab extends AspectTab
                 .addTab("Expr", null, createSyntaxList(Algebras.getExprDocMap().keySet()),
                         "Syntax for attribute expressions");
             tabbedPane
-                .addTab("Ops", null, createSyntaxList(Algebras.getOpDocMap().keySet()),
-                        "Available attribute operators");
+                .addTab(Options.OPS_PANE_TITLE, null, createSyntaxList(SyntaxList.createOpsList()),
+                        Options.OPS_PANE_TIP);
         } else if (this.role == GraphRole.HOST) {
             // the value of an attribute can be a call of operators (gh #950)
             tabbedPane
-                .addTab("Ops", null, createSyntaxList(Algebras.getOpDocMap().keySet()),
-                        "Available attribute operators");
+                .addTab(Options.OPS_PANE_TITLE, null, createSyntaxList(SyntaxList.createOpsList()),
+                        Options.OPS_PANE_TIP);
         }
         JPanel result = new TitledPanel("Label syntax help", tabbedPane, null, false);
         // add a listener that switches the syntax help between nodes and edges
@@ -461,40 +448,21 @@ final public class AspectEditorTab extends AspectTab
                 tabbedPane.setSelectedIndex(index);
             }
         };
-        // the listener of a superseded syntax help has to make way
-        var oldListener = this.syntaxHelpListener;
-        if (oldListener != null) {
-            getCanvas().removeCanvasListener(oldListener);
-        }
         getCanvas().addCanvasListener(listener);
-        this.syntaxHelpListener = listener;
         return result;
     }
 
-    /** The listener that switches the tabs of {@link #syntaxHelp}. */
-    private GraphCanvasListener<@NonNull AspectGraph> syntaxHelpListener;
-
     /**
-     * Creates and returns a list of aspect descriptions.
-     * @param data the data for the {@link JList}
+     * Creates and returns a list of syntax descriptions.
+     * @param data the syntax items, which are documented in {@link #docMap}
      */
     private JComponent createSyntaxList(Collection<String> data) {
-        final JList<String> list = new JList<>();
-        list.setCellRenderer(new SyntaxCellRenderer());
-        list.setBackground(Values.EDITOR_BACKGROUND);
-        list.setListData(data.toArray(new String[data.size()]));
-        list.addMouseListener(new DismissDelayer(list));
-        list.setSelectionModel(new DefaultListSelectionModel() {
-            @Override
-            public void setSelectionInterval(int index0, int index1) {
-                // do nothing
-            }
+        return createSyntaxList(new SyntaxList(data, this.docMap));
+    }
 
-            @Override
-            public void setLeadSelectionIndex(int leadIndex) {
-                // do nothing
-            }
-        });
+    /** Wraps a list of syntax descriptions into a tab of the syntax help. */
+    private JComponent createSyntaxList(SyntaxList list) {
+        list.setBackground(Values.EDITOR_BACKGROUND);
         return new JScrollPane(list);
     }
 
@@ -528,7 +496,6 @@ final public class AspectEditorTab extends AspectTab
         this.docMap.putAll(AspectKind.getEdgeDocMap(this.role));
         this.docMap.putAll(EdgeRole.getDocMap());
         this.docMap.putAll(RegExpr.getDocMap());
-        this.docMap.putAll(Algebras.getOpDocMap());
         this.docMap.putAll(Algebras.getExprDocMap());
     }
 
@@ -597,7 +564,8 @@ final public class AspectEditorTab extends AspectTab
         getNonNullHistory().redo();
     }
 
-    /** Mapping from syntax documentation items to corresponding tool tips. */
+    /** Mapping from syntax documentation items to corresponding tool tips,
+     * for all but the operators. */
     private HelpMap docMap;
     private Set<String> nodeKeys;
     private Set<String> edgeKeys;
@@ -781,21 +749,6 @@ final public class AspectEditorTab extends AspectTab
         @Override
         public void actionPerformed(ActionEvent evt) {
             getCanvas().finishEditing();
-        }
-    }
-
-    /** Private cell renderer class that inserts the correct tool tips. */
-    private class SyntaxCellRenderer extends DefaultListCellRenderer {
-        @SuppressWarnings("rawtypes")
-        @Override
-        public Component getListCellRendererComponent(JList list, Object value, int index,
-                                                      boolean isSelected, boolean cellHasFocus) {
-            Component result
-                = super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
-            if (result == this) {
-                setToolTipText(AspectEditorTab.this.docMap.get(value));
-            }
-            return result;
         }
     }
 }

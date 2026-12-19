@@ -251,19 +251,25 @@ public class ResourceDisplay extends Display implements SimulatorListener {
     /** The divider location of the split info panel. */
     private int frozenDividerPos;
 
-    /** Gets the currently selected tab index of the upper or lower info panel. */
-    int getInfoTabIndex(boolean upper) {
+    /** Gets the name of the currently selected tab of the upper or lower info panel.
+     * This is the name of the component in the tab, and not an index: a tab
+     * can come and go in front of another (gh #945).
+     * @return the name; {@code null} if no selection has been recorded
+     */
+    @Nullable String getInfoTabName(boolean upper) {
         return upper
-            ? this.upperInfoTabIndex
-            : this.lowerInfoTabIndex;
+            ? this.upperInfoTabName
+            : this.lowerInfoTabName;
     }
 
-    /** Changes the currently selected tab index of the upper or lower info panel. */
-    public void setInfoTabIndex(boolean upper, int index) {
+    /** Changes the name of the currently selected tab of the upper or lower info panel.
+     * @param name the name of the component in the tab; may be {@code null}
+     */
+    public void setInfoTabName(boolean upper, @Nullable String name) {
         if (upper) {
-            this.upperInfoTabIndex = index;
+            this.upperInfoTabName = name;
         } else {
-            this.lowerInfoTabIndex = index;
+            this.lowerInfoTabName = name;
         }
     }
 
@@ -797,10 +803,10 @@ public class ResourceDisplay extends Display implements SimulatorListener {
     private JSplitPane splitInfoPanel;
     private final String SPLIT_INFO_KEY = "Split info panel";
     private JToggleButton enableButton;
-    /** Index of the selected tab at the upper info panel. */
-    private int upperInfoTabIndex;
-    /** Index of the selected tab at the lower info panel. */
-    private int lowerInfoTabIndex;
+    /** Name of the selected tab at the upper info panel, if one has been recorded. */
+    private @Nullable String upperInfoTabName;
+    /** Name of the selected tab at the lower info panel, if one has been recorded. */
+    private @Nullable String lowerInfoTabName;
     /** Mapping from graph names to editors for those graphs. */
     private final Map<QualName,ResourceTab> editorMap = new HashMap<>();
 

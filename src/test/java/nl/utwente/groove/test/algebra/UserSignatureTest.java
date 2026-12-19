@@ -19,7 +19,6 @@ package nl.utwente.groove.test.algebra;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -36,12 +35,12 @@ import org.junit.After;
 import org.junit.Test;
 
 import nl.utwente.groove.algebra.AlgebraFamily;
-import nl.utwente.groove.algebra.Algebras;
 import nl.utwente.groove.algebra.ErrorValue;
 import nl.utwente.groove.algebra.Operator;
 import nl.utwente.groove.algebra.Sort;
+import nl.utwente.groove.algebra.UserCatalog;
+import nl.utwente.groove.algebra.UserCatalog.OpForm;
 import nl.utwente.groove.algebra.UserSignature;
-import nl.utwente.groove.annotation.HelpMap;
 import nl.utwente.groove.annotation.IntSeq;
 import nl.utwente.groove.annotation.ToolTipPars;
 import nl.utwente.groove.test.algebra.user.UserContainer;
@@ -159,7 +158,7 @@ public class UserSignatureTest {
                     "values': Return type Set is a collection: a user operation yields a single value");
     }
 
-    /** Tests that the operator documentation can be built for user operations,
+    /** Tests that the documentation can be built for user operations,
      * with one documentation line per parameter of the syntax line. This includes
      * the receiving object of a non-static operation of a user type, which is
      * the first operand without being a Java parameter (gh #929).
@@ -168,10 +167,9 @@ public class UserSignatureTest {
     @AIGenerated("Claude Fable 5.1, 2026-11")
     public void testOpDocMap() {
         load("UserOps", "UserTypeIntString");
-        var docMap = Algebras.getOpDocMap();
         for (var op : UserSignature.getOperators().values()) {
             var name = op.getName();
-            assertEquals(op.getArity(), getParDocs(docMap, name).size(),
+            assertEquals(op.getArity(), getParDocs(name).size(),
                          "Documented parameters of " + name);
         }
     }
@@ -179,64 +177,64 @@ public class UserSignatureTest {
     /** Tests that the parameter documentation of a user operation takes its
      * lines from {@link ToolTipPars} as far as that provides them for the
      * declared parameters, and generates the others; in particular, building
-     * the operator documentation does not fail on such an annotation.
+     * the documentation does not fail on such an annotation.
      */
     @Test
     @AIGenerated("Claude Fable 5.1, 2026-11")
     public void testOpDocPars() {
         load("UserTypeDocumented");
-        var docMap = Algebras.getOpDocMap();
         // non-static: the receiving object comes first and has a generated line
-        checkParDocs(docMap, "scaledBy", GENERATED, "the factor to scale by");
+        checkParDocs("scaledBy", GENERATED, "the factor to scale by");
         // as many lines as parameters
-        checkParDocs(docMap, "addUp", "the first summand", "the second summand");
+        checkParDocs("addUp", "the first summand", "the second summand");
         // too few lines: the remaining parameters have a generated line
-        checkParDocs(docMap, "isBetween", "the lower bound", GENERATED, GENERATED);
+        checkParDocs("isBetween", "the lower bound", GENERATED, GENERATED);
         // too many lines: the surplus is ignored
-        checkParDocs(docMap, "nought");
+        checkParDocs("nought");
     }
 
     /** Tests that the tool tip texts of a user operation are format strings over
      * its operands, and that a text that is not a valid format string is shown
-     * as it stands rather than failing the operator documentation.
+     * as it stands rather than failing the documentation.
      */
     @Test
     @AIGenerated("Claude Fable 5.1, 2026-11")
     public void testOpDocFormat() {
         load("UserTypeDocumented");
-        var docMap = Algebras.getOpDocMap();
         // valid format string: the operand positions have been filled in
-        var plusTip = getTip(docMap, "plus");
+        var plusTip = getTip("plus");
         assertTrue(plusTip, plusTip.contains("Yields the sum of "));
         assertFalse(plusTip, plusTip.contains("$s"));
         // invalid format strings in header, body and parameter documentation
-        var wholeTip = getTip(docMap, "whole");
+        var wholeTip = getTip("whole");
         assertTrue(wholeTip, wholeTip.contains("Share of 100%"));
         assertTrue(wholeTip, wholeTip.contains("Yields %2$s, which does not exist."));
-        checkParDocs(docMap, "whole", "the share, in %");
+        checkParDocs("whole", "the share, in %");
     }
 
     /** Tests that an operation with a receiving object is documented in method
      * form, with the call form in the body, and an operation without one in call
-     * form only (gh #951).
+     * form only (gh #951). The line of an operation in the catalogue of the user
+     * classes is what is written after the receiving object, if there is one.
      */
     @Test
     @AIGenerated("Claude Fable 5.2, 2026-12")
     public void testOpDocMethodForm() {
         load("UserTypeDocumented");
-        var docMap = Algebras.getOpDocMap();
-        var scaledBy = getItem(docMap, "scaledBy");
-        assertTrue(scaledBy, toText(scaledBy).contains("self.scaledBy("));
-        assertTrue(toText(getTip(docMap, "scaledBy")).contains("Can also be written scaledBy(self,"));
-        var addUp = getItem(docMap, "addUp");
-        assertTrue(addUp, toText(addUp).contains("]addUp("));
-        assertFalse(getTip(docMap, "addUp").contains("Can also be written"));
-        // a field has no parentheses, and its own sort as prefix
+        assertEquals(OpForm.METHOD, getCatalogOp("scaledBy").form());
+        var scaledBy = getLine("scaledBy");
+        assertTrue(scaledBy, scaledBy.startsWith("scaledBy("));
+        assertTrue(toText(getTip("scaledBy")).contains("Can also be written scaledBy(self,"));
+        assertEquals(OpForm.STATIC, getCatalogOp("addUp").form());
+        var addUp = getLine("addUp");
+        assertTrue(addUp, addUp.startsWith("addUp("));
+        assertFalse(getTip("addUp").contains("Can also be written"));
+        // a field has no parentheses
         load("UserOps", "UserTypeIntString");
-        docMap = Algebras.getOpDocMap();
-        assertEquals("[int:]self.intField", toText(getItem(docMap, "intField")));
-        var fieldTip = toText(getTip(docMap, "intField"));
-        assertTrue(fieldTip, fieldTip.startsWith("Field intField (yields int value)"));
+        assertEquals(OpForm.FIELD, getCatalogOp("intField").form());
+        assertEquals("intField: int", getLine("intField"));
+        var fieldTip = toText(getTip("intField"));
+        assertTrue(fieldTip, fieldTip.startsWith("Field intField contains int-typed value"));
         assertTrue(fieldTip, fieldTip.contains("Can also be written intField(self)."));
     }
 
@@ -256,9 +254,8 @@ public class UserSignatureTest {
             assertTrue(name, UserSignature.isField(getOp(name)));
         }
         assertFalse(UserSignature.isField(getOp("volume")));
-        var docMap = Algebras.getOpDocMap();
-        assertEquals("[int:]self.weight", toText(getItem(docMap, "weight")));
-        assertEquals("[user:]self.volume()", toText(getItem(docMap, "volume")));
+        assertEquals("weight: int", getLine("weight"));
+        assertTrue(getLine("volume"), getLine("volume").startsWith("volume(): "));
         checkErrors("UserTypeFieldErrors",
                     "UserTypeFieldErrors.doubled' is declared a field, which only an operation of a user interface can be; a component",
                     "UserTypeFieldErrors.fixed' is declared a field, which only an operation of a user interface can be",
@@ -281,27 +278,6 @@ public class UserSignatureTest {
         var result = UserSignature.getOperators().get(name);
         assertNotNull(name, result);
         return result;
-    }
-
-    /** Tests that the operator documentation is computed anew when user classes
-     * are loaded: it then is another object, which documents the operations of
-     * the new classes. The syntax help of the graph editor relies on the change
-     * of object to notice that it is out of date.
-     */
-    @Test
-    @AIGenerated("Claude Fable 5.2, 2026-11")
-    public void testOpDocReload() {
-        load("UserOps", "UserTypeIntString");
-        var oldDocMap = Algebras.getOpDocMap();
-        assertSame(oldDocMap, Algebras.getOpDocMap());
-        assertTrue(oldDocMap.keySet().stream().noneMatch(k -> k.contains("scaledBy</")));
-        load("UserTypeDocumented");
-        var newDocMap = Algebras.getOpDocMap();
-        assertNotSame(oldDocMap, newDocMap);
-        assertNotNull(getTip(newDocMap, "scaledBy"));
-        // also when the same classes are loaded once more
-        load("UserTypeDocumented");
-        assertNotSame(newDocMap, Algebras.getOpDocMap());
     }
 
     /** Tests fields and operations of the same name in two user types that implement
@@ -389,13 +365,12 @@ public class UserSignatureTest {
                      UserSignature.getUserTypes(UserNamed.class));
 
         // an operator is documented once, naming the user types that implement it
-        var docMap = Algebras.getOpDocMap();
-        var pushTip = getTip(docMap, "push");
+        var pushTip = getTip("push");
         assertTrue(pushTip, pushTip.contains("UserContainer"));
         assertTrue(pushTip, pushTip.contains("UserTypeStack"));
         assertTrue(pushTip, pushTip.contains("UserTypeQueue"));
         // a default method is documented like an abstract one
-        var isEmptyTip = getTip(docMap, "isEmpty");
+        var isEmptyTip = getTip("isEmpty");
         assertTrue(isEmptyTip, isEmptyTip.contains("UserTypeQueue"));
         assertFalse(isEmptyTip, isEmptyTip.contains("UserTypeCounter"));
     }
@@ -650,15 +625,10 @@ public class UserSignatureTest {
         assertNotNull(degree);
         assertEquals(List.of(Sort.USER), degree.getParamSorts(3));
 
-        var docMap = Algebras.getOpDocMap();
-        // the syntax line marks the last parameter as standing for any number of arguments
-        assertTrue(docMap.keySet().toString(),
-                   docMap
-                       .keySet()
-                       .stream()
-                       .anyMatch(k -> k.contains("horner</") && k.contains("coeffs</i></font>*)")));
-        checkParDocs(docMap, "horner", GENERATED, "any number of ");
-        checkParDocs(docMap, "sumAt", GENERATED, "any number of ");
+        // the line marks the last parameter as standing for any number of arguments
+        assertTrue(getLine("horner"), getLine("horner").contains("*): "));
+        checkParDocs("horner", GENERATED, "any number of ");
+        checkParDocs("sumAt", GENERATED, "any number of ");
     }
 
     /** Tests that a sequence type is rejected where it is not allowed: a sequence of
@@ -817,8 +787,8 @@ public class UserSignatureTest {
     /** Tests that the parameter documentation of a given user operation consists
      * of rows that contain the given fragments, in that order.
      */
-    private void checkParDocs(HelpMap docMap, String opName, String... fragments) {
-        var parDocs = getParDocs(docMap, opName);
+    private void checkParDocs(String opName, String... fragments) {
+        var parDocs = getParDocs(opName);
         assertEquals(fragments.length, parDocs.size(), "Documented parameters of " + opName);
         for (int i = 0; i < fragments.length; i++) {
             var parDoc = parDocs.get(i);
@@ -828,38 +798,36 @@ public class UserSignatureTest {
     }
 
     /** Returns the rows of the parameter table in the tool tip of a given
-     * user operation, which must have exactly one item in a given documentation map.
+     * loaded user operation.
      */
-    private List<String> getParDocs(HelpMap docMap, String opName) {
-        var rows = Arrays.asList(getTip(docMap, opName).split("<tr>", -1));
+    private List<String> getParDocs(String opName) {
+        var rows = Arrays.asList(getTip(opName).split("<tr>", -1));
         return rows.subList(1, rows.size());
     }
 
-    /** Returns the tool tip of a given user operation, which must have
-     * exactly one item in a given documentation map.
+    /** Returns the tool tip of a given loaded user operation, which is the one
+     * in the catalogue of the user classes.
      */
-    private String getTip(HelpMap docMap, String opName) {
-        var tips = docMap
-            .entrySet()
-            .stream()
-            .filter(e -> e.getKey().contains(opName + "</strong>"))
-            .map(e -> e.getValue())
-            .toList();
-        assertEquals(1, tips.size(), "Documentation items for " + opName);
-        var tip = tips.get(0);
-        assertNotNull(tip);
-        return tip;
+    private String getTip(String opName) {
+        return getCatalogOp(opName).toolTip();
     }
 
-    /** Returns the syntax line of a given user operation, which must have
-     * exactly one item in a given documentation map.
+    /** Returns the line by which the catalogue of the user classes shows
+     * a given loaded user operation, as a plain string.
      */
     @AIGenerated("Claude Fable 5.2, 2026-12")
-    private String getItem(HelpMap docMap, String opName) {
-        var items
-            = docMap.keySet().stream().filter(k -> k.contains(opName + "</strong>")).toList();
-        assertEquals(1, items.size(), "Documentation items for " + opName);
-        return items.get(0);
+    private String getLine(String opName) {
+        return getCatalogOp(opName).line().toFlatString();
+    }
+
+    /** Returns the description of a given loaded user operation
+     * in the catalogue of the user classes.
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private UserCatalog.Op getCatalogOp(String opName) {
+        var result = UserSignature.getCatalog().getOp(getOp(opName));
+        assertNotNull(opName, result);
+        return result;
     }
 
     /** Returns a HTML text without its tags. */

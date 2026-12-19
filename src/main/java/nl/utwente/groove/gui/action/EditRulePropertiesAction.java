@@ -41,7 +41,7 @@ public class EditRulePropertiesAction extends SimulatorAction {
     @Override
     public void execute() {
         QualName ruleName = getSimulatorModel().getSelected(RULE);
-        getRuleDisplay().setInfoTabIndex(true, 1);
+        getRuleDisplay().setInfoTabName(true, Options.PROPERTIES_PANE_TITLE);
         getRuleDisplay().startEditResource(ruleName);
     }
 }

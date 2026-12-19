@@ -467,6 +467,16 @@ public class Options implements ViewOptions, Cloneable {
     // Titles
     /** Label pane title */
     public static final String LABEL_PANE_TITLE = "Labels";
+    /** Title of the pane with the properties of a resource */
+    public static final String PROPERTIES_PANE_TITLE = "Properties";
+    /** Title of the pane with the user types and their operations */
+    public static final String USER_TYPE_PANE_TITLE = "User types";
+    /** Title of the pane with the built-in attribute operators */
+    public static final String OPS_PANE_TITLE = "Ops";
+    /** Tool tip of the pane with the built-in attribute operators */
+    public static final String OPS_PANE_TIP = "Available attribute operators";
+    /** Title of the pane with the nesting levels of a rule */
+    public static final String LEVEL_PANE_TITLE = "Nesting levels";
     /** Rule tree pane title */
     public static final String RULE_TREE_PANE_TITLE = "Rule nesting";
     /** States pane title */
@@ -626,6 +636,8 @@ public class Options implements ViewOptions, Cloneable {
      * Reload lts action name
      */
     public static final String RELOAD_LTS_ACTION_NAME = "Reload LTS";
+    /** Name of the action that shows the declared user type of a label in the user types tree */
+    public static final String SHOW_USER_TYPE_ACTION_NAME = "Show user type";
     /** Find/replace action name */
     public static final String FIND_REPLACE_ACTION_NAME = "Find/Replace Label...";
     /** Remove point action name */

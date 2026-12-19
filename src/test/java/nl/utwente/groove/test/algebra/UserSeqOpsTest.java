@@ -35,7 +35,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import nl.utwente.groove.algebra.AlgebraFamily;
-import nl.utwente.groove.algebra.Algebras;
 import nl.utwente.groove.algebra.ErrorValue;
 import nl.utwente.groove.algebra.Operator;
 import nl.utwente.groove.algebra.PointAlgebra;
@@ -290,15 +289,14 @@ public class UserSeqOpsTest {
     /** The help text of a tail of user values mentions the sequence as a whole. */
     @Test
     public void testHelp() {
-        var tips = Algebras
-            .getOpDocMap()
-            .entrySet()
-            .stream()
-            .filter(e -> e.getKey().contains("reversed</"))
-            .map(e -> String.valueOf(e.getValue()))
-            .toList();
-        assertEquals(1, tips.size());
-        var text = tips.get(0).replaceAll("<[^>]*>", "");
+        var reversed = UserSignature.getOperators().get("reversed");
+        var op = reversed == null
+            ? null
+            : UserSignature.getCatalog().getOp(reversed);
+        if (op == null) {
+            throw new AssertionError("No documentation of 'reversed'");
+        }
+        var text = op.toolTip().replaceAll("<[^>]*>", "");
         assertTrue(text.contains("any number of user-typed expressions, or one userseq-typed expression"),
                    text);
     }
