@@ -19,6 +19,7 @@ package nl.utwente.groove.test.algebra.user;
 import org.eclipse.jdt.annotation.NonNullByDefault;
 
 import nl.utwente.groove.annotation.IntSeq;
+import nl.utwente.groove.annotation.UserField;
 import nl.utwente.groove.annotation.UserInterface;
 import nl.utwente.groove.annotation.UserOperation;
 import nl.utwente.groove.util.AIGenerated;
@@ -37,7 +38,7 @@ import nl.utwente.groove.util.AIGenerated;
 @NonNullByDefault
 public interface UserContainer<T extends UserContainer<T>> extends UserNamed {
     /** Returns the elements of this container: a sequence-valued field. */
-    @UserOperation(field = true)
+    @UserField
     IntSeq items();
 
     /** Returns the element that is next in line. */

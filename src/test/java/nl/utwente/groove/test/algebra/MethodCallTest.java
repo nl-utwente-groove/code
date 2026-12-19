@@ -230,7 +230,7 @@ public class MethodCallTest {
         // not declared a field
         assertEquals(5, eval("UserTypeBox(4, 5, 6).volume()"));
         assertEquals("x.volume()", parse("volume(x)").toDisplayString());
-        assertError("x.volume", "write 'volume()' for the operation of that name, or declare it a field (@UserOperation(field = true)), which every user type then has to store");
+        assertError("x.volume", "write 'volume()' for the operation of that name, or declare it a field (@UserField), which every user type then has to store");
         assertError("UserTypeBox(4, 5, 6).volume", "write 'volume()'");
         // an operation with arguments cannot be declared one
         var exc = assertThrows(FormatException.class, () -> parse("x.push"));

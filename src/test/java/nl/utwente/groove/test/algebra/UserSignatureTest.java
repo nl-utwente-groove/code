@@ -243,7 +243,8 @@ public class UserSignatureTest {
      * of a user type is without it, and every user type that implements the user
      * interface has to have it as a component; a component that implements an
      * operation of a user interface is a field only if the user interface says so.
-     * Nothing but an abstract operation of a user interface can be declared a field.
+     * Nothing but an abstract operation of a user interface can be declared a field,
+     * by {@code @UserField} and not by {@code @UserOperation} as well.
      */
     @Test
     @AIGenerated("Claude Fable 5.2, 2026-12")
@@ -263,10 +264,12 @@ public class UserSignatureTest {
                     "UserTypeFieldErrors' implements field 'nl.utwente.groove.test.algebra.user.UserSized.weight' by a method");
         checkErrors("UserInterfaceFieldErrors",
                     "UserInterfaceFieldErrors.scaled' is declared a field but has parameters",
-                    "UserInterfaceFieldErrors.guessed' is declared a field but is indeterminate",
+                    "UserInterfaceFieldErrors.guessed' is declared a field but is annotated with @UserOperation as well",
                     "UserInterfaceFieldErrors.computed' is declared a field but has a default implementation",
                     "UserInterfaceFieldErrors.fixed' is declared a field but is static",
                     "UserInterfaceFieldErrors.volume' is declared a field, which operation");
+        checkErrors("UserOpsFieldError",
+                    "UserOpsFieldError.fixed' is declared a field, which only an operation of a user interface can be");
     }
 
     /** Returns the loaded user operator of a given name. */

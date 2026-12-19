@@ -961,7 +961,7 @@ An option, not planned. Arend, 2026-12-14, in the discussion of fields under gh 
 **Where it comes from.** A field is written `v.x` only where that is certain without
 looking at what is loaded: `x` is a component of the one user type that has an `x`, or
 an operation of a user interface that is declared a field, which is a contract
-(`@UserOperation(field = true)`: every implementing user type stores the value). An
+(`@UserField`: every implementing user type stores the value). An
 operation of a user interface without the contract is written `v.x()`, also on a
 value that is known to be of a user type that stores it. With the overloading of
 section 8.2 (kind A) the same would hold for an `x` that unrelated user types share:

@@ -18,7 +18,7 @@ package nl.utwente.groove.test.algebra.user;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 
-import nl.utwente.groove.annotation.UserOperation;
+import nl.utwente.groove.annotation.UserField;
 import nl.utwente.groove.annotation.UserType;
 import nl.utwente.groove.util.AIGenerated;
 
@@ -37,23 +37,23 @@ import nl.utwente.groove.util.AIGenerated;
 @UserType
 @NonNullByDefault
 @AIGenerated("Claude Opus 5.5, 2026-12")
-public record UserTypeFieldErrors(@UserOperation(field = true) int load, int volume)
+public record UserTypeFieldErrors(@UserField int load, int volume)
     implements UserSized {
     /** A method of a user type cannot be declared a field. */
-    @UserOperation(field = true)
+    @UserField
     public int doubled() {
         return 2 * load();
     }
 
     /** A static method cannot be declared a field. */
-    @UserOperation(field = true)
+    @UserField
     static public int fixed() {
         return 0;
     }
 
     /** The accessor of a component cannot be declared a field. */
     @Override
-    @UserOperation(field = true)
+    @UserField
     public int volume() {
         return this.volume;
     }
