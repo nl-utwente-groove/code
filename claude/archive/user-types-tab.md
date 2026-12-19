@@ -1,12 +1,33 @@
 # User types and operations in the Simulator (gh #945)
 
+*Status (2026-12-19): done. All six slices are on master since 2026-12-19
+(be06b8b45, a fast-forward of branch `gh945-user-types-tab`, which is deleted), for
+release 8.1.0; gh #945 is closed. What landed: the catalogue `algebra.UserCatalog`;
+the tree `gui/tree/UserTypeTree` as a tab "User types" of the rule, host graph and
+type graph tabs and of the control display, and reduced to types and fields in the
+state display; the user operations out of the Ops tab, which is now also shown where
+nothing is edited (`gui/display/SyntaxList`); the line "Operations of ..." in the
+tool tip of a node and of a label tree entry with a user value, and the pop-up item
+"Show user type". The change log has the entries. Gates on the tree that was merged:
+the suite with the slow tests (1326 tests in 207 classes), the null check of the
+whole project (baseline), the GUI tests (31 in 11 classes); the yFiles backend tests
+ran on slice 5 (76 with the 6 known skips) and not on what came after it, which
+touched `gui/tree` only. Where the result differs from the proposal is said per
+section under "as built" and "changed after Arend's review"; the icons of the tree
+went through four designs, of which the last, a letter in a box, is his choice
+(section 4.2). Not done, and left on purpose: the text for the web manual, which is
+written in one batch for the release (a description of the tab, and the one sentence
+of `manual/data.md` that sends the reader to the syntax help panel for the user
+operations); the interaction of rule 9 of section 4.2 beyond tool tips, expansion
+and "Show user type"; and a choice between the three icon designs that
+`UserTypeTree.MemberIcon.STYLE` keeps, should he want to look at the square and the
+diamond again. The handoff state that went with this note is deleted; what it had
+beyond this note were the gates per slice and the record of the reviews, which the
+commit messages of the branch carry.*
+
 *Proposal of 2026-12-14, revised 2026-12-17 for Arend's decisions of that day (section 8)
-and for gh #951, which is on master since then (775914d92). Slices 1 to 5 are built:
-the catalogue, the tree and the tab in the graph tabs, the state and control display,
-the Ops list where nothing is edited, and the operations at the point of use (sections
-4.1 to 4.4, 4.6 and 4.7 say how); slice 6, the change log, is written. Section 9 lists what the
-revision chose on its own and what Arend said to it. The panel of the Ops tab is
-decided: the lower one (section 4.5).*
+and for gh #951. Section 9 lists what the revision chose on its own and what Arend
+said to it. The panel of the Ops tab is decided: the lower one (section 4.5).*
 
 ## 1. The request, and how it is read here
 
