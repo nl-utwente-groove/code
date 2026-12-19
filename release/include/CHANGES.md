@@ -156,6 +156,9 @@ Release 8.0.1, unreleased
   a rule node that has such a name is written `self.Name`
 - Syntax help: the Ops tab shows an operation with a receiving object in method
   form, and lists the fields of the loaded user types
+- Parallel edges between the same two nodes are drawn on the same sides every time
+  a graph is loaded; with the JGraph backend the sides used to vary, so that the
+  Imager could produce different images from the same graph (gh #947)
 
 Release 8.0.0, 24 November 2026
 -------------------------------

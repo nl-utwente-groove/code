@@ -23,6 +23,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -318,7 +319,9 @@ abstract public class JModel<G extends @NonNull Graph> extends DefaultGraphModel
         Object[] removedCells = replace
             ? getRoots().toArray()
             : null;
-        ConnectionSet connectionSet = new ConnectionSet();
+        // insertion-ordered, since the order in which edges are connected determines on
+        // which side parallel edges are drawn; the default is a plain set with identity hashes
+        ConnectionSet connectionSet = new ConnectionSet(new LinkedHashSet<>());
         for (Connection<G> c : connections) {
             connectionSet
                 .connect(JCell.of(c.edge()), vertexItem(c.source()).getPort(),
