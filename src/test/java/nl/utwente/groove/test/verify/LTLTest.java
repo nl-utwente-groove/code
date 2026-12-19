@@ -20,6 +20,7 @@ package nl.utwente.groove.test.verify;
 import static org.junit.Assert.assertEquals;
 
 import java.util.HashSet;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.junit.Test;
@@ -29,6 +30,11 @@ import nl.utwente.groove.cli.Generator;
 import nl.utwente.groove.explore.Exploration;
 import nl.utwente.groove.explore.ExploreType;
 import nl.utwente.groove.explore.LTLExploreType;
+import nl.utwente.groove.explore.verify.BoundedLTLStrategy;
+import nl.utwente.groove.explore.verify.BoundedPocketLTLStrategy;
+import nl.utwente.groove.explore.verify.CycleAcceptor;
+import nl.utwente.groove.explore.verify.LTLStrategy;
+import nl.utwente.groove.grammar.Grammar;
 import nl.utwente.groove.lts.ExploreResult;
 import nl.utwente.groove.lts.ExploreResult.Lasso;
 import nl.utwente.groove.lts.GTS;
@@ -36,9 +42,12 @@ import nl.utwente.groove.lts.GraphState;
 import nl.utwente.groove.lts.GraphTransition;
 import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.Exceptions;
+import nl.utwente.groove.util.Randomness;
 import nl.utwente.groove.util.parse.FormatException;
 import nl.utwente.groove.verify.Boundary;
 import nl.utwente.groove.verify.GraphNodeSizeBoundary;
+import nl.utwente.groove.verify.ProductState;
+import nl.utwente.groove.verify.ProductStateSet;
 
 /**
  * Tests the CTLStarFormula class.
@@ -47,6 +56,8 @@ import nl.utwente.groove.verify.GraphNodeSizeBoundary;
  */
 public class LTLTest {
     private LTLExploreType.Kind kind;
+    /** Flag indicating that formulas are tested under the checks of {@link #tracedType}. */
+    private boolean traced;
     /** Transition system used by this test. */
     private GTS gts;
 
@@ -181,6 +192,110 @@ public class LTLTest {
         assertEquals(new HashSet<>(this.gts.nodeSet()), new HashSet<>(result.getStates()));
     }
 
+    /** Tests the course of the search (gh #953), for the plain strategy. */
+    @Test
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public void testSearchNormal() {
+        prepare(LTLExploreType.Kind.PLAIN);
+        testSearch();
+    }
+
+    /** Tests the course of the search (gh #953), for the bounded strategy. */
+    @Test
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public void testSearchBounded() {
+        prepare(LTLExploreType.Kind.BOUNDED);
+        testSearch();
+    }
+
+    /** Tests the course of the search (gh #953), for the pocket strategy. */
+    @Test
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public void testSearchPocket() {
+        prepare(LTLExploreType.Kind.POCKET);
+        testSearch();
+    }
+
+    /** Repeats the formula tests under the checks of {@link #tracedType},
+     * for a range of random seeds, since the seed determines the order in
+     * which the search visits the successors of a state.
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private void testSearch() {
+        this.traced = true;
+        Long oldSeed = Randomness.peekMasterSeed();
+        try {
+            for (long seed = 1; seed <= SEED_COUNT; seed++) {
+                Randomness.setMasterSeed(seed);
+                testFinalState();
+                testMC();
+                prepare("circular-buffer");
+                testFormula("G(!get U put)", false);
+            }
+        } finally {
+            Randomness.restoreMasterSeed(oldSeed);
+        }
+    }
+
+    /** Number of random seeds for which {@link #testSearch} repeats the formula tests. */
+    static private final int SEED_COUNT = 10;
+
+    /** Returns an exploration type that checks a formula in the way of
+     * {@link LTLExploreType}, and that fails the test if the search
+     * closes a product state after it has found a counterexample or,
+     * for the plain strategy, explores a product state more than once.
+     * The bounded strategies explore a state anew in every iteration.
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private ExploreType tracedType(String formula, Boundary boundary) {
+        var kind = this.kind;
+        return new ExploreType(1) {
+            @Override
+            public String getIdentifier() {
+                return "traced:" + formula;
+            }
+
+            @Override
+            public Realisation realise(Grammar grammar) {
+                LTLStrategy strategy = switch (kind) {
+                case PLAIN -> new LTLStrategy() {
+                    @Override
+                    protected void pushState(ProductState state) {
+                        Assert
+                            .assertTrue("%s is explored twice".formatted(state),
+                                        this.pushed.add(state));
+                        super.pushState(state);
+                    }
+
+                    private final Set<ProductState> pushed = new HashSet<>();
+                };
+                case BOUNDED -> new BoundedLTLStrategy();
+                case POCKET -> new BoundedPocketLTLStrategy();
+                };
+                strategy.setProperty(formula);
+                if (strategy instanceof BoundedLTLStrategy bounded) {
+                    bounded.setBoundary(boundary);
+                }
+                var acceptor = new CycleAcceptor() {
+                    @Override
+                    public void closeUpdate(ProductStateSet gts, ProductState state) {
+                        Assert
+                            .assertTrue("%s is closed after a counterexample was found"
+                                .formatted(state), getResult().isEmpty());
+                        super.closeUpdate(gts, state);
+                    }
+                };
+                strategy.setAcceptor(acceptor);
+                return new Realisation(strategy, acceptor);
+            }
+
+            @Override
+            public ExploreType withResultCount(int count) {
+                return this;
+            }
+        };
+    }
+
     /** Test on a specially designed transition system. */
     private void testMC() {
         prepare("mc");
@@ -229,7 +344,9 @@ public class LTLTest {
         Boundary boundary = this.kind == LTLExploreType.Kind.PLAIN
             ? null
             : new GraphNodeSizeBoundary(0, 1);
-        ExploreType exploreType = new LTLExploreType(this.kind, formula, boundary);
+        ExploreType exploreType = this.traced
+            ? tracedType(formula, boundary)
+            : new LTLExploreType(this.kind, formula, boundary);
         try {
             Exploration exploration = exploreType.newExploration(this.gts, this.gts.startState());
             exploration.play();

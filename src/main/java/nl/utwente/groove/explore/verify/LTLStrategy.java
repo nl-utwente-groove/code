@@ -245,7 +245,8 @@ public class LTLStrategy extends Strategy {
      * Backtracks the state stack, and returns the
      * topmost unexplored outgoing transition.
      * @return the topmost incompletely explored transition on the
-     * state stack, or {@code null} if there is none.
+     * state stack, or {@code null} if there is none or if
+     * backtracking has completed a counterexample.
      */
     protected @Nullable ProductTransition backtrack() {
         ProductTransition result = null;
@@ -254,6 +255,11 @@ public class LTLStrategy extends Strategy {
         do {
             // the parent is on top of the searchStack
             parent = rollbackState();
+            if (hasCounterExample()) {
+                // closing the state completed a counterexample, which ends the
+                // search: closing further states could add a second one
+                return null;
+            }
             if (parent != null) {
                 result = getNextSuccessor(parent);
             }
@@ -339,6 +345,14 @@ public class LTLStrategy extends Strategy {
         result.setLasso(new ExploreResult.Lasso(prefix, cycle));
     }
 
+    /** Tests if the search has found a counterexample. */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    protected final boolean hasCounterExample() {
+        var result = this.result;
+        assert result != null : "Strategy not prepared";
+        return !result.isEmpty();
+    }
+
     /** Returns the first product transition between two given product states.
      * Such a transition is guaranteed to exist if the states are consecutive
      * on the search stack.
@@ -375,8 +389,9 @@ public class LTLStrategy extends Strategy {
     }
 
     /**
-     * Returns a random open successor of a state, if any. Returns null
-     * otherwise.
+     * Returns a random unexplored successor of a state, if any. Returns null
+     * otherwise. A successor is unexplored if it is neither closed nor
+     * on the search stack.
      */
     protected @Nullable ProductTransition getNextSuccessor(ProductState state) {
         RandomChooserInSequence<ProductTransition> chooser
@@ -387,7 +402,10 @@ public class LTLStrategy extends Strategy {
             // which then is a successor like any other
             var graphTrans = trans.graphTransition();
             if (graphTrans == null || !graphTrans.getAction().isProperty()) {
-                if (!trans.target().isClosed()) {
+                // a state on the search stack is not closed either,
+                // but is being explored already
+                var target = trans.target();
+                if (!target.isClosed() && target.colour() != getRecord().cyan()) {
                     chooser.show(trans);
                 }
             }
