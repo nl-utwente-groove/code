@@ -18,16 +18,12 @@ package nl.utwente.groove.gui.tree;
 
 import static nl.utwente.groove.util.HTMLConverter.HTML_TAG;
 
-import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Component;
-import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.event.MouseEvent;
-import java.awt.geom.Ellipse2D;
-import java.awt.geom.Rectangle2D;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -417,9 +413,9 @@ public class UserTypeTree extends JTree {
 
     /**
      * Returns the icon in front of the line of a field or operation of a given form.
-     * The shape says what it is: a square for a field, a circle for an operation,
+     * The shape says what it is: a square for a field, a diamond for an operation,
      * with a superscript C for a constructor and S for a static operation,
-     * as in the outline of a Java class in Eclipse.
+     * as the outline of a Java class in Eclipse marks them.
      */
     public static Icon getIcon(OpForm form) {
         return switch (form) {
@@ -491,26 +487,31 @@ public class UserTypeTree extends JTree {
         }
     }
 
-    /** Icon in front of the line of a field or operation, which says what it is. */
+    /** Icon in front of the line of a field or operation, which says what it is.
+     * The icon is painted pixel by pixel and without anti-aliasing: at this size
+     * a curve or a slanted line that is drawn is a row of grey pixels, none of them
+     * of the full colour, next to which the straight sides of a square look thin.
+     */
     private enum MemberIcon implements Icon {
         /** An open square. */
-        FIELD(null),
-        /** An open circle with a superscript C. */
-        CONSTRUCTOR("C"),
-        /** An open circle. */
-        METHOD(null),
-        /** An open circle with a superscript S. */
-        STATIC("S");
+        FIELD,
+        /** An open diamond with a superscript C. */
+        CONSTRUCTOR(".###", "#...", "#...", "#...", ".###"),
+        /** An open diamond. */
+        METHOD,
+        /** An open diamond with a superscript S. */
+        STATIC(".###", "#...", ".##.", "...#", "###.");
 
         /** Constructs an icon.
-         * @param mark the letter at the upper right of the shape; {@code null} if there is none
+         * @param mark the rows of the letter at the upper right of the shape,
+         * with a {@code #} for every pixel that is painted; none if there is no letter
          */
-        MemberIcon(@Nullable String mark) {
+        MemberIcon(String... mark) {
             this.mark = mark;
         }
 
-        /** The letter at the upper right of the shape, if any. */
-        private final @Nullable String mark;
+        /** The rows of pixels of the letter at the upper right of the shape, if any. */
+        private final String[] mark;
 
         @Override
         public void paintIcon(@Nullable Component c, @Nullable Graphics g, int x, int y) {
@@ -518,46 +519,52 @@ public class UserTypeTree extends JTree {
                 return;
             }
             var g2 = (Graphics2D) g.create();
-            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.translate(x, y);
             g2
-                .setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,
-                                  RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-            g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+                .setRenderingHint(RenderingHints.KEY_ANTIALIASING,
+                                  RenderingHints.VALUE_ANTIALIAS_OFF);
             boolean enabled = c == null || c.isEnabled();
             g2.setColor(enabled
                 ? COLOR
                 : DISABLED_COLOR);
-            // the shape is at the lower left of the icon, where it is for every icon,
-            // which leaves the upper right for the mark. The outline runs through the
-            // middle of the pixels (hence the half pixels), so that the straight sides
-            // of the square are one pixel of the full colour and not two of half of it
-            double left = x + 0.5;
-            double top = y + HEIGHT - SIZE - 2.5;
-            double size = SIZE - 1;
+            // the shapes have the same centre, at the lower left of the icon,
+            // which leaves the upper right for the letter
             if (this == FIELD) {
-                // one pixel smaller than the circle, which a square of that size
-                // would look larger than; on the same base line
-                g2.draw(new Rectangle2D.Double(left, top + 1, size - 1, size - 1));
+                int r = SQUARE_RADIUS;
+                int side = 2 * r + 1;
+                g2.fillRect(CENTRE_X - r, CENTRE_Y - r, side, 1);
+                g2.fillRect(CENTRE_X - r, CENTRE_Y + r, side, 1);
+                g2.fillRect(CENTRE_X - r, CENTRE_Y - r, 1, side);
+                g2.fillRect(CENTRE_X + r, CENTRE_Y - r, 1, side);
             } else {
-                // the curve has no pixel of the full colour but where it touches
-                // its bounds: a wider line makes it as dark as the square.
-                // The circle is as much smaller as keeps the line within the pixels
-                // of its bounds
-                g2.setStroke(CIRCLE_STROKE);
-                double inset = (CIRCLE_STROKE.getLineWidth() - 1) / 2;
-                g2
-                    .draw(new Ellipse2D.Double(left + inset, top + inset, size - 2 * inset,
-                        size - 2 * inset));
+                // two rings of pixels: one ring is a line of which the pixels touch
+                // at their corners only, which is lighter than the sides of the square
+                paintRing(g2, DIAMOND_RADIUS);
+                paintRing(g2, DIAMOND_RADIUS - 1);
             }
-            var mark = this.mark;
-            if (mark != null) {
-                g2.setFont(MARK_FONT);
-                g2.setColor(enabled
-                    ? MARK_COLOR
-                    : DISABLED_COLOR);
-                g2.drawString(mark, (float) (left + size + MARK_GAP), (float) (top + 1.5));
+            g2.setColor(enabled
+                ? MARK_COLOR
+                : DISABLED_COLOR);
+            for (int row = 0; row < this.mark.length; row++) {
+                var pixels = this.mark[row];
+                for (int col = 0; col < pixels.length(); col++) {
+                    if (pixels.charAt(col) == '#') {
+                        g2.fillRect(MARK_X + col, MARK_Y + row, 1, 1);
+                    }
+                }
             }
             g2.dispose();
+        }
+
+        /** Paints the pixels at a given distance from the centre of the shape,
+         * counted in steps to the side and up or down: the outline of a diamond.
+         */
+        private void paintRing(Graphics2D g, int distance) {
+            for (int dx = -distance; dx <= distance; dx++) {
+                int dy = distance - Math.abs(dx);
+                g.fillRect(CENTRE_X + dx, CENTRE_Y - dy, 1, 1);
+                g.fillRect(CENTRE_X + dx, CENTRE_Y + dy, 1, 1);
+            }
         }
 
         @Override
@@ -574,19 +581,26 @@ public class UserTypeTree extends JTree {
         private static final int WIDTH = 14;
         /** Height of the icon, which is that of the icon of a supertype in the label tree. */
         private static final int HEIGHT = 16;
-        /** Width and height of the shape. */
-        private static final int SIZE = 7;
-        /** Outline of the circle. */
-        private static final BasicStroke CIRCLE_STROKE = new BasicStroke(1.3f);
-        /** Font of the mark. */
-        private static final Font MARK_FONT = new Font(Font.SANS_SERIF, Font.PLAIN, 1).deriveFont(7.5f);
-        /** Distance between the bounds of the shape and the mark. */
-        private static final double MARK_GAP = 2;
+        /** Column of the centre of the shape. */
+        private static final int CENTRE_X = 4;
+        /** Row of the centre of the shape. */
+        private static final int CENTRE_Y = 9;
+        /** Number of pixels between the centre of the square and its sides, the side included. */
+        private static final int SQUARE_RADIUS = 3;
+        /** Number of pixels between the centre of the diamond and its corners, the corner
+         * included. One more than that of the square: a diamond is half as large as
+         * the square around it.
+         */
+        private static final int DIAMOND_RADIUS = 4;
+        /** Column of the left side of the letter. */
+        private static final int MARK_X = 9;
+        /** Row of the top of the letter. */
+        private static final int MARK_Y = 2;
         /** Colour of the shape. */
         private static final Color COLOR = Color.BLACK;
-        /** Colour of the mark, which is lighter than the shape that it says something about. */
+        /** Colour of the letter, which is lighter than the shape that it says something about. */
         private static final Color MARK_COLOR = Color.DARK_GRAY;
-        /** Colour of the shape and the mark in a tree that is disabled. */
+        /** Colour of the shape and the letter in a tree that is disabled. */
         private static final Color DISABLED_COLOR = Color.GRAY;
     }
 

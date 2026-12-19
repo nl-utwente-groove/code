@@ -108,6 +108,9 @@ All six slices of section 7 of the design note in release 8.1.0 (Arend, 2026-12-
   and the null check of `UserTypeTree`. **The GUI tests were not run again** for this
   change, which is in `paintIcon` only: Arend was at the machine and had not been
   asked a third time.
+- The icons as square and diamond in pixels (2026-12-19, side branch
+  `gh945-icon-design`): `UserTypeTreeTest` (8), the null check of `UserTypeTree`, and
+  the GUI tests (31 in 11 classes, no failures or skips).
 
 ## Arend's review of slices 3 and 4 (2026-12-18)
 
@@ -165,7 +168,15 @@ Decided by him on 2026-12-18, after slice 5:
 - After he had seen the icons: shapes blacker and sharper, the letter smaller, in
   dark grey and further from the circle. Built with slice 6; the design note has how
   (section 4.2). The letter came out plain, not bold, since a bold S of that size
-  cannot be read; he has not seen that version yet.
+  cannot be read.
+- On that version (2026-12-19): "the square looks thinner and slightly shifted to
+  the left than the circle", and a diamond in place of the circle may be sharper and
+  easier to tell from the square; he asked for another design to be proposed. Six
+  designs were shown in one picture, and the advised one is built on the side branch
+  `gh945-icon-design`: a square and a doubled diamond around one centre, painted in
+  pixels, with pixel letters (section 4.2 of the design note). **He has not chosen
+  yet.** The program that draws the picture is not in the repository; the designs
+  differ in a few lines of `UserTypeTree.MemberIcon.paintIcon`.
 
 The choices of slices 3 and 4 that he did not comment on stand: the split info
 panel of every rule and host view, the single-tab panes, the selection rule of the
@@ -175,25 +186,29 @@ view tab.
 
 ## Branches
 
-Everything is on `gh945-user-types-tab`. The side branch `gh945-icon-review`, which
-the main checkout held when slice 6 was built (Arend reviewed the icons there), is
-two commits behind it and can be deleted once the main checkout is off it. Nothing is
-pushed. The branch is merged into master as a whole.
+All six slices are on `gh945-user-types-tab` (tip bcd65543e), which the main checkout
+holds. The proposed icon design is one commit on top of it, on the side branch
+`gh945-icon-design`, for Arend to fast-forward to if he takes it. Nothing is pushed.
+The branch is merged into master as a whole. Master has `@UserField` since 2026-12-19
+(7a60eea24), so the merge has a small conflict in `UserSignature` and possibly in
+CHANGES, where the entry of gh #951 on the field declaration is a few lines above
+the entries of gh #945.
 
 ## Next
 
-- Arend's look at the reworked icons and at the entries of CHANGES, then the merge
-  into master.
+- Arend's choice of an icon design and his look at the entries of CHANGES, then the
+  merge into master.
 - After the merge: a status block on the design note, the note to `claude/archive/`,
   this file deleted, the index updated.
-- `@UserField`, below: built, waiting for his review and merge. Whichever of the two
-  branches lands second has a small conflict in `UserSignature` and possibly in
-  CHANGES, where the entry of gh #951 on the field declaration is a few lines above
-  the entries of gh #945.
+- The sample grammar for `@UserField`, below: master has the annotation, the sample
+  in `C:/Groove/samples` still has the flag (seen on 2026-12-19), so `GrammarsTest`
+  on master is expected to fail against it (not run) until the prepared version is
+  put in place.
 
-### `@UserField`, on branch `user-field-annotation` off master
+### `@UserField`, on master since 2026-12-19
 
-Built and committed on 2026-12-18 (7a60eea24, not pushed), with the reference gh #951:
+Built on branch `user-field-annotation` and committed on 2026-12-18 (7a60eea24); Arend
+fast-forwarded master to it and deleted the branch. With the reference gh #951:
 Arend decided that it gets no issue of its own. Gates: the suite with the slow tests
 (1299 tests, the one known skip) against a changed copy of the samples, and the null
 check of the whole project. **The sample itself is not changed yet**: it has to

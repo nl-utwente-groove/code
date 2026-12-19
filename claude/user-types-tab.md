@@ -282,6 +282,18 @@ Changed after Arend's review of slices 3 and 4 (2026-12-18):
   slightly wider line that stays within the pixels of its bounds), and the letter
   smaller, in dark grey and two pixels away from the circle. The letter is plain,
   not bold: at this size a bold S is a blot.
+  **Replaced once more (2026-12-19)**: next to the sharp square the circle still
+  looked the heavier of the two and the square thin and to the left of it, and he
+  suggested a diamond in place of the circle. Now nothing of the icon is drawn as a
+  line: every pixel is painted, without anti-aliasing. A square of 7 pixels with
+  sides of one pixel for a field; for an operation a diamond of 9 pixels around the
+  same centre, made of two rings of pixels (one ring is a line whose pixels touch at
+  the corners only, which is lighter than a side of the square; the diamond is the
+  larger of the two because it fills half the square around it); the C and the S as
+  letters of 4 by 5 pixels in dark grey. Six designs were put to him in one picture
+  (the thin diamond, letters from the font, both shapes two pixels thick, both
+  filled, a smaller pair), this one built as the one advised. On a screen that is
+  scaled the pixels are scaled with it, so the icon is blocky there, not blurred.
 - **No line is underlined** (his decision of 2026-12-18, on the advice given with
   the new icons): the S of the icon says that an operation is static, and the
   underline next to it made a holder class a block of underlined lines. This
