@@ -125,6 +125,62 @@ public class LTLTest {
         testFormula("F add_score", false);
     }
 
+    /** Tests the search over a final state (gh #953), for the plain strategy. */
+    @Test
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public void testFinalStateNormal() {
+        prepare(LTLExploreType.Kind.PLAIN);
+        testFinalState();
+    }
+
+    /** Tests the search over a final state (gh #953), for the bounded strategy. */
+    @Test
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public void testFinalStateBounded() {
+        prepare(LTLExploreType.Kind.BOUNDED);
+        testFinalState();
+    }
+
+    /** Tests the search over a final state (gh #953), for the pocket strategy. */
+    @Test
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public void testFinalStatePocket() {
+        prepare(LTLExploreType.Kind.POCKET);
+        testFinalState();
+    }
+
+    /** Tests the search over a final state (gh #953), on a transition system
+     * that consists of a single {@code r}-transition from the start state to a
+     * final state. The run of the system is completed by stuttering in the
+     * final state, where no proposition holds. The formulas are such that the
+     * property automaton has a move in the final state that it did not have
+     * in the start state, so that the search enters the final state at one
+     * location, visits it at another, and has to backtrack to the first.
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private void testFinalState() {
+        prepareAt("junit/control/recipes");
+        assertEquals(2, this.gts.nodeCount());
+        // the search ends in the final state without a counterexample
+        testFormula("G(r | X !r)", true);
+        testFormula("G(!r | X !r)", true);
+        testFormula("F G !r", true);
+        testFormula("r U !r", true);
+        // the stuttering in the final state is the counterexample
+        testFormula("F G r", false);
+        testFormula("X X r", false);
+        ExploreResult result = testFormula("G F r", false);
+        Lasso lasso = result.getLasso();
+        Assert.assertNotNull(lasso);
+        assertEquals(1, lasso.prefix().size());
+        GraphTransition step = lasso.prefix().get(0);
+        assertEquals(this.gts.startState(), step.source());
+        Assert.assertTrue(step.target().isFinal());
+        Assert.assertTrue(lasso.cycle().isEmpty());
+        assertEquals(new HashSet<>(lasso.prefix()), new HashSet<>(result.getTransitions()));
+        assertEquals(new HashSet<>(this.gts.nodeSet()), new HashSet<>(result.getStates()));
+    }
+
     /** Test on a specially designed transition system. */
     private void testMC() {
         prepare("mc");
@@ -149,8 +205,13 @@ public class LTLTest {
 
     /** Sets the GTS to a given grammar in the JUnit samples. */
     private void prepare(String grammarName) {
+        prepareAt("junit/samples/" + grammarName);
+    }
+
+    /** Sets the GTS to the grammar at a given path. */
+    private void prepareAt(String grammarPath) {
         try {
-            Generator generator = new Generator("-v", "0", "junit/samples/" + grammarName);
+            Generator generator = new Generator("-v", "0", grammarPath);
             ExploreResult result = generator.start();
             if (result != null) {
                 this.gts = result.getGTS();

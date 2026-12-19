@@ -382,7 +382,11 @@ public class LTLStrategy extends Strategy {
         RandomChooserInSequence<ProductTransition> chooser
             = new RandomChooserInSequence<>(getRandomGen());
         for (ProductTransition trans : state.outTransitions()) {
-            if (!trans.graphTransition().getAction().isProperty()) {
+            // an artificial self-loop of a final state is no property transition:
+            // it may lead to another location of the property automaton,
+            // which then is a successor like any other
+            var graphTrans = trans.graphTransition();
+            if (graphTrans == null || !graphTrans.getAction().isProperty()) {
                 if (!trans.target().isClosed()) {
                     chooser.show(trans);
                 }
@@ -451,7 +455,7 @@ public class LTLStrategy extends Strategy {
             // the product-gts contains all transitions and
             // we do not have to add new transitions.
             for (ProductTransition nextTransition : source.outTransitions()) {
-                if (nextTransition.graphTransition().equals(transition)
+                if (Objects.equals(nextTransition.graphTransition(), transition)
                     && nextTransition.target().getBuchiLocation().equals(targetLocation)) {
                     result = nextTransition;
                     break;
