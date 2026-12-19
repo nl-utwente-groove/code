@@ -16,36 +16,48 @@
  */
 package nl.utwente.groove.verify;
 
+import java.util.Objects;
+
+import org.eclipse.jdt.annotation.NonNullByDefault;
+import org.eclipse.jdt.annotation.Nullable;
+
 import nl.utwente.groove.grammar.Action;
 import nl.utwente.groove.lts.GraphTransition;
 
 /**
  * Models a transition in a product automaton consisting of a graph-transition
  * and a buchi-transition.
+ * The graph transition is {@code null} for the artificial self-loops by which
+ * the run of the system stutters in a final state.
  *
  * @author Harmen Kastenberg
  * @version $Revision$ $Date: 2008-02-22 13:02:44 $
  */
+@NonNullByDefault
 public class ProductTransition {
-    private final GraphTransition graphTransition;
+    private final @Nullable GraphTransition graphTransition;
     private final ProductState source;
     private final ProductState target;
 
     /**
      * Constructor.
      * @param source the source buchi graph-state
-     * @param transition the underlying graph-transition
+     * @param transition the underlying graph-transition; {@code null} for
+     * an artificial self-loop of a final graph state
      * @param target the target buchi graph-state
      */
-    public ProductTransition(ProductState source, GraphTransition transition, ProductState target) {
+    public ProductTransition(ProductState source, @Nullable GraphTransition transition,
+                             ProductState target) {
         this.source = source;
         this.graphTransition = transition;
         this.target = target;
         transitionCount++;
     }
 
-    /** returns the graphtransition of this producttransition */
-    public GraphTransition graphTransition() {
+    /** Returns the graph transition of this product transition,
+     * or {@code null} if this is an artificial self-loop of a final graph state.
+     */
+    public @Nullable GraphTransition graphTransition() {
         return this.graphTransition;
     }
 
@@ -59,9 +71,14 @@ public class ProductTransition {
         return this.target;
     }
 
-    /** returnsz the rule of this buchi transition */
-    public Action rule() {
-        return graphTransition().getAction();
+    /** Returns the action of the graph transition of this product transition,
+     * or {@code null} if this is an artificial self-loop of a final graph state.
+     */
+    public @Nullable Action rule() {
+        var graphTransition = graphTransition();
+        return graphTransition == null
+            ? null
+            : graphTransition.getAction();
     }
 
     // ----------------------- OBJECT OVERRIDES -----------------------
@@ -70,8 +87,9 @@ public class ProductTransition {
     public int hashCode() {
         int result = 0;
         result += source().hashCode() + target().hashCode();
-        if (graphTransition() != null) {
-            result += graphTransition().hashCode();
+        var graphTransition = graphTransition();
+        if (graphTransition != null) {
+            result += graphTransition.hashCode();
         }
         return result;
     }
@@ -81,7 +99,7 @@ public class ProductTransition {
      * <tt>{@link #equalsSource(ProductTransition)}</tt>.
      */
     @Override
-    public boolean equals(Object obj) {
+    public boolean equals(@Nullable Object obj) {
         if (this == obj) {
             return true;
         }
@@ -107,7 +125,7 @@ public class ProductTransition {
      * rule and anchor images.
      */
     protected boolean equalsTransition(ProductTransition other) {
-        return graphTransition().equals(other.graphTransition());
+        return Objects.equals(graphTransition(), other.graphTransition());
     }
 
     @Override

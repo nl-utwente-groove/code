@@ -20,6 +20,7 @@ package nl.utwente.groove.test.verify;
 import static org.junit.Assert.assertEquals;
 
 import java.util.HashSet;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.junit.Test;
@@ -29,6 +30,11 @@ import nl.utwente.groove.cli.Generator;
 import nl.utwente.groove.explore.Exploration;
 import nl.utwente.groove.explore.ExploreType;
 import nl.utwente.groove.explore.LTLExploreType;
+import nl.utwente.groove.explore.verify.BoundedLTLStrategy;
+import nl.utwente.groove.explore.verify.BoundedPocketLTLStrategy;
+import nl.utwente.groove.explore.verify.CycleAcceptor;
+import nl.utwente.groove.explore.verify.LTLStrategy;
+import nl.utwente.groove.grammar.Grammar;
 import nl.utwente.groove.lts.ExploreResult;
 import nl.utwente.groove.lts.ExploreResult.Lasso;
 import nl.utwente.groove.lts.GTS;
@@ -36,9 +42,12 @@ import nl.utwente.groove.lts.GraphState;
 import nl.utwente.groove.lts.GraphTransition;
 import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.Exceptions;
+import nl.utwente.groove.util.Randomness;
 import nl.utwente.groove.util.parse.FormatException;
 import nl.utwente.groove.verify.Boundary;
 import nl.utwente.groove.verify.GraphNodeSizeBoundary;
+import nl.utwente.groove.verify.ProductState;
+import nl.utwente.groove.verify.ProductStateSet;
 
 /**
  * Tests the CTLStarFormula class.
@@ -47,6 +56,8 @@ import nl.utwente.groove.verify.GraphNodeSizeBoundary;
  */
 public class LTLTest {
     private LTLExploreType.Kind kind;
+    /** Flag indicating that formulas are tested under the checks of {@link #tracedType}. */
+    private boolean traced;
     /** Transition system used by this test. */
     private GTS gts;
 
@@ -125,6 +136,166 @@ public class LTLTest {
         testFormula("F add_score", false);
     }
 
+    /** Tests the search over a final state (gh #953), for the plain strategy. */
+    @Test
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public void testFinalStateNormal() {
+        prepare(LTLExploreType.Kind.PLAIN);
+        testFinalState();
+    }
+
+    /** Tests the search over a final state (gh #953), for the bounded strategy. */
+    @Test
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public void testFinalStateBounded() {
+        prepare(LTLExploreType.Kind.BOUNDED);
+        testFinalState();
+    }
+
+    /** Tests the search over a final state (gh #953), for the pocket strategy. */
+    @Test
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public void testFinalStatePocket() {
+        prepare(LTLExploreType.Kind.POCKET);
+        testFinalState();
+    }
+
+    /** Tests the search over a final state (gh #953), on a transition system
+     * that consists of a single {@code r}-transition from the start state to a
+     * final state. The run of the system is completed by stuttering in the
+     * final state, where no proposition holds. The formulas are such that the
+     * property automaton has a move in the final state that it did not have
+     * in the start state, so that the search enters the final state at one
+     * location, visits it at another, and has to backtrack to the first.
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private void testFinalState() {
+        prepareAt("junit/control/recipes");
+        assertEquals(2, this.gts.nodeCount());
+        // the search ends in the final state without a counterexample
+        testFormula("G(r | X !r)", true);
+        testFormula("G(!r | X !r)", true);
+        testFormula("F G !r", true);
+        testFormula("r U !r", true);
+        // the stuttering in the final state is the counterexample
+        testFormula("F G r", false);
+        testFormula("X X r", false);
+        ExploreResult result = testFormula("G F r", false);
+        Lasso lasso = result.getLasso();
+        Assert.assertNotNull(lasso);
+        assertEquals(1, lasso.prefix().size());
+        GraphTransition step = lasso.prefix().get(0);
+        assertEquals(this.gts.startState(), step.source());
+        Assert.assertTrue(step.target().isFinal());
+        Assert.assertTrue(lasso.cycle().isEmpty());
+        assertEquals(new HashSet<>(lasso.prefix()), new HashSet<>(result.getTransitions()));
+        assertEquals(new HashSet<>(this.gts.nodeSet()), new HashSet<>(result.getStates()));
+    }
+
+    /** Tests the course of the search (gh #953), for the plain strategy. */
+    @Test
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public void testSearchNormal() {
+        prepare(LTLExploreType.Kind.PLAIN);
+        testSearch();
+    }
+
+    /** Tests the course of the search (gh #953), for the bounded strategy. */
+    @Test
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public void testSearchBounded() {
+        prepare(LTLExploreType.Kind.BOUNDED);
+        testSearch();
+    }
+
+    /** Tests the course of the search (gh #953), for the pocket strategy. */
+    @Test
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public void testSearchPocket() {
+        prepare(LTLExploreType.Kind.POCKET);
+        testSearch();
+    }
+
+    /** Repeats the formula tests under the checks of {@link #tracedType},
+     * for a range of random seeds, since the seed determines the order in
+     * which the search visits the successors of a state.
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private void testSearch() {
+        this.traced = true;
+        Long oldSeed = Randomness.peekMasterSeed();
+        try {
+            for (long seed = 1; seed <= SEED_COUNT; seed++) {
+                Randomness.setMasterSeed(seed);
+                testFinalState();
+                testMC();
+                prepare("circular-buffer");
+                testFormula("G(!get U put)", false);
+            }
+        } finally {
+            Randomness.restoreMasterSeed(oldSeed);
+        }
+    }
+
+    /** Number of random seeds for which {@link #testSearch} repeats the formula tests. */
+    static private final int SEED_COUNT = 10;
+
+    /** Returns an exploration type that checks a formula in the way of
+     * {@link LTLExploreType}, and that fails the test if the search
+     * closes a product state after it has found a counterexample or,
+     * for the plain strategy, explores a product state more than once.
+     * The bounded strategies explore a state anew in every iteration.
+     */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    private ExploreType tracedType(String formula, Boundary boundary) {
+        var kind = this.kind;
+        return new ExploreType(1) {
+            @Override
+            public String getIdentifier() {
+                return "traced:" + formula;
+            }
+
+            @Override
+            public Realisation realise(Grammar grammar) {
+                LTLStrategy strategy = switch (kind) {
+                case PLAIN -> new LTLStrategy() {
+                    @Override
+                    protected void pushState(ProductState state) {
+                        Assert
+                            .assertTrue("%s is explored twice".formatted(state),
+                                        this.pushed.add(state));
+                        super.pushState(state);
+                    }
+
+                    private final Set<ProductState> pushed = new HashSet<>();
+                };
+                case BOUNDED -> new BoundedLTLStrategy();
+                case POCKET -> new BoundedPocketLTLStrategy();
+                };
+                strategy.setProperty(formula);
+                if (strategy instanceof BoundedLTLStrategy bounded) {
+                    bounded.setBoundary(boundary);
+                }
+                var acceptor = new CycleAcceptor() {
+                    @Override
+                    public void closeUpdate(ProductStateSet gts, ProductState state) {
+                        Assert
+                            .assertTrue("%s is closed after a counterexample was found"
+                                .formatted(state), getResult().isEmpty());
+                        super.closeUpdate(gts, state);
+                    }
+                };
+                strategy.setAcceptor(acceptor);
+                return new Realisation(strategy, acceptor);
+            }
+
+            @Override
+            public ExploreType withResultCount(int count) {
+                return this;
+            }
+        };
+    }
+
     /** Test on a specially designed transition system. */
     private void testMC() {
         prepare("mc");
@@ -149,8 +320,13 @@ public class LTLTest {
 
     /** Sets the GTS to a given grammar in the JUnit samples. */
     private void prepare(String grammarName) {
+        prepareAt("junit/samples/" + grammarName);
+    }
+
+    /** Sets the GTS to the grammar at a given path. */
+    private void prepareAt(String grammarPath) {
         try {
-            Generator generator = new Generator("-v", "0", "junit/samples/" + grammarName);
+            Generator generator = new Generator("-v", "0", grammarPath);
             ExploreResult result = generator.start();
             if (result != null) {
                 this.gts = result.getGTS();
@@ -168,7 +344,9 @@ public class LTLTest {
         Boundary boundary = this.kind == LTLExploreType.Kind.PLAIN
             ? null
             : new GraphNodeSizeBoundary(0, 1);
-        ExploreType exploreType = new LTLExploreType(this.kind, formula, boundary);
+        ExploreType exploreType = this.traced
+            ? tracedType(formula, boundary)
+            : new LTLExploreType(this.kind, formula, boundary);
         try {
             Exploration exploration = exploreType.newExploration(this.gts, this.gts.startState());
             exploration.play();

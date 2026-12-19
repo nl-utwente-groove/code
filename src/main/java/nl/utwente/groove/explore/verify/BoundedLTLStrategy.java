@@ -79,7 +79,7 @@ public class BoundedLTLStrategy extends LTLStrategy {
     @Override
     protected @Nullable ProductState computeNextState() {
         ProductState result = super.computeNextState();
-        if (result == null && getStateSet().hasOpenStates()) {
+        if (result == null && !hasCounterExample() && getStateSet().hasOpenStates()) {
             // from the initial state again
             result = getStartState();
             // next iteration

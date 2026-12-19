@@ -65,7 +65,8 @@ public class RuleSetBoundary extends Boundary {
         // if the underlying transition is null, this transition
         // represents a final transition and does therefore
         // not cross any boundary
-        if (transition.graphTransition() != null && containsAction(transition.rule())) {
+        var action = transition.rule();
+        if (action != null && containsAction(action)) {
             // this is a forbidden rule
             // the current depth now determines whether we may
             // traverse this transition, or not
