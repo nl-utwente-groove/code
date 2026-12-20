@@ -63,6 +63,7 @@ import org.eclipse.jdt.annotation.Nullable;
 
 import nl.utwente.groove.cli.CmdLineException;
 import nl.utwente.groove.cli.ExistingFileHandler;
+import nl.utwente.groove.cli.GrammarHandler;
 import nl.utwente.groove.cli.GrooveCmdLineTool;
 import nl.utwente.groove.grammar.aspect.AspectGraph;
 import nl.utwente.groove.grammar.model.GrammarModel;
@@ -83,6 +84,7 @@ import nl.utwente.groove.io.external.Exportable;
 import nl.utwente.groove.io.external.Exporter;
 import nl.utwente.groove.io.external.Exporters;
 import nl.utwente.groove.io.external.PortException;
+import nl.utwente.groove.io.graph.GxlIO;
 import nl.utwente.groove.io.store.SystemStore;
 import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.Exceptions;
@@ -197,9 +199,13 @@ public class Imager extends GrooveCmdLineTool<Object> {
         if (!inFile.exists()) {
             throw new IOException("Input file " + inFile + " does not exist");
         }
-        File grammarFile = getGrammarFile(inFile);
+        File grammarFile = this.grammarDir;
         if (grammarFile == null) {
-            throw new IOException("Input file " + inFile + " is not part of a grammar");
+            grammarFile = getGrammarFile(inFile);
+        }
+        if (grammarFile == null) {
+            throw new IOException("Input file " + inFile + " is not part of a grammar; use option "
+                + GrammarHandler.CONTEXT_NAME + " to specify one");
         }
         if (inFile.isDirectory() && !outFile.isDirectory()) {
             throw new IOException(
@@ -207,7 +213,7 @@ public class Imager extends GrooveCmdLineTool<Object> {
         }
         try {
             GrammarModel grammar = SystemStore.newGrammar(grammarFile);
-            makeImage(grammar, inFile, outFile);
+            makeImage(grammar, inFile, outFile, false);
         } catch (IllegalArgumentException e) {
             throw new IOException(e.getMessage());
         }
@@ -220,8 +226,11 @@ public class Imager extends GrooveCmdLineTool<Object> {
      * @param inFile the input file to be converted
      * @param outFile the intended output file. If {@code inFile} is a directory,
      * then {@code outFile} is guaranteed to be a directory as well.
+     * @param nested if {@code true}, the input file was found in a directory that is being
+     * converted, and is skipped if it turns out not to contain a graph that can be imaged
      */
-    private void makeImage(GrammarModel grammar, File inFile, File outFile) throws IOException {
+    private void makeImage(GrammarModel grammar, File inFile, File outFile,
+                           boolean nested) throws IOException {
         // if the given input-file is a directory, call this method recursively
         // for each file it contains but ensure:
         // --> output-file exists or can be created
@@ -235,11 +244,10 @@ public class Imager extends GrooveCmdLineTool<Object> {
                     // see if we want to process this file
                     boolean process = element.isDirectory();
                     if (!process) {
-                        var resource = parse(element);
-                        process = resource != null && resource.kind().isGraphBased();
+                        process = isGraphFile(element);
                     }
                     if (process) {
-                        makeImage(grammar, element, new File(outFile, element.getName()));
+                        makeImage(grammar, element, new File(outFile, element.getName()), true);
                     }
                 }
             } else {
@@ -251,8 +259,12 @@ public class Imager extends GrooveCmdLineTool<Object> {
         // --> output-file exists and will be overwritten or the directory in
         // which it will be placed exists or can be created
         else {
-            var resource = parse(inFile);
-            if (resource == null) {
+            GraphBasedModel<?> resourceModel = getResourceModel(grammar, inFile);
+            if (resourceModel == null) {
+                if (nested) {
+                    emit(MEDIUM, "Skipping %s: not a host, rule or type graph%n", inFile);
+                    return;
+                }
                 throw new IOException("Input file " + inFile + " is not a graph resource");
             }
             // Determine output file folder and filename
@@ -278,8 +290,6 @@ public class Imager extends GrooveCmdLineTool<Object> {
             final File exportFile = new File(outParent, fileType.addExtension(outFileName));
 
             emit(MEDIUM, "Imaging %s as %s%n", inFile, exportFile);
-            GraphBasedModel<?> resourceModel
-                = (GraphBasedModel<?>) grammar.getResource(resource.kind(), resource.name());
             final Exportable exportable = toExportable(resourceModel, exporter.getExportKind());
             // make sure the export happens on the event thread
             Runnable export = () -> {
@@ -313,6 +323,45 @@ public class Imager extends GrooveCmdLineTool<Object> {
                 }
             }
         }
+    }
+
+    /** Indicates if a given file should be imaged when it is found in a directory. */
+    private boolean isGraphFile(File file) {
+        // a file that is imaged in the context of a specified grammar
+        // does not have to be a resource of that grammar
+        return this.grammarDir == null
+            ? parse(file) != null
+            : FileType.GRAPHS.hasExtension(file);
+    }
+
+    /**
+     * Returns the model of the graph in a given file: the resource of the grammar, or, if the
+     * grammar was specified separately (gh #968), a new model for the graph loaded from the file.
+     * @return the resource model, or {@code null} if the file does not contain a graph
+     * that can be part of a grammar
+     */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    private @Nullable GraphBasedModel<?> getResourceModel(GrammarModel grammar,
+                                                          File file) throws IOException {
+        if (this.grammarDir == null) {
+            var resource = parse(file);
+            return resource == null
+                ? null
+                : (GraphBasedModel<?>) grammar.getResource(resource.kind(), resource.name());
+        }
+        if (!FileType.GRAPHS.hasExtension(file)) {
+            return null;
+        }
+        var graph = GxlIO.instance().loadGraph(file);
+        // as in a grammar, the extension determines the role of the graph, if it is specific
+        for (ResourceKind kind : ResourceKind.values()) {
+            if (kind.isGraphBased() && kind.getFileType().hasExtension(file)) {
+                graph.setRole(kind.getGraphRole());
+            }
+        }
+        return graph.getRole().inGrammar()
+            ? grammar.createGraphModel(graph.toAspectGraph())
+            : null;
     }
 
     /** Converts a resource model to an exportable object of the right kind. */
@@ -421,6 +470,12 @@ public class Imager extends GrooveCmdLineTool<Object> {
             + "In the absence of the '-f' option, the "
             + "extension of <output> is taken to specify the output format")
     private File outFile;
+
+    /** Location of the grammar in the context of which the input is imaged, if specified. */
+    @Option(names = {GrammarHandler.CONTEXT_NAME, GrammarHandler.CONTEXT_LONG_NAME},
+        paramLabel = GrammarHandler.META_VAR, description = GrammarHandler.CONTEXT_USAGE,
+        converter = GrammarHandler.class)
+    private @Nullable File grammarDir;
 
     /** Name of the image format to which the imager converts. */
     @Option(names = "-f", paramLabel = "ext", description = FormatHandler.USAGE,

@@ -146,6 +146,79 @@ public class ImagerTest {
         Assert.assertFalse(editorImage, editorImage.contains(USER_DISPLAY));
     }
 
+    /** A graph outside a grammar is imaged in the context of the grammar given by the
+     * grammar option (gh #968), with the same result as when it is part of that grammar.
+     */
+    @Test
+    public void testGrammarOption() throws Exception {
+        for (String grammar : List.of(USER_DISPLAY_DIR, TYPED_DIR)) {
+            Path graph = Path.of(grammar, START_GRAPH);
+            Path dir = Files.createTempDirectory("imager");
+            String expected = imageTikz(graph);
+            for (String name : List.of("start.gst", "start.gxl")) {
+                Path loose = Files.copy(graph, dir.resolve(name));
+                Assert.assertEquals(expected, imageTikz(loose, "-g", grammar));
+                Assert.assertEquals(expected, imageTikz(loose, "--grammar", grammar));
+                // the default extension of the grammar can be omitted
+                Assert
+                    .assertEquals(expected,
+                                  imageTikz(loose, "-g", FileType.GRAMMAR.stripExtension(grammar)));
+                try {
+                    imageTikz(loose);
+                    Assert.fail("Graph outside a grammar should be refused without the option");
+                } catch (IOException exc) {
+                    String message = exc.getMessage();
+                    Assert.assertNotNull(message);
+                    Assert.assertTrue(message, message.contains("-g"));
+                }
+                Files.delete(loose);
+            }
+            Files.delete(dir);
+        }
+    }
+
+    /** The grammar option takes precedence over the grammar that contains the graph. */
+    @Test
+    public void testGrammarOptionOverrides() throws Exception {
+        Path graph = Path.of(USER_DISPLAY_DIR, START_GRAPH);
+        // the user types of the graph are not known in the other grammar
+        String image = imageTikz(graph, "-g", TEST_DIR);
+        Assert.assertFalse(image, image.contains(USER_DISPLAY));
+    }
+
+    /** With the grammar option, the graphs in an arbitrary directory are imaged,
+     * and other files are passed over, also a transition system in a {@code .gxl} file.
+     */
+    @Test
+    public void testGrammarOptionDirectory() throws Exception {
+        Path dir = Files.createTempDirectory("imager");
+        Path start = Path.of(TYPED_DIR, START_GRAPH);
+        Files.copy(start, dir.resolve("s0.gst"));
+        Files.copy(start, dir.resolve("s1.gxl"));
+        Files.writeString(dir.resolve("notes.txt"), "no graph");
+        Path lts = dir.resolve("lts.gxl");
+        Files.writeString(lts, Files.readString(start).replace("role=\"graph\"", "role=\"lts\""));
+        Assert.assertTrue(Files.readString(lts).contains("role=\"lts\""));
+        Imager
+            .execute(new String[] {"-f", "tikz", "-v", "0", "-g", TYPED_DIR, dir.toString(),
+                OUTPUT_DIR});
+        String[] images = new File(OUTPUT_DIR).list();
+        assert images != null; // OUTPUT_DIR was created in the setup
+        Assert.assertEquals(Set.of("s0.gst.tikz", "s1.gxl.tikz"), Set.of(images));
+        try {
+            imageTikz(lts, "-g", TYPED_DIR);
+            Assert.fail("A transition system by itself should be refused");
+        } catch (IOException exc) {
+            String message = exc.getMessage();
+            Assert.assertNotNull(message);
+            Assert.assertTrue(message, message.contains("not a graph resource"));
+        }
+        for (String name : List.of("s0.gst", "s1.gxl", "notes.txt", "lts.gxl")) {
+            Files.delete(dir.resolve(name));
+        }
+        Files.delete(dir);
+    }
+
     @Test
     public void testUnknownLayout() {
         try {
@@ -189,6 +262,8 @@ public class ImagerTest {
     private final static String START_GRAPH = "start.gst";
     /** Grammar whose start graph has a user value with a display string. */
     private final static String USER_DISPLAY_DIR = "junit/samples/user-display.gps";
+    /** Grammar with a type graph. */
+    private final static String TYPED_DIR = "junit/samples/inheritance.gps";
     /** Start of the display string of the user value in that start graph. */
     private final static String USER_DISPLAY = "walk ";
     /** Start of the constructor term of the user value in that start graph. */

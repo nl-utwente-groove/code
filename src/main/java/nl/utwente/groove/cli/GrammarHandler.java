@@ -33,4 +33,17 @@ public class GrammarHandler extends DirectoryHandler {
     /** Usage message of the grammar argument. */
     public static final String USAGE =
         "Grammar location (default extension .gps)";
+
+    /** Name of the option for the grammar in the context of which a graph is shown or rendered. */
+    public static final String CONTEXT_NAME = "-g";
+    /** Long name of the option for the grammar in the context of which a graph is shown or
+     * rendered. */
+    public static final String CONTEXT_LONG_NAME = "--grammar";
+    /** Usage message of the option for the grammar in the context of which a graph is shown or
+     * rendered. */
+    public static final String CONTEXT_USAGE
+        = "Grammar (default extension .gps) in the context of which the input is interpreted, "
+            + "regardless of where the input is stored. "
+            + "By default, this is the grammar that contains the input, if any. "
+            + "Can also be given as " + CONTEXT_LONG_NAME;
 }
