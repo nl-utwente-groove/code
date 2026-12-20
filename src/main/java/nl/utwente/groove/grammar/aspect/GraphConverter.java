@@ -111,7 +111,7 @@ public class GraphConverter {
                 text.append(new MultiplicityContent(edge.getInMult()).toParsableString(MULT_IN));
             }
             if (edge.getOutMult() != null) {
-                text.append(new MultiplicityContent(edge.getInMult()).toParsableString(MULT_OUT));
+                text.append(new MultiplicityContent(edge.getOutMult()).toParsableString(MULT_OUT));
             }
             text.append(edge.label().toParsableString());
             var sourceImage = result.getNode(edge.source());
