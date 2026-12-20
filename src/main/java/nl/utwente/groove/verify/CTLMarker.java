@@ -315,11 +315,11 @@ public class CTLMarker {
         return result;
     }
 
-    /** Returns the implication of two bit sets */
+    /** Returns the equivalence of two bit sets */
     private BitSet computeEquiv(BitSet arg1, BitSet arg2) {
         BitSet result = createVector();
         for (int i = 0; i < this.nodeCount; i++) {
-            result.set(i, arg1.get(i) == arg1.get(i));
+            result.set(i, arg1.get(i) == arg2.get(i));
         }
         return result;
     }

@@ -95,6 +95,23 @@ public class CTLTest {
         testFormula("A(p R q)", 1);
     }
 
+    /** Tests the equivalence operator (gh #972), which formerly compared its
+     * first operand with itself and so held in every state. The expected counts
+     * follow from the propositions listed at {@link #testMCWeakUntilRelease()}. */
+    @Test
+    public void testMCEquivalence() {
+        setGTS("mc", "start");
+        // holds in s2 only, where both operands hold
+        testFormula("p <-> q", 1);
+        testFormula("(p -> q) & (q -> p)", 1);
+        testFormula("!(p <-> q)", 2);
+        // holds in s1, where both operands hold, and in s0, where neither does
+        testFormula("q <-> r", 2);
+        // the operands are complementary
+        testFormula("p <-> r", 0);
+        testFormula("p <-> !r", 3);
+    }
+
     /** Test the treatment of parameters in propositions. */
     @Test
     public void testParameters() {
