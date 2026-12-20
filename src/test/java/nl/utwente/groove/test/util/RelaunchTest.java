@@ -77,7 +77,7 @@ public class RelaunchTest {
     @Test
     public void testUnrecognised() {
         // a main class on a class path, as from an IDE
-        Properties props = jarLaunch("Linux", "a.jar" + File.pathSeparator + "b.jar");
+        Properties props = jarLaunch("Linux", "a.jar" + pathSeparator("Linux") + "b.jar");
         props.setProperty("sun.java.command", "nl.utwente.groove.Simulator");
         assertNull(Relaunch.command(props, List.of()));
         // a single jar, but with a main class rather than -jar
@@ -98,9 +98,20 @@ public class RelaunchTest {
         result.setProperty("os.name", osName);
         result.setProperty("java.home", "C:\\jdk");
         result.setProperty("java.class.path", jar);
-        result.setProperty("path.separator", File.pathSeparator);
+        result.setProperty("path.separator", pathSeparator(osName));
         result.setProperty("sun.java.command", jar);
         return result;
+    }
+
+    /**
+     * The path separator of a given operating system, rather than that of
+     * the machine that runs the test: a Windows path contains the separator
+     * of Unix.
+     */
+    private String pathSeparator(String osName) {
+        return osName.startsWith("Windows")
+            ? ";"
+            : ":";
     }
 
     private String bin(String javaHome) {
