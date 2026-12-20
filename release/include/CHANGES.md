@@ -191,6 +191,10 @@ Release 8.0.1, unreleased
   its node types again, which were missing since 7.6.0; so do graphs that are
   exported to `.gxl`, of which the aspects of the nodes were missing as well. The
   content is now the same as that of a state saved as `.gst`
+- The preview of a combined type graph no longer fails on an edge with an outgoing
+  multiplicity (`out=`), and shows the right one if the edge also has an incoming
+  multiplicity (`in=`). It shows attributes of sort `user` and `userseq` as they are
+  declared, with their user type
 
 Release 8.0.0, 24 November 2026
 -------------------------------

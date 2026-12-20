@@ -30,6 +30,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import nl.utwente.groove.algebra.Sort;
 import nl.utwente.groove.grammar.aspect.AspectContent.MultiplicityContent;
 import nl.utwente.groove.grammar.host.HostEdge;
 import nl.utwente.groove.grammar.host.HostGraph;
@@ -44,6 +45,7 @@ import nl.utwente.groove.graph.AGraphMap;
 import nl.utwente.groove.graph.EdgeRole;
 import nl.utwente.groove.graph.Graph;
 import nl.utwente.groove.graph.GraphInfo;
+import nl.utwente.groove.util.AIGenerated;
 
 /** Converter class to aspect graphs. */
 public class GraphConverter {
@@ -71,6 +73,10 @@ public class GraphConverter {
         AspectGraph target = new AspectGraph(type.getName(), TYPE, type.isSimple());
         TypeToAspectMap result = new TypeToAspectMap(target);
         for (TypeNode node : type.nodeSet()) {
+            if (isUserSort(node)) {
+                // there is no node for this in a type graph, see addUserAttribute
+                continue;
+            }
             AspectNode nodeImage = target.addNode(node.getNumber());
             result.putNode(node, nodeImage);
             if (node.isSort()) {
@@ -88,6 +94,10 @@ public class GraphConverter {
         Map<TypeNode,Set<TypeNode>> superMap = type.getDirectSupertypeMap();
         // add subtype relations
         for (TypeNode node : type.nodeSet()) {
+            if (node.isSort()) {
+                // data types have no supertypes
+                continue;
+            }
             AspectNode nodeImage = result.getNode(node);
             assert nodeImage != null;
             var nodeSupers = superMap.get(node);
@@ -100,6 +110,14 @@ public class GraphConverter {
         }
         // add type edges
         for (TypeEdge edge : type.edgeSet()) {
+            if (isUserSort(edge.target())) {
+                // an implicit type graph has every label as an attribute of every sort,
+                // without any of them being declared
+                if (!type.isImplicit()) {
+                    result.putEdge(edge, addUserAttribute(result, edge));
+                }
+                continue;
+            }
             StringBuilder text = new StringBuilder();
             if (edge.isAbstract()) {
                 text.append(ABSTRACT.getPrefix());
@@ -124,6 +142,39 @@ public class GraphConverter {
         GraphInfo.transferAll(type, target, result);
         target.setFixed();
         return result;
+    }
+
+    /** Indicates if a given type node stands for the sort of user values or of
+     * sequences of user values. */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    static private boolean isUserSort(TypeNode node) {
+        if (!node.isSort()) {
+            return false;
+        }
+        var sort = node.label().getSort();
+        return sort == Sort.USER || sort == Sort.USERSEQ;
+    }
+
+    /**
+     * Adds the image of an attribute of sort {@code user} or {@code userseq} to the
+     * aspect graph of a given map. Other than for the other sorts, a type graph has no
+     * nodes of these sorts: the attribute is declared on its owner, which is also the
+     * only place for the declared user type (see {@link TypeEdge#getUserType()}).
+     */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    static private AspectEdge addUserAttribute(TypeToAspectMap map, TypeEdge edge) {
+        var owner = map.getNode(edge.source());
+        assert owner != null; // the source of an attribute is not a data type
+        var text = new StringBuilder();
+        text.append(AspectKind.toAspectKind(edge.target().label().getSort()).getName());
+        var userType = edge.getUserType();
+        if (userType != null) {
+            text.append(AspectParser.ASSIGN);
+            text.append(userType);
+        }
+        text.append(AspectParser.SEPARATOR);
+        text.append(edge.label().text());
+        return map.getAspectGraph().addEdge(owner, text.toString(), owner);
     }
 
     /**

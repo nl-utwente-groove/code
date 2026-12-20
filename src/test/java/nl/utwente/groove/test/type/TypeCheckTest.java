@@ -23,11 +23,15 @@ import java.util.Map;
 import org.junit.Assert;
 import org.junit.Test;
 
+import nl.utwente.groove.grammar.aspect.GraphConverter;
 import nl.utwente.groove.grammar.host.HostGraph;
 import nl.utwente.groove.grammar.model.GrammarModel;
 import nl.utwente.groove.grammar.model.HostModel;
 import nl.utwente.groove.grammar.model.NamedResourceModel;
 import nl.utwente.groove.grammar.model.ResourceKind;
+import nl.utwente.groove.grammar.type.Multiplicity;
+import nl.utwente.groove.grammar.type.TypeGraph;
+import nl.utwente.groove.grammar.type.TypeLabel;
 import nl.utwente.groove.io.Groove;
 import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.QualName;
@@ -62,6 +66,38 @@ public class TypeCheckTest {
     @Test
     public void testMult() {
         test("mult");
+    }
+
+    /** Tests that the conversion of a type graph to an aspect graph, which is what
+     * the type graph preview shows, keeps the incoming and outgoing multiplicity of
+     * an edge apart, also if only one of them is there. */
+    @Test
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    public void testMultConversion() {
+        testMultConversion(null, new Multiplicity(1, 1));
+        testMultConversion(new Multiplicity(0, 1), null);
+        testMultConversion(new Multiplicity(0, 1), new Multiplicity(2, true));
+    }
+
+    /** Tests the conversion of a type edge with given (possibly {@code null})
+     * incoming and outgoing multiplicities. */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    private void testMultConversion(Multiplicity inMult, Multiplicity outMult) {
+        var type = new TypeGraph(QualName.name("type"));
+        var source = type.addNode(TypeLabel.createLabel("type:A"));
+        var target = type.addNode(TypeLabel.createLabel("type:B"));
+        var edge = type.addEdge(source, TypeLabel.createBinaryLabel("a"), target);
+        edge.setInMult(inMult);
+        edge.setOutMult(outMult);
+        type.setFixed();
+        var map = GraphConverter.toAspectMap(type);
+        Assert
+            .assertTrue(map.getAspectGraph().getErrors().toString(),
+                        map.getAspectGraph().getErrors().isEmpty());
+        var image = map.getEdge(edge);
+        Assert.assertNotNull(image);
+        Assert.assertEquals(inMult, image.getInMult());
+        Assert.assertEquals(outMult, image.getOutMult());
     }
 
     /** Tests node identity constraints. */

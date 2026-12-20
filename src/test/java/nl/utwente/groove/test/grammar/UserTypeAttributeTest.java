@@ -37,6 +37,7 @@ import org.junit.jupiter.api.Test;
 import nl.utwente.groove.algebra.AlgebraFamily;
 import nl.utwente.groove.algebra.Constant;
 import nl.utwente.groove.grammar.aspect.AspectGraph;
+import nl.utwente.groove.grammar.aspect.GraphConverter;
 import nl.utwente.groove.grammar.model.GrammarModel;
 import nl.utwente.groove.grammar.model.HostModel;
 import nl.utwente.groove.grammar.type.TypeEdge;
@@ -67,6 +68,29 @@ public class UserTypeAttributeTest {
     @AfterEach
     public void tearDown() {
         UserTypeFixture.unloadUserClasses();
+    }
+
+    /** The conversion of a type graph back to an aspect graph, which is what the type
+     * graph preview shows, declares the attributes as they were declared in the first place.
+     */
+    @Test
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    public void testConversion() throws IOException {
+        var typeGraph = UserTypeFixture
+            .newGrammar(typeGraph("type", "user:u", "user=UserTypeStack:s", "userseq:l",
+                                  "userseq=UserTypeStack:m"))
+            .getTypeGraph();
+        var aspectGraph = GraphConverter.toAspect(typeGraph);
+        assertEquals(List.of(), messages(aspectGraph.getErrors()));
+        var labels = aspectGraph
+            .edgeSet()
+            .stream()
+            .map(e -> e.label().toString())
+            .filter(l -> l.startsWith("user"))
+            .sorted()
+            .toList();
+        assertEquals(List.of("user:u", "user=UserTypeStack:s", "userseq:l",
+                             "userseq=UserTypeStack:m"), labels);
     }
 
     /** The declared types end up on the attributes of the type graph and in the
