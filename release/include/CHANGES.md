@@ -182,6 +182,10 @@ Release 8.0.1, unreleased
 - Parallel edges between the same two nodes are drawn on the same sides every time
   a graph is loaded; with the JGraph backend the sides used to vary, so that the
   Imager could produce different images from the same graph (gh #947)
+- Resolved gh #967: a state that the Generator or the Simulator saves as `.gxl` has
+  its node types again, which were missing since 7.6.0; so do graphs that are
+  exported to `.gxl`, of which the aspects of the nodes were missing as well. The
+  content is now the same as that of a state saved as `.gst`
 
 Release 8.0.0, 24 November 2026
 -------------------------------

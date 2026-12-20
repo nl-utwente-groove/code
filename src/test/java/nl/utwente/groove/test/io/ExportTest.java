@@ -36,8 +36,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import nl.utwente.groove.explore.Exploration;
+import nl.utwente.groove.explore.util.StateReporter;
 import nl.utwente.groove.grammar.model.GrammarModel;
 import nl.utwente.groove.grammar.model.ResourceKind;
+import nl.utwente.groove.grammar.model.RuleModel;
 import nl.utwente.groove.graph.Edge;
 import nl.utwente.groove.graph.Graph;
 import nl.utwente.groove.graph.GraphRole;
@@ -73,6 +75,8 @@ public class ExportTest {
     static private final String GRAMMAR = "junit/samples/control.gps";
     /** Location of a fixture grammar whose rules have parameters and special transition labels. */
     static private final String LABEL_GRAMMAR = "junit/samples/attributes-label.gps";
+    /** Location of a fixture grammar with a type graph. */
+    static private final String TYPED_GRAMMAR = "junit/samples/inheritance.gps";
 
     /** The headless registry resolves the expected exporter per file type,
      * taking the exportable's content into account. */
@@ -178,6 +182,45 @@ public class ExportTest {
         var clone = GxlIO.instance().loadGraph(file);
         assertEquals(graph.nodeCount(), clone.nodeCount());
         assertEquals(labelBag(graph), labelBag(clone));
+    }
+
+    /** A state saved as {@code .gxl} has the same content as one saved as {@code .gst},
+     * including the node types and the attribute values of the state (gh #967). */
+    @Test
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    public void testGxlState(@TempDir Path tmp) throws IOException, FormatException {
+        testGxlState(TYPED_GRAMMAR, "type:", tmp);
+        testGxlState(LABEL_GRAMMAR, "let:", tmp);
+    }
+
+    /** Saves the start state of a grammar in both formats, and checks that the results have
+     * the same labels, among which there is one with a given prefix. */
+    private void testGxlState(String grammar, String prefix, Path tmp) throws IOException,
+                                                                       FormatException {
+        var state = new GTS(SystemStore.newGrammar(new File(grammar)).toGrammar()).startState();
+        var gst = StateReporter.exportState(state, tmp.resolve("s#.gst").toString());
+        var gxl = StateReporter.exportState(state, tmp.resolve("s#.gxl").toString());
+        var labels = labelBag(GxlIO.instance().loadGraph(gxl));
+        assertEquals(labelBag(GxlIO.instance().loadGraph(gst)), labels);
+        assertTrue(labels.stream().anyMatch(l -> l.startsWith(prefix)), labels.toString());
+        assertFalse(GxlIO.instance().loadGraph(gxl).toAspectGraph().hasErrors());
+    }
+
+    /** A rule graph exported to {@code .gxl} keeps the aspects of its nodes. */
+    @Test
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    public void testGxlRule(@TempDir Path tmp) throws PortException, IOException {
+        var grammar = SystemStore.newGrammar(new File(LABEL_GRAMMAR));
+        for (var rule : grammar.getResourceSet(ResourceKind.RULE)) {
+            var source = ((RuleModel) rule).getSource();
+            var exportable = Exportable.graph(source);
+            var exporter = Exporters.getExporter(FileType.GXL, exportable);
+            assertNotNull(exporter);
+            File file = tmp.resolve(source.getName() + ".gxl").toFile();
+            exporter.doExport(exportable, file, FileType.GXL);
+            assertEquals(labelBag(source.toPlainGraph()),
+                         labelBag(GxlIO.instance().loadGraph(file)));
+        }
     }
 
     /** An explored GTS exported to a control program yields a program that,
