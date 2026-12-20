@@ -191,6 +191,18 @@ Release 8.0.1, unreleased
   its node types again, which were missing since 7.6.0; so do graphs that are
   exported to `.gxl`, of which the aspects of the nodes were missing as well. The
   content is now the same as that of a state saved as `.gst`
+- Resolved gh #821: the propositions of an LTL formula are checked against the
+  grammar before the exploration starts, as those of a CTL formula already were. An
+  unknown action or state property is an error, and no longer a proposition that
+  holds nowhere. The check is also stricter, for both logics: an argument of a call
+  has to be of the type of the parameter (`9` is not a `real`), and a quoted literal
+  has to fit the transition label of some action
+- LTL formulas can use state properties, such as `$start`, `$final` and the named
+  outcome of an earlier CTL check, which used to hold nowhere; `$result` is an error
+  in LTL, as there is no result yet when the formula is checked (gh #821)
+- The label of an action without parameters, as in `'put'`, is recognised as a quoted
+  literal in a CTL or LTL formula; only `'put()'` was, unless the state space was
+  loaded from a file (gh #821)
 
 Release 8.0.0, 24 November 2026
 -------------------------------

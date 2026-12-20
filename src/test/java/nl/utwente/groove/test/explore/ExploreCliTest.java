@@ -176,5 +176,8 @@ public class ExploreCliTest {
         assertThrows(FormatException.class, () -> Generator.execute("-s", "bogus", GRAMMAR));
         assertThrows(FormatException.class, () -> Generator.execute("-a", "cycle", GRAMMAR));
         assertThrows(FormatException.class, () -> Generator.execute("-s", "crule", GRAMMAR));
+        // the propositions of an LTL property are checked against the grammar (gh #821)
+        assertThrows(FormatException.class,
+                     () -> Generator.execute("-s", "ltl:F no_such_rule", GRAMMAR));
     }
 }

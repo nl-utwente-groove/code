@@ -40,6 +40,7 @@ import nl.utwente.groove.lts.ExploreResult.Lasso;
 import nl.utwente.groove.lts.GTS;
 import nl.utwente.groove.lts.GraphState;
 import nl.utwente.groove.lts.GraphTransition;
+import nl.utwente.groove.lts.UserStateProperty;
 import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.Exceptions;
 import nl.utwente.groove.util.Randomness;
@@ -101,7 +102,7 @@ public class LTLTest {
         testFormula("F set_finished( false )", false);
         testFormula("F 'set_finished(true)'", true);
         testFormula("F 'set_finished( true)'", false);
-        testFormula("F set_finished()", false);
+        testError("F set_finished()", "arity");
         testFormula("F set_finished(_)", true);
 
         testFormula("F set_score", true);
@@ -122,18 +123,18 @@ public class LTLTest {
         testFormula("G(go|q)", true);
         testFormula("G go", false);
         // the special label replaces the rule name
-        testFormula("G(p|q)", false);
+        testError("G(p|q)", "special label 'go'");
         prepare("attributes-label");
         // rule set_gravity has special label 'grav %s', which does not
         // format to a parseable call and so is matched as a literal
         testFormula("F 'grav 9.81'", true);
-        testFormula("F set_gravity(_)", false);
+        testError("F set_gravity(_)", "special label 'grav %s'");
         // rule add_score has special label 'sc(%s,%s)', which formats
         // to a parseable call and so supports argument matching
         testFormula("F sc(n0, 100)", true);
         testFormula("F sc(n0, _)", true);
         testFormula("F sc(n3, _)", false);
-        testFormula("F add_score", false);
+        testError("F add_score", "special label 'sc(%s,%s)'");
     }
 
     /** Tests the search over a final state (gh #953), for the plain strategy. */
@@ -190,6 +191,63 @@ public class LTLTest {
         Assert.assertTrue(lasso.cycle().isEmpty());
         assertEquals(new HashSet<>(lasso.prefix()), new HashSet<>(result.getTransitions()));
         assertEquals(new HashSet<>(this.gts.nodeSet()), new HashSet<>(result.getStates()));
+    }
+
+    /** Tests state properties as propositions (gh #821), for the plain strategy. */
+    @Test
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    public void testStatePropertiesNormal() {
+        prepare(LTLExploreType.Kind.PLAIN);
+        testStateProperties();
+    }
+
+    /** Tests state properties as propositions (gh #821), for the bounded strategy. */
+    @Test
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    public void testStatePropertiesBounded() {
+        prepare(LTLExploreType.Kind.BOUNDED);
+        testStateProperties();
+    }
+
+    /** Tests state properties as propositions (gh #821), for the pocket strategy. */
+    @Test
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    public void testStatePropertiesPocket() {
+        prepare(LTLExploreType.Kind.POCKET);
+        testStateProperties();
+    }
+
+    /** Tests state properties as propositions (gh #821), on the transition system
+     * of {@link #testFinalState}, with a single transition to a final state.
+     */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    private void testStateProperties() {
+        prepareAt("junit/control/recipes");
+        testFormula("$start & !$final", true);
+        testFormula("X($final & !$start)", true);
+        testFormula("F G $final", true);
+        testFormula("r U $final", true);
+        testFormula("G !$final", false);
+        testFormula("G $start", false);
+        // user-defined properties are known to the GTS only
+        testError("F $end", "'$end'");
+        this.gts.addStateProperty(new UserStateProperty("end", "Test", GraphState::isFinal));
+        testFormula("F $end", true);
+        testFormula("$end", false);
+    }
+
+    /** Tests that a formula that does not fit the grammar is rejected before
+     * the exploration starts (gh #821). */
+    @Test
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    public void testErrors() {
+        for (var kind : LTLExploreType.Kind.values()) {
+            prepare(kind);
+            prepare("mc");
+            testError("G(p | no_such_rule)", "'no_such_rule'");
+            testError("F $result", "'$result'");
+            testError("G(p", "");
+        }
     }
 
     /** Tests the course of the search (gh #953), for the plain strategy. */
@@ -356,6 +414,22 @@ public class LTLTest {
         } catch (FormatException e) {
             throw Exceptions.illegalState("%s", e);
         }
+    }
+
+    /** Tests that a given formula is rejected for the currently set GTS,
+     * with an error message that contains a given text.
+     */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    private void testError(String formula, String message) {
+        Boundary boundary = this.kind == LTLExploreType.Kind.PLAIN
+            ? null
+            : new GraphNodeSizeBoundary(0, 1);
+        var exploreType = new LTLExploreType(this.kind, formula, boundary);
+        var exc = Assert
+            .assertThrows(FormatException.class,
+                          () -> exploreType.newExploration(this.gts, this.gts.startState()));
+        String error = exc.getErrors().toString();
+        Assert.assertTrue(error, error.contains(message));
     }
 
     /** Tests the shape of the counterexample produced by LTL model

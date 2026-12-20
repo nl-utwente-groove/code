@@ -62,6 +62,7 @@ public class CTLTest {
     public void testMC() {
         setGTS("mc", "start");
         testFormula("p & !q", 1);
+        testFormula("'p' & !'q'", 1);
         testFormula("E(p U r)", 3);
         testFormula("A(p U r)", 1);
         testFormula("EX r", 3);

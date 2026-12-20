@@ -28,6 +28,7 @@ import org.eclipse.jdt.annotation.Nullable;
 
 import nl.utwente.groove.algebra.syntax.Expression;
 import nl.utwente.groove.grammar.Action;
+import nl.utwente.groove.grammar.Grammar;
 import nl.utwente.groove.grammar.host.DefaultHostNode;
 import nl.utwente.groove.grammar.host.HostNode;
 import nl.utwente.groove.grammar.host.ValueNode;
@@ -36,6 +37,7 @@ import nl.utwente.groove.lts.GTS;
 import nl.utwente.groove.lts.LTSLabels;
 import nl.utwente.groove.lts.LTSLabels.Flag;
 import nl.utwente.groove.lts.StateProperty;
+import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.Exceptions;
 import nl.utwente.groove.util.QualName;
 import nl.utwente.groove.util.line.Line;
@@ -72,9 +74,21 @@ public abstract sealed class Proposition permits Literal, Derived, Call {
      */
     abstract public Line toLine(boolean spaces);
 
-    /** Checks if this proposition are compatible with the given GTS,
-     * and returns a (possibly empty) set of errors found in this check. */
+    /** Checks if this proposition is compatible with the given GTS,
+     * and returns a (possibly empty) set of errors found in this check.
+     * This includes the check against the grammar of the GTS.
+     * @see #check(Grammar)
+     */
     public FormatErrorSet check(GTS gts) {
+        return check(gts.getGrammar());
+    }
+
+    /** Checks if this proposition can hold in some state of a transition system
+     * of a given grammar, insofar as this can be determined from the grammar,
+     * and returns a (possibly empty) set of errors found in this check.
+     */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    public FormatErrorSet check(Grammar grammar) {
         return new FormatErrorSet();
     }
 
@@ -343,7 +357,80 @@ public abstract sealed class Proposition permits Literal, Derived, Call {
 
         @Override
         public boolean matches(Proposition other) {
-            return getLabel().equals(other.toString());
+            return getLabel().equals(other.toString())
+                // the label of an action without parameters has no parentheses
+                || other instanceof Call call && call.arity() == 0
+                    && getLabel().equals(call.getId().toString());
+        }
+
+        /* A literal may also stand for a state property. */
+        @Override
+        @AIGenerated("Claude Opus 5.5, 2026-12")
+        public FormatErrorSet check(GTS gts) {
+            return gts.hasStateProperty(getLabel())
+                ? new FormatErrorSet()
+                : checkLabel(gts.getGrammar());
+        }
+
+        /* The user-defined state properties are not known to the grammar. */
+        @Override
+        @AIGenerated("Claude Opus 5.5, 2026-12")
+        public FormatErrorSet check(Grammar grammar) {
+            return isDerived(getLabel())
+                ? new FormatErrorSet()
+                : checkLabel(grammar);
+        }
+
+        /** Checks if this literal may equal the transition label of some action of
+         * a given grammar, and returns a (possibly empty) set of errors found. */
+        @AIGenerated("Claude Opus 5.5, 2026-12")
+        private FormatErrorSet checkLabel(Grammar grammar) {
+            var result = new FormatErrorSet();
+            if (grammar.getActions().stream().noneMatch(this::matchesLabel)) {
+                var action = grammar
+                    .getActions()
+                    .stream()
+                    .filter(a -> a.getSpecialLabelFormat().isEmpty())
+                    .filter(a -> getLabel().equals(a.getQualName().toString()))
+                    .findFirst();
+                if (action.isPresent()) {
+                    // the action has parameters, or the label would have matched
+                    result
+                        .add("Literal '%s' lacks the arguments of action '%1$s'; "
+                            + "omit the quotes to match any arguments", getLabel());
+                } else {
+                    result
+                        .add("Literal '%s' does not match the transition label of any action in this grammar",
+                             getLabel());
+                }
+            }
+            return result;
+        }
+
+        /** Tests if this literal may equal a transition label of a given action,
+         * going by the action name or the fixed start of its special label.
+         */
+        @AIGenerated("Claude Opus 5.5, 2026-12")
+        private boolean matchesLabel(Action action) {
+            var format = action.getSpecialLabelFormat();
+            if (format.isEmpty()) {
+                var name = action.getQualName().toString();
+                return action.getSignature().isEmpty() && getLabel().equals(name)
+                    || getLabel().startsWith(name + "(") && getLabel().endsWith(")");
+            } else if (format.get().getArity() == 0) {
+                return matches(parse(format.get().getFixedPrefix()));
+            } else {
+                var fixed = format.get().getFixedPrefix();
+                return getLabel().startsWith(fixed)
+                    // a label that is parsed as a call loses its spaces
+                    || fixed.contains("(")
+                        && stripSpaces(getLabel()).startsWith(stripSpaces(fixed));
+            }
+        }
+
+        /** Returns a given text without its spaces. */
+        private String stripSpaces(String text) {
+            return text.replace(" ", "");
         }
 
         @Override
@@ -525,9 +612,8 @@ public abstract sealed class Proposition permits Literal, Derived, Call {
         }
 
         @Override
-        public @NonNull FormatErrorSet check(GTS gts) {
-            var result = super.check(gts);
-            var grammar = gts.getGrammar();
+        public @NonNull FormatErrorSet check(Grammar grammar) {
+            var result = super.check(grammar);
             var action = grammar.getAction(getId());
             if (action != null && action.getSpecialLabel().isBlank()) {
                 var args = getArgs();
@@ -535,6 +621,10 @@ public abstract sealed class Proposition permits Literal, Derived, Call {
                     result
                         .add("Action '%s' has arity %s, not %s", getId(),
                              action.getSignature().size(), args.size());
+                } else if (args != null) {
+                    for (int i = 0; i < args.size(); i++) {
+                        checkArg(action, i, args.get(i), result);
+                    }
                 }
             } else if (grammar.getActions().stream().noneMatch(this::matchesSpecialLabel)) {
                 if (action == null) {
@@ -546,6 +636,30 @@ public abstract sealed class Proposition permits Literal, Derived, Call {
                 }
             }
             return result;
+        }
+
+        /** Checks if an argument of this call can be a value of the corresponding
+         * parameter of the called action, going by the type of the parameter.
+         * @param action the action called
+         * @param i the index of the argument
+         * @param arg the argument to be checked
+         * @param errors the error set to which any error is added
+         */
+        @AIGenerated("Claude Opus 5.5, 2026-12")
+        private void checkArg(Action action, int i, Arg arg, FormatErrorSet errors) {
+            var type = action.getSignature().getPar(i).getType();
+            boolean correct = switch (arg.getKind()) {
+            case WILD -> true;
+            case NAME -> !type.isSort();
+            case CONST -> arg.getExpr().getSort() == type.getSort();
+            };
+            if (!correct) {
+                errors
+                    .add("Argument %s of '%s' should be of type '%s', but '%s' is a %s", i + 1,
+                         getId(), type, arg, arg.getKind() == Arg.ArgKind.NAME
+                             ? "node name"
+                             : "constant of type '%s'".formatted(arg.getExpr().getSort()));
+            }
         }
 
         /** Tests if this call's identifier may match transition labels generated
@@ -560,12 +674,20 @@ public abstract sealed class Proposition permits Literal, Derived, Call {
                 return getId().equals(call.getId());
             }
             // the special label is not parseable as a call, e.g., because it
-            // contains format specifiers; accept if the identifier is a prefix
-            // of the label, followed by a non-identifier character
+            // contains format specifiers; accept if the fixed start of the label
+            // is the identifier, possibly followed by an argument list,
+            // or may be completed to the identifier by the arguments
+            var format = action.getSpecialLabelFormat().get();
+            if (format.getArity() == 0) {
+                return false;
+            }
             var id = getId().toString();
-            return special.startsWith(id)
-                && (special.length() == id.length()
-                    || !Character.isJavaIdentifierPart(special.charAt(id.length())));
+            var fixed = format.getFixedPrefix();
+            if (fixed.length() <= id.length()) {
+                return id.startsWith(fixed);
+            }
+            var rest = fixed.substring(id.length()).strip();
+            return fixed.startsWith(id) && (rest.isEmpty() || rest.startsWith("("));
         }
 
         @Override

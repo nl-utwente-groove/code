@@ -24,9 +24,12 @@ import nl.utwente.groove.explore.verify.BoundedPocketLTLStrategy;
 import nl.utwente.groove.explore.verify.CycleAcceptor;
 import nl.utwente.groove.explore.verify.LTLStrategy;
 import nl.utwente.groove.grammar.Grammar;
+import nl.utwente.groove.lts.GTS;
 import nl.utwente.groove.util.parse.FormatException;
 import nl.utwente.groove.verify.Boundary;
 import nl.utwente.groove.verify.BoundaryParser;
+import nl.utwente.groove.verify.Formula;
+import nl.utwente.groove.verify.Logic;
 
 /**
  * Exploration type for LTL model checking: a nested depth-first search for a
@@ -137,8 +140,16 @@ public class LTLExploreType extends ExploreType {
         return result.toString();
     }
 
+    /* Also checks the property against the GTS, as that has the state properties. */
+    @Override
+    public void prepareRun(GTS gts) throws FormatException {
+        super.prepareRun(gts);
+        Formula.parse(Logic.LTL, this.property).check(gts);
+    }
+
     @Override
     public Realisation realise(Grammar grammar) throws FormatException {
+        Formula.parse(Logic.LTL, this.property).check(grammar);
         LTLStrategy strategy = switch (this.kind) {
         case PLAIN -> new LTLStrategy();
         case BOUNDED -> new BoundedLTLStrategy();
