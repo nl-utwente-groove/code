@@ -98,7 +98,8 @@ public class CheckLTLAction extends ExploreAction {
                 = new StringDialog("Enter the LTL Formula", FormulaParser.getDocMap(Logic.LTL)) {
                     @Override
                     public String parse(String text) throws FormatException {
-                        Formula.parse(Logic.LTL, text);
+                        var formula = Formula.parse(Logic.LTL, text);
+                        formula.check(getSimulatorModel().getGTS());
                         return text;
                     }
                 };

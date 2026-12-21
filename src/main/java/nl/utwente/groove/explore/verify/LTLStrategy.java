@@ -37,6 +37,7 @@ import nl.utwente.groove.lts.ExploreResult;
 import nl.utwente.groove.lts.GTS;
 import nl.utwente.groove.lts.GraphState;
 import nl.utwente.groove.lts.GraphTransition;
+import nl.utwente.groove.lts.StateProperty;
 import nl.utwente.groove.match.MatcherFactory;
 import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.Exceptions;
@@ -196,7 +197,7 @@ public class LTLStrategy extends Strategy {
     protected boolean exploreState(ProductState prodState) {
         boolean result = false;
         Set<? extends GraphTransition> outTransitions = prodState.getGraphState().getTransitions();
-        Set<Proposition> satisfiedProps = getProps(outTransitions);
+        Set<Proposition> satisfiedProps = getProps(prodState.getGraphState(), outTransitions);
         trans: for (BuchiTransition buchiTrans : prodState.getBuchiLocation().outTransitions()) {
             if (buchiTrans.isEnabled(satisfiedProps)) {
                 boolean finalState = prodState.getGraphState().isFinal();
@@ -414,12 +415,23 @@ public class LTLStrategy extends Strategy {
     }
 
     /**
-     * Extracts the labels from a given set of transitions.
-     * @param transitions a set of graph transitions
-     * @return the set of label texts of the transitions in {@code transitions}
+     * Collects the propositions that hold in a given (closed) state: those
+     * derived from its outgoing transitions and from its state properties.
+     * @param state the graph state
+     * @param transitions the outgoing transitions of {@code state}
      */
-    private Set<Proposition> getProps(Set<? extends GraphTransition> transitions) {
-        return transitions.stream().map(t -> toProp(t)).collect(Collectors.toSet());
+    private Set<Proposition> getProps(GraphState state,
+                                      Set<? extends GraphTransition> transitions) {
+        Set<Proposition> result
+            = transitions.stream().map(t -> toProp(t)).collect(Collectors.toSet());
+        state
+            .getGTS()
+            .getSatisfiedProps(state)
+            .stream()
+            .map(StateProperty::getName)
+            .map(Proposition::derived)
+            .forEach(result::add);
+        return result;
     }
 
     private Proposition toProp(GraphTransition trans) {

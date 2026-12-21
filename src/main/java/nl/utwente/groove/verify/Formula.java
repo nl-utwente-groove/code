@@ -50,12 +50,16 @@ import static nl.utwente.groove.verify.LogicOp.W_UNTIL;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Function;
 
 import org.eclipse.jdt.annotation.Nullable;
 
 import nl.utwente.groove.algebra.syntax.ATermTree;
 import nl.utwente.groove.algebra.syntax.Expression;
+import nl.utwente.groove.grammar.Grammar;
 import nl.utwente.groove.lts.GTS;
+import nl.utwente.groove.lts.SystemStateProperty;
+import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.Exceptions;
 import nl.utwente.groove.util.QualName;
 import nl.utwente.groove.util.line.Line;
@@ -481,29 +485,46 @@ public class Formula extends ATermTree<LogicOp,Formula> {
         return prop.toString();
     }
 
-    /** Checks if the propositions in the formula are compatible with the given GTS. */
+    /** Checks if the propositions in the formula are compatible with the given GTS.
+     * @see Proposition#check(GTS)
+     */
     public void check(GTS gts) throws FormatException {
-        computeErrors(gts).throwException();
+        computeErrors(p -> p.check(gts)).throwException();
     }
 
-    /** Checks if the propositions in the formula are compatible with the given GTS,
+    /** Checks if the propositions in the formula are compatible with the given grammar.
+     * This is weaker than {@link #check(GTS)}, as the user-defined state properties
+     * are known only to the GTS.
+     * @see Proposition#check(Grammar)
+     */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    public void check(Grammar grammar) throws FormatException {
+        computeErrors(p -> p.check(grammar)).throwException();
+    }
+
+    /** Applies a given check to all propositions in the formula,
      * and returns a (possibly empty) set of errors found in this check. */
-    private FormatErrorSet computeErrors(GTS gts) {
+    private FormatErrorSet computeErrors(Function<Proposition,FormatErrorSet> check) {
         FormatErrorSet result = new FormatErrorSet();
         var prop = getProp();
         if (prop == null) {
             switch (getOp().getArity()) {
             case 1:
-                result.addAll(getArg1().computeErrors(gts));
+                result.addAll(getArg1().computeErrors(check));
                 break;
             case 2:
-                result.addAll(getArg1().computeErrors(gts));
-                result.addAll(getArg2().computeErrors(gts));
+                result.addAll(getArg1().computeErrors(check));
+                result.addAll(getArg2().computeErrors(check));
                 break;
             default: // do nothing
             }
         } else {
-            result.addAll(prop.check(gts));
+            result.addAll(check.apply(prop));
+            if (getLogic() == Logic.LTL
+                && prop.toString().equals(SystemStateProperty.RESULT.getName())) {
+                // LTL is checked during an exploration, when there is no result yet
+                result.add("State property '%s' cannot be used in LTL", prop);
+            }
         }
         return result;
     }

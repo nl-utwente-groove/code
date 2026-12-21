@@ -80,6 +80,16 @@ public final class LabelFormat {
     private final int arity;
 
     /**
+     * Returns the fixed text with which every label of this format starts:
+     * the text up to the first parameter reference.
+     * If {@link #getArity()} is {@code 0}, this is the entire label.
+     */
+    @AIGenerated("Claude Opus 5.5, 2026-12")
+    public String getFixedPrefix() {
+        return this.literals[0];
+    }
+
+    /**
      * Renders the label for a given list of arguments.
      * Every argument is inserted as its {@link String#valueOf(Object)} form.
      * @param args the arguments; there must be at least {@link #getArity()} of them
