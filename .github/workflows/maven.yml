@@ -46,7 +46,16 @@ jobs:
       with:
         java-version: '21'
         distribution: 'temurin'
-        cache: maven
+    - name: Cache the Maven repository
+      # under a key of this job alone, rather than by the cache option of
+      # setup-java: that gives all jobs the same key, under which only the
+      # first job to finish saves its repository, so that the others go on
+      # downloading the plugins that job did not need, on every run
+      uses: actions/cache@v6
+      with:
+        path: ~/.m2/repository
+        key: maven-build-${{ runner.os }}-${{ hashFiles('code/pom.xml') }}
+        restore-keys: maven-build-${{ runner.os }}-
     - name: Build with Maven
       run: mvn -B clean package -DskipTests --file pom.xml
     - name: Run full test suite (including slow tests)
@@ -69,7 +78,13 @@ jobs:
       with:
         java-version: '21'
         distribution: 'temurin'
-        cache: maven
+    - name: Cache the Maven repository
+      # under a key of its own, see the build job
+      uses: actions/cache@v6
+      with:
+        path: ~/.m2/repository
+        key: maven-gui-${{ runner.os }}-${{ hashFiles('pom.xml') }}
+        restore-keys: maven-gui-${{ runner.os }}-
     - name: Install a virtual display
       run: sudo apt-get update && sudo apt-get install -y xvfb
     - name: Run GUI tests

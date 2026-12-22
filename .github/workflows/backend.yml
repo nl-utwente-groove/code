@@ -82,7 +82,14 @@ jobs:
       with:
         java-version: '21'
         distribution: 'temurin'
-        cache: maven
+    - name: Cache the Maven repository
+      # under a key of this job alone, see the build job of maven.yml
+      if: steps.token.outputs.run == 'true'
+      uses: actions/cache@v6
+      with:
+        path: ~/.m2/repository
+        key: maven-backend-${{ runner.os }}-${{ hashFiles('code/pom.xml', 'code/yfiles/pom.xml') }}
+        restore-keys: maven-backend-${{ runner.os }}-
     - name: Install a virtual display
       if: steps.token.outputs.run == 'true'
       run: sudo apt-get update && sudo apt-get install -y xvfb
@@ -106,6 +113,12 @@ jobs:
       # sibling layout of the two checkouts
       if: steps.token.outputs.run == 'true'
       run: xvfb-run -a -s "-screen 0 1600x1200x24" mvn -B -f yfiles/pom.xml -Dgroove.install.skip=true -Drevision=$VERSION clean test
+    - name: Remove the installed artifacts from the Maven repository
+      # the cache is saved when the job ends, and a pull request from a fork
+      # can read it, so the licensed library must not be in it; the core is
+      # built anew by every run
+      if: steps.token.outputs.run == 'true'
+      run: rm -rf ~/.m2/repository/com/yworks ~/.m2/repository/nl/utwente/groove/groove
     - name: Keep the test reports of a failed run
       if: failure() && steps.token.outputs.run == 'true'
       uses: actions/upload-artifact@v4
