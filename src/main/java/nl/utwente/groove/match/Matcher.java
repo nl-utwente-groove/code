@@ -37,6 +37,7 @@ import nl.utwente.groove.grammar.rule.RuleEdge;
 import nl.utwente.groove.grammar.rule.RuleNode;
 import nl.utwente.groove.grammar.rule.RuleToHostMap;
 import nl.utwente.groove.grammar.rule.Valuation;
+import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.Exceptions;
 import nl.utwente.groove.util.Visitor;
 import nl.utwente.groove.util.Visitor.Collector;
@@ -93,34 +94,35 @@ public class Matcher implements SearchStrategy {
      *        <code>null</code> if there is no predefined mapping
      */
     public List<TreeMatch> findAll(HostGraph host, @Nullable RuleToHostMap seedMap) {
-        List<TreeMatch> result = new ArrayList<>();
-        Collector<TreeMatch,List<TreeMatch>> collector = this.collector.newInstance(result);
-        traverse(host, seedMap, collector);
-        collector.dispose();
-        return result;
+        return findAll(host, seedMap, null);
     }
 
     /**
-     * Traverses the matches, and calls a visit method on them.
-     * The traversal stops when the visit method returns {@code false}.
-     * The visitor is disposed afterwards.
+     * Returns the list of all matches that a given guide allows.
      * @param host the host graph into which the matching is to go
      * @param seedMap a predefined mapping to the elements of
      *        <code>host</code> that all the solutions should respect. May be
      *        <code>null</code> if there is no predefined mapping
-     * @param visitor the object whose visit method is invoked for all matches.
-     * The visitor is reset after usage.
-     * @return the result of the visitor after the traversal
-     * @see Visitor#visit(Object)
-     * @see Visitor#getResult()
-     * @see Visitor#dispose()
+     * @param guide the records of the match that is looked for; if {@code null},
+     * all matches are returned
+     * @see #traverse(HostGraph, RuleToHostMap, MatchGuide, Visitor)
      */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
+    public List<TreeMatch> findAll(HostGraph host, @Nullable RuleToHostMap seedMap,
+                                   @Nullable MatchGuide guide) {
+        List<TreeMatch> result = new ArrayList<>();
+        Collector<TreeMatch,List<TreeMatch>> collector = this.collector.newInstance(result);
+        traverse(host, seedMap, guide, collector);
+        collector.dispose();
+        return result;
+    }
+
     @Override
     public <T> @Nullable T traverse(HostGraph host, @Nullable RuleToHostMap seedMap,
-                                    Visitor<TreeMatch,T> visitor) {
+                                    @Nullable MatchGuide guide, Visitor<TreeMatch,T> visitor) {
         assert isCorrectSeeding(seedMap);
         assert host.getFactory().getTypeFactory().getGraph() == this.condition.getTypeGraph();
-        return getSearchStrategy().traverse(host, seedMap, visitor);
+        return getSearchStrategy().traverse(host, seedMap, guide, visitor);
     }
 
     /** Returns the condition that this strategy finds matches for. */

@@ -27,6 +27,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import org.eclipse.jdt.annotation.NonNull;
+import org.eclipse.jdt.annotation.NonNullByDefault;
+import org.eclipse.jdt.annotation.Nullable;
+
 import nl.utwente.groove.algebra.Algebra;
 import nl.utwente.groove.algebra.Constant;
 import nl.utwente.groove.algebra.ErrorValue;
@@ -62,6 +66,7 @@ import nl.utwente.groove.util.parse.FormatException;
  * @author Arend Rensink
  * @version $Revision$ $Date: 2008-03-04 11:01:33 $
  */
+@NonNullByDefault
 final public class BasicEvent extends AbstractRuleEvent<BasicEvent.BasicEventCache> {
     /**
      * Constructs a new event on the basis of a given production rule and anchor
@@ -188,7 +193,7 @@ final public class BasicEvent extends AbstractRuleEvent<BasicEvent.BasicEventCac
     }
 
     @Override
-    protected Proof extractProof(TreeMatch match) {
+    protected @NonNull Proof extractProof(TreeMatch match) {
         // this is a simple event, so there are no subrules and the pattern map
         // determines the event; but the proof should nevertheless include the
         // (non-modifying) sub-level matches, so take the first complete proof
@@ -654,7 +659,7 @@ final public class BasicEvent extends AbstractRuleEvent<BasicEvent.BasicEventCac
      * Returns the list of all previously created fresh nodes. Returns
      * <code>null</code> if the reuse policy is set to <code>false</code>.
      */
-    private List<HostNode> getFreshNodes(int creatorIndex) {
+    private @Nullable List<HostNode> getFreshNodes(int creatorIndex) {
         if (getReuse() == EVENT) {
             return getFreshNodeList().get(creatorIndex);
         } else {
@@ -708,10 +713,11 @@ final public class BasicEvent extends AbstractRuleEvent<BasicEvent.BasicEventCac
          * @return Returns the anchorMap.
          */
         final RuleToHostMap getAnchorMap() {
-            if (this.anchorMap == null) {
-                this.anchorMap = computeAnchorMap();
+            var result = this.anchorMap;
+            if (result == null) {
+                this.anchorMap = result = computeAnchorMap();
             }
-            return this.anchorMap;
+            return result;
         }
 
         /**
@@ -739,34 +745,36 @@ final public class BasicEvent extends AbstractRuleEvent<BasicEvent.BasicEventCac
         /**
          * Matching from the rule's lhs to the source graph.
          */
-        private RuleToHostMap anchorMap;
+        private @Nullable RuleToHostMap anchorMap;
 
         /**
          * Returns the set of source elements that form the anchor image.
          */
         Set<AnchorValue> getAnchorImageSet() {
-            if (this.anchorImageSet == null) {
+            var result = this.anchorImageSet;
+            if (result == null) {
                 RuleToHostMap anchorMap = getAnchorMap();
-                this.anchorImageSet = new HashSet<>(anchorMap.nodeMap().values());
-                this.anchorImageSet.addAll(anchorMap.edgeMap().values());
+                this.anchorImageSet = result = new HashSet<>(anchorMap.nodeMap().values());
+                result.addAll(anchorMap.edgeMap().values());
             }
-            return this.anchorImageSet;
+            return result;
         }
 
         /**
          * The set of source elements that form the anchor image.
          */
-        private Set<AnchorValue> anchorImageSet;
+        private @Nullable Set<AnchorValue> anchorImageSet;
 
         /**
          * Constructs a map from the reader nodes of the RHS that are endpoints
          * of creator edges, to the target graph nodes.
          */
         final RuleToHostMap getCoanchorMap() {
-            if (this.coanchorMap == null) {
-                this.coanchorMap = computeCoanchorMap();
+            var result = this.coanchorMap;
+            if (result == null) {
+                this.coanchorMap = result = computeCoanchorMap();
             }
-            return this.coanchorMap;
+            return result;
         }
 
         /**
@@ -801,7 +809,7 @@ final public class BasicEvent extends AbstractRuleEvent<BasicEvent.BasicEventCac
         /**
          * Matching from the rule's rhs to the target graph.
          */
-        private RuleToHostMap coanchorMap;
+        private @Nullable RuleToHostMap coanchorMap;
 
         /**
          * Returns a mapping from source to source graph nodes, dictated by the
@@ -811,10 +819,11 @@ final public class BasicEvent extends AbstractRuleEvent<BasicEvent.BasicEventCac
          *         {@code null}.
          */
         final MergeMap getMergeMap() {
-            if (this.mergeMap == null) {
-                this.mergeMap = computeMergeMap();
+            var result = this.mergeMap;
+            if (result == null) {
+                this.mergeMap = result = computeMergeMap();
             }
-            return this.mergeMap;
+            return result;
         }
 
         /**
@@ -846,37 +855,39 @@ final public class BasicEvent extends AbstractRuleEvent<BasicEvent.BasicEventCac
          * the underlying morphism. The merge map is constructed in the course
          * of rule application.
          */
-        private MergeMap mergeMap;
+        private @Nullable MergeMap mergeMap;
 
         /**
          * Returns the pre-computed and cached set of explicitly erased edges.
          */
         final HostEdgeSet getErasedEdges() {
-            if (this.erasedEdgeSet == null) {
-                this.erasedEdgeSet = computeErasedEdges();
+            var result = this.erasedEdgeSet;
+            if (result == null) {
+                this.erasedEdgeSet = result = computeErasedEdges();
             }
-            return this.erasedEdgeSet;
+            return result;
         }
 
         /**
          * Set of edges from the source that are to be erased in the target.
          */
-        private HostEdgeSet erasedEdgeSet;
+        private @Nullable HostEdgeSet erasedEdgeSet;
 
         /**
          * Returns the pre-computed and cached set of explicitly erased edges.
          */
         final HostEdgeSet getSimpleCreatedEdges() {
-            if (this.simpleCreatedEdgeSet == null) {
-                this.simpleCreatedEdgeSet = computeSimpleCreatedEdges();
+            var result = this.simpleCreatedEdgeSet;
+            if (result == null) {
+                this.simpleCreatedEdgeSet = result = computeSimpleCreatedEdges();
             }
-            return this.simpleCreatedEdgeSet;
+            return result;
         }
 
         /**
          * Images of the simple creator edges.
          */
-        private HostEdgeSet simpleCreatedEdgeSet;
+        private @Nullable HostEdgeSet simpleCreatedEdgeSet;
 
         /**
          * Callback factory method to create the merge map object for
@@ -890,16 +901,17 @@ final public class BasicEvent extends AbstractRuleEvent<BasicEvent.BasicEventCac
 
         /** Returns the cached set of nodes erased by the event. */
         final HostNodeSet getErasedNodes() {
-            if (this.erasedNodeSet == null) {
-                this.erasedNodeSet = computeErasedNodes();
+            var result = this.erasedNodeSet;
+            if (result == null) {
+                this.erasedNodeSet = result = computeErasedNodes();
             }
-            return this.erasedNodeSet;
+            return result;
         }
 
         /**
          * Set of nodes from the source that are to be erased in the target.
          */
-        private HostNodeSet erasedNodeSet;
+        private @Nullable HostNodeSet erasedNodeSet;
 
         /**
          * Callback factory method to create the rule-to-host map.

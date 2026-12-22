@@ -143,7 +143,9 @@ public interface RuleTransition extends GraphTransition, RuleTransitionStub {
      * Returns the proof of the matching of the LHS into the source graph.
      */
     public default Proof getProof() {
-        return getEvent().getMatch(source().getGraph());
+        var result = getEvent().getMatch(source().getGraph());
+        assert result != null; // the event of a transition matches its source
+        return result;
     }
 
     /**

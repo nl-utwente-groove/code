@@ -19,6 +19,7 @@ package nl.utwente.groove.transform;
 import java.util.ArrayList;
 import java.util.Collection;
 
+import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
 
 import nl.utwente.groove.grammar.Rule;
@@ -36,6 +37,7 @@ import nl.utwente.groove.match.Proof;
  * @author Arend Rensink
  * @version $Revision$ $Date: 2008-03-03 21:27:40 $
  */
+@NonNullByDefault
 public interface RuleEvent extends Comparable<RuleEvent>, Event {
     @Override
     public Rule getAction();
@@ -66,7 +68,7 @@ public interface RuleEvent extends Comparable<RuleEvent>, Event {
      * @return a proof based on this event, of {@code null} if there is
      * no such proof in {@code source}
      */
-    public Proof getMatch(HostGraph source);
+    public @Nullable Proof getMatch(HostGraph source);
 
     /**
      * Records the application of this event, by storing the relevant
@@ -143,7 +145,11 @@ public interface RuleEvent extends Comparable<RuleEvent>, Event {
     private static BasicEvent createSimpleEvent(Proof proof, @Nullable Record record) {
         assert proof.hasRule();
         if (record == null) {
-            return new BasicEvent(proof.getRule(), proof.getPatternMap(), Reuse.NONE);
+            var rule = proof.getRule();
+            assert rule != null;
+            var patternMap = proof.getPatternMap();
+            assert patternMap != null; // a proof of a rule is not composite
+            return new BasicEvent(rule, patternMap, Reuse.NONE);
         } else {
             return record.createSimpleEvent(proof.getRule(), proof.getPatternMap());
         }
@@ -157,7 +163,9 @@ public interface RuleEvent extends Comparable<RuleEvent>, Event {
     private static RuleEvent createCompositeEvent(Proof proof, @Nullable Record record,
                                                   Collection<BasicEvent> eventSet) {
         if (record == null) {
-            return new CompositeEvent(record, proof.getRule(), eventSet, Reuse.NONE);
+            var rule = proof.getRule();
+            assert rule != null; // checked by createEvent(Proof, Record)
+            return new CompositeEvent(record, rule, eventSet, Reuse.NONE);
         } else {
             return record.createCompositeEvent(proof.getRule(), eventSet);
         }

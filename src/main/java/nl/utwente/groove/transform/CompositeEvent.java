@@ -19,17 +19,24 @@ package nl.utwente.groove.transform;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
-import java.util.HashSet;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.SortedSet;
 import java.util.TreeSet;
 
+import org.eclipse.jdt.annotation.NonNull;
+import org.eclipse.jdt.annotation.NonNullByDefault;
+import org.eclipse.jdt.annotation.Nullable;
+
 import nl.utwente.groove.grammar.Rule;
 import nl.utwente.groove.grammar.host.AnchorValue;
 import nl.utwente.groove.grammar.rule.RuleToHostMap;
+import nl.utwente.groove.match.MatchGuide;
 import nl.utwente.groove.match.Proof;
 import nl.utwente.groove.match.TreeMatch;
+import nl.utwente.groove.util.AIGenerated;
 import nl.utwente.groove.util.cache.CacheReference;
 
 /**
@@ -37,6 +44,7 @@ import nl.utwente.groove.util.cache.CacheReference;
  * @author Arend Rensink
  * @version $Revision$
  */
+@NonNullByDefault
 public class CompositeEvent extends AbstractRuleEvent<CompositeEvent.CompositeEventCache> {
     /**
      * Creates a composite event on the basis of a given (nonempty) constituent event set.
@@ -48,7 +56,7 @@ public class CompositeEvent extends AbstractRuleEvent<CompositeEvent.CompositeEv
      *        dependency tree of the events, meaning the the first element is
      *        the event corresponding to the top level of <code>rule</code>.
      */
-    public CompositeEvent(Record record, Rule rule, Collection<BasicEvent> eventSet, Reuse reuse) {
+    public CompositeEvent(@Nullable Record record, Rule rule, Collection<BasicEvent> eventSet, Reuse reuse) {
         super(reference, rule);
         assert !eventSet.isEmpty();
         this.record = record;
@@ -91,9 +99,21 @@ public class CompositeEvent extends AbstractRuleEvent<CompositeEvent.CompositeEv
         return Arrays.toString(eventLabels.toArray());
     }
 
-    /** Extracts a proof corresponding to this event from a given match. */
+    /** The guide consists of the anchor images of the constituent events. */
+    @AIGenerated("Claude Fable 5.2, 2026-12")
     @Override
-    protected Proof extractProof(TreeMatch match) {
+    @NonNull
+    MatchGuide getMatchGuide() {
+        return getCache().getMatchGuide();
+    }
+
+    /**
+     * Extracts a proof corresponding to this event from a given match.
+     * The match was found under the guide of this event, which leaves few proofs
+     * to go through; but the guide does not make a proof correct, this test does.
+     */
+    @Override
+    protected @Nullable Proof extractProof(TreeMatch match) {
         Proof result = null;
         for (Proof proof : match.toProofSet()) {
             RuleEvent proofEvent = createEvent(proof);
@@ -160,7 +180,9 @@ public class CompositeEvent extends AbstractRuleEvent<CompositeEvent.CompositeEv
     }
 
     /**
-     * Two composite events are equal if they contain the same primitive events.
+     * Two composite events are equal if they contain the same primitive events,
+     * each equally often: the constituents are compared as bags, since the events
+     * of two instances of a subrule are equal if their anchor images are.
      */
     @Override
     boolean equalsEvent(RuleEvent obj) {
@@ -170,22 +192,37 @@ public class CompositeEvent extends AbstractRuleEvent<CompositeEvent.CompositeEv
         if (!(obj instanceof CompositeEvent)) {
             return false;
         }
-        // because the basic events might be differently ordered in the
-        // event arrays, we can't do a direct array comparison
-        // moreover, if the degree of event reuse differs, we have to
-        // collect basic events with the least amount of reuse to avoid
-        // false negatives
         BasicEvent[] myEvents = this.eventArray;
         BasicEvent[] otherEvents = ((CompositeEvent) obj).eventArray;
-        if (myEvents.length != otherEvents.length) {
+        int count = myEvents.length;
+        if (count != otherEvents.length) {
             return false;
         }
-        Set<BasicEvent> myEventSet = new HashSet<>(Arrays.asList(myEvents));
-        for (int i = 0; i < otherEvents.length; i++) {
-            if (!myEventSet.contains(otherEvents[i])) {
+        // the ordinary case is that the events are in the same order
+        int first = 0;
+        while (first < count && myEvents[first].equals(otherEvents[first])) {
+            first++;
+        }
+        if (first == count) {
+            return true;
+        }
+        // the basic events may be differently ordered in the event arrays,
+        // so count the occurrences of the remaining ones
+        Map<BasicEvent,Integer> surplus = new HashMap<>();
+        for (int i = first; i < count; i++) {
+            surplus.merge(myEvents[i], 1, Integer::sum);
+        }
+        for (int i = first; i < count; i++) {
+            Integer left = surplus.get(otherEvents[i]);
+            if (left == null) {
                 return false;
+            } else if (left == 1) {
+                surplus.remove(otherEvents[i]);
+            } else {
+                surplus.put(otherEvents[i], left - 1);
             }
         }
+        // the arrays have the same length, so nothing is left over
         return true;
     }
 
@@ -209,7 +246,7 @@ public class CompositeEvent extends AbstractRuleEvent<CompositeEvent.CompositeEv
     }
 
     /** Record from which to create new events. May be {@code null}. */
-    private final Record record;
+    private final @Nullable Record record;
     /** Indicator of the reuse quality of this event. */
     private final Reuse reuse;
     /** The (non-empty) array of sub-events constituting this event. */
@@ -225,12 +262,31 @@ public class CompositeEvent extends AbstractRuleEvent<CompositeEvent.CompositeEv
          * event.
          */
         SortedSet<BasicEvent> getEventSet() {
-            if (this.eventSet == null) {
-                this.eventSet = new TreeSet<>(Arrays.asList(CompositeEvent.this.eventArray));
+            var result = this.eventSet;
+            if (result == null) {
+                this.eventSet = result
+                    = new TreeSet<>(Arrays.asList(CompositeEvent.this.eventArray));
             }
-            return this.eventSet;
+            return result;
         }
 
-        private SortedSet<BasicEvent> eventSet;
+        private @Nullable SortedSet<BasicEvent> eventSet;
+
+        /**
+         * Returns the constituent events as a guide for the search for a proof.
+         */
+        @AIGenerated("Claude Fable 5.2, 2026-12")
+        MatchGuide getMatchGuide() {
+            var result = this.matchGuide;
+            if (result == null) {
+                this.matchGuide = result = new MatchGuide();
+                for (BasicEvent event : CompositeEvent.this.eventArray) {
+                    result.addRecord(event.getAction(), event.getAnchorImages());
+                }
+            }
+            return result;
+        }
+
+        private @Nullable MatchGuide matchGuide;
     }
 }

@@ -23,7 +23,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Predicate;
 
 import org.eclipse.jdt.annotation.NonNull;
 import org.eclipse.jdt.annotation.NonNullByDefault;
@@ -44,12 +43,9 @@ import nl.utwente.groove.grammar.rule.Anchor;
 import nl.utwente.groove.grammar.rule.AnchorKey;
 import nl.utwente.groove.grammar.rule.RuleNode;
 import nl.utwente.groove.match.Proof;
-import nl.utwente.groove.match.TreeMatch;
 import nl.utwente.groove.transform.oracle.ValueOracle;
 import nl.utwente.groove.util.DebugFlag;
 import nl.utwente.groove.util.Exceptions;
-import nl.utwente.groove.util.Visitor;
-import nl.utwente.groove.util.Visitor.Finder;
 
 /**
  * Class representing a particular application of a {@link nl.utwente.groove.grammar.Rule} and a
@@ -161,18 +157,7 @@ public class RuleApplication implements DeltaApplier {
      * Tests if a given event has a match at a given source graph.
      */
     private boolean testEvent(final RuleEvent event, HostGraph source) {
-        final Predicate<Proof> proofContainsEvent = proof -> event.createEvent(proof).equals(event);
-        final Finder<Proof> eventFinder = Visitor.newFinder(proofContainsEvent);
-        final Predicate<TreeMatch> matchContainsProof
-            = value -> value.traverseProofs(eventFinder) != null;
-        Finder<TreeMatch> matchFinder = Visitor.newFinder(matchContainsProof);
-        boolean result = getRule()
-            .getProver()
-            .getEventMatcher(source.isSimple())
-            .traverse(source, event.getAnchorMap(), matchFinder) != null;
-        eventFinder.dispose();
-        matchFinder.dispose();
-        return result;
+        return event.getMatch(source) != null;
     }
 
     /**
@@ -305,7 +290,9 @@ public class RuleApplication implements DeltaApplier {
      * @see #getMatch()
      */
     private Proof computeMatch() {
-        return getEvent().getMatch(this.source);
+        var result = getEvent().getMatch(this.source);
+        assert result != null; // the event of an application matches its source
+        return result;
     }
 
     /**
